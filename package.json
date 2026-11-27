@@ -10,7 +10,8 @@
     "seed": "tsx scripts/seed.ts",
     "typecheck": "tsc --noEmit",
     "db:push": "supabase db push",
-    "test:rls": "node supabase/tests/rls.test.mjs"
+    "test:rls": "node supabase/tests/rls.test.mjs",
+    "check:supabase": "tsx scripts/check-supabase.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
