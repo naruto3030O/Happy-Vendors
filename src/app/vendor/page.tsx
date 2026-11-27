@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
 
 const STATUS_TEXT: Record<string, string> = {
   draft: "Draft — not submitted yet",
@@ -27,19 +28,25 @@ export default async function VendorHome({ searchParams }: PageProps<"/vendor">)
   const { data: messages } = vendor
     ? await supabase.from("messages").select("id, subject, body, items, sent_at").eq("vendor_id", vendor.id).eq("channel", "portal").order("sent_at", { ascending: false }).limit(5)
     : { data: [] };
-  const checking = vendor?.status === "processing";
 
   return (
     <div className="grid gap-6">
-      {/* Plain auto-refresh while checks run; the live Realtime view arrives in Phase 4. */}
-      {checking && <meta httpEquiv="refresh" content="3" />}
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome{profile?.fullName ? `, ${profile.fullName}` : ""}</h1>
-        <p className="text-muted-foreground">Vendor portal</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Welcome{profile?.fullName ? `, ${profile.fullName}` : ""}</h1>
+          <p className="text-muted-foreground">Vendor portal</p>
+        </div>
+        {/* Realtime on `runs`: RLS means this vendor only ever hears about their own runs
+            (never stage-level or finding events, which are staff-only). */}
+        {vendor && (
+          <div className="ml-auto">
+            <RealtimeRefresh channel="vendor-home" subs={[{ table: "runs" }]} />
+          </div>
+        )}
       </div>
       {sp.submitted && (
         <p role="status" className="rounded border border-emerald-600/40 bg-emerald-600/10 p-3 text-sm">
-          ✓ Submitted. Automated checks usually take under a minute — this page refreshes by itself.
+          ✓ Submitted. Automated checks usually take under a minute — this page updates by itself.
         </p>
       )}
       <Card>

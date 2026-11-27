@@ -1,65 +1,105 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { loadDashboard } from "@/lib/dashboard/load";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { RunHistoryTable } from "@/components/run-history-table";
+import {
+  LaneSplit,
+  OpenCasesTable,
+  OutcomeTiles,
+  Panel,
+  PendingAgeingPanel,
+  RunsOverTimeChart,
+  Stat,
+  TimeToDecisionPanel,
+  TopChecks,
+} from "@/components/dashboard/widgets";
 
-export default async function AdminHome() {
+/** Admin dashboard (CLAUDE.md Section 14): live, every number from metrics.ts (unit-tested). */
+export default async function AdminDashboard() {
+  const d = await loadDashboard({ days: 30, chartDays: 14 });
   const supabase = await createClient();
-  const [{ data: profiles }, { data: rules }, { data: checklist }, { data: settings }] = await Promise.all([
-    supabase.from("profiles").select("role"),
+  const [{ data: rules }, { data: checklist }, { data: autonomy }] = await Promise.all([
     supabase.from("rules_config").select("version").eq("is_active", true).maybeSingle(),
-    supabase.from("checklist_config").select("version, items").eq("is_active", true).maybeSingle(),
-    supabase.from("settings").select("key, value").order("key"),
+    supabase.from("checklist_config").select("version").eq("is_active", true).maybeSingle(),
+    supabase.from("settings").select("value").eq("key", "autonomy_level").maybeSingle(),
   ]);
-
-  const byRole = (profiles ?? []).reduce<Record<string, number>>((acc, p) => {
-    acc[p.role] = (acc[p.role] ?? 0) + 1;
-    return acc;
-  }, {});
+  const names = Object.fromEntries(d.staff.map((s) => [s.id, s.full_name ?? s.email ?? "—"]));
+  const breached = d.openCases.filter((c) => c.sla === "breached").length;
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin console</h1>
-        <p className="text-muted-foreground">Foundation check: data below is read live through RLS as an admin.</p>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Admin dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            Last {d.days} days · {d.totals.runs} runs · autonomy <code>{String(autonomy?.value ?? "assist")}</code> · rules v{rules?.version ?? "?"} · checklist v{checklist?.version ?? "?"}
+          </p>
+        </div>
+        <div className="ml-auto flex items-center gap-4 text-sm">
+          <RealtimeRefresh channel="admin-dashboard" subs={[{ table: "runs" }]} debounceMs={800} />
+          <Link href="/reviewer/runs" className="underline">
+            Run history →
+          </Link>
+        </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Users</CardTitle>
-            <CardDescription>Accounts by role</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="text-sm">
-              {["vendor", "reviewer", "admin"].map((r) => (
-                <li key={r} className="flex justify-between capitalize"><span>{r}</span><span>{byRole[r] ?? 0}</span></li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Active config</CardTitle>
-            <CardDescription>Rules and checklist versions</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <p>Rules: {rules ? `v${rules.version}` : "not seeded"}</p>
-            <p>Checklist: {checklist ? `v${checklist.version} · ${(checklist.items as unknown[]).length} items` : "not seeded"}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Settings</CardTitle>
-            <CardDescription>Autonomy, session policy, SLA</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="text-sm">
-              {(settings ?? []).map((s) => (
-                <li key={s.key} className="truncate"><span className="font-medium">{s.key}</span>: <code className="text-xs">{JSON.stringify(s.value)}</code></li>
-              ))}
-              {!settings?.length && <li className="text-muted-foreground">not seeded</li>}
-            </ul>
-          </CardContent>
-        </Card>
+
+      <OutcomeTiles counts={d.byOutcome} />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel title="Runs over time (last 14 days, IST)" className="lg:col-span-2">
+          <RunsOverTimeChart days={d.overTime} />
+        </Panel>
+        <Panel title="Automatic vs human">
+          <LaneSplit {...d.lanes} />
+        </Panel>
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Average time to decision">
+          <TimeToDecisionPanel t={d.timeToDecision} />
+        </Panel>
+        <Panel title="Top failing checks">
+          <TopChecks checks={d.topChecks} />
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel title="Pending ageing (waiting on vendor)">
+          <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
+        </Panel>
+        <Panel title="Reviewer workload">
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            <Stat label="Open human cases" value={d.openCases.length} />
+            <Stat label="SLA breached" value={breached} hint={breached ? "Reassign from the queue (Phase 7)" : "All within SLA"} />
+          </div>
+          <ul className="grid gap-1 text-sm">
+            {d.workload.map((w) => (
+              <li key={w.assignedTo ?? "none"} className="flex justify-between border-t pt-1">
+                <span>{w.name}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {w.open} open{w.breached ? ` · ${w.breached} breached` : ""}
+                </span>
+              </li>
+            ))}
+            {!d.workload.length && <li className="text-muted-foreground">No open cases.</li>}
+          </ul>
+        </Panel>
+        <Panel title="Waiting for a reviewer">
+          <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} />
+        </Panel>
+      </div>
+
+      <Panel
+        title="Recent runs"
+        action={
+          <Link href="/reviewer/runs" className="text-xs underline">
+            Filter all runs →
+          </Link>
+        }
+      >
+        <RunHistoryTable runs={d.runs.slice(0, 10)} empty={<>No runs yet. Try <code>npm run run:fixture F1</code>.</>} />
+      </Panel>
     </div>
   );
 }

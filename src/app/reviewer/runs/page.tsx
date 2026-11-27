@@ -1,64 +1,81 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { RunHistoryTable } from "@/components/run-history-table";
+import { loadRunHistory, type RunFilters } from "@/lib/dashboard/load";
 
-/** Plain run history (Phase 3). The styled dashboard with filters and metrics is Phase 4. */
-export default async function RunsPage() {
-  const supabase = await createClient();
-  const { data: runs, error } = await supabase
-    .from("runs")
-    .select("id, status, decision, trigger, duration_ms, created_at, submissions!inner(version, vendors!inner(legal_name, gstin, status, priority_score))")
-    .order("created_at", { ascending: false })
-    .limit(50);
-  const anyRunning = runs?.some((r) => r.status === "running" || r.status === "queued");
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+
+/** Run history with filters (status, decision, IST date range, vendor). Live: re-renders on run changes. */
+export default async function RunsPage({ searchParams }: PageProps<"/reviewer/runs">) {
+  const sp = await searchParams;
+  const filters: RunFilters = { status: one(sp.status), decision: one(sp.decision), from: one(sp.from), to: one(sp.to), q: one(sp.q) };
+  const runs = await loadRunHistory(filters);
+  const active = Object.values(filters).some(Boolean);
 
   return (
     <div className="grid gap-4">
-      {anyRunning && <meta httpEquiv="refresh" content="3" />}
-      <h1 className="text-2xl font-semibold">Runs</h1>
-      {error && <p className="text-destructive">⚠ {error.message}</p>}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted-foreground">
-            <tr>
-              <th className="py-2 pr-4">Started</th>
-              <th className="pr-4">Vendor</th>
-              <th className="pr-4">Run</th>
-              <th className="pr-4">Decision</th>
-              <th className="pr-4">Priority</th>
-              <th className="pr-4">Duration</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(runs ?? []).map((r) => {
-              const s = r.submissions as unknown as { version: number; vendors: { legal_name: string; gstin: string; priority_score: number } };
-              return (
-                <tr key={r.id} className="border-b">
-                  <td className="py-2 pr-4 whitespace-nowrap">{new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
-                  <td className="pr-4">
-                    <Link href={`/reviewer/runs/${r.id}`} className="underline">
-                      {s.vendors.legal_name}
-                    </Link>{" "}
-                    <span className="font-mono text-xs text-muted-foreground">{s.vendors.gstin}</span>
-                  </td>
-                  <td className="pr-4">
-                    {r.status} · v{s.version} · {r.trigger}
-                  </td>
-                  <td className="pr-4">{r.decision ?? "—"}</td>
-                  <td className="pr-4">{s.vendors.priority_score}</td>
-                  <td className="pr-4">{r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)} s` : "—"}</td>
-                </tr>
-              );
-            })}
-            {!runs?.length && (
-              <tr>
-                <td colSpan={6} className="py-6 text-muted-foreground">
-                  No runs yet. Try <code>npm run run:fixture F1</code> or submit from the vendor portal.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">Run history</h1>
+        <RealtimeRefresh channel="runs-history" subs={[{ table: "runs" }]} />
       </div>
+
+      <form className="flex flex-wrap items-end gap-3 text-sm" method="get">
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">Vendor or GSTIN</span>
+          <input name="q" defaultValue={filters.q} placeholder="e.g. Sharma" className="w-48 rounded border px-2 py-1" />
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">Status</span>
+          <select name="status" defaultValue={filters.status ?? ""} className="rounded border px-2 py-1">
+            <option value="">Any</option>
+            <option value="queued">Queued</option>
+            <option value="running">Running</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">Engine decision</span>
+          <select name="decision" defaultValue={filters.decision ?? ""} className="rounded border px-2 py-1">
+            <option value="">Any</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="needs_review">Needs review</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">From (IST)</span>
+          <input type="date" name="from" defaultValue={filters.from} className="rounded border px-2 py-1" />
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">To (IST)</span>
+          <input type="date" name="to" defaultValue={filters.to} className="rounded border px-2 py-1" />
+        </label>
+        <button className="rounded border bg-primary px-3 py-1 text-primary-foreground">Filter</button>
+        {active && (
+          <Link href="/reviewer/runs" className="py-1 underline">
+            Clear
+          </Link>
+        )}
+      </form>
+
+      <p className="text-xs text-muted-foreground">
+        {runs.length} run{runs.length === 1 ? "" : "s"}
+        {runs.length === 100 ? " (latest 100 shown — narrow the filters)" : ""}
+      </p>
+      <RunHistoryTable
+        runs={runs}
+        empty={
+          active ? (
+            "No runs match these filters."
+          ) : (
+            <>
+              No runs yet. Try <code>npm run run:fixture F1</code> or submit from the vendor portal.
+            </>
+          )
+        }
+      />
     </div>
   );
 }

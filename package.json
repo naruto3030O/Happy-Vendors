@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
-    "run:fixture": "tsx --env-file=.env.local scripts/run-fixture.ts"
+    "run:fixture": "tsx --env-file=.env.local scripts/run-fixture.ts",
+    "test:realtime": "tsx --env-file=.env.local scripts/test-realtime.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

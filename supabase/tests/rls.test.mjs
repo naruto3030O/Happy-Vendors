@@ -108,5 +108,13 @@ await expect("notifications unique (run, recipient, type)", async () => {
   return db.query(`insert into notifications (recipient_id, run_id, type, channel) values ($1, $2, 'reminder_50', 'email')`, [ids.reviewer, r]);
 }, false);
 
+await expect("realtime publishes exactly runs, run_stages, findings, notifications", () =>
+  db.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename`),
+  true, r => JSON.stringify(r.rows.map(x => x.tablename)) === JSON.stringify(["findings", "notifications", "run_stages", "runs"]));
+await expect("every published table has RLS enabled", () =>
+  db.query(`select c.relname from pg_publication_tables p join pg_class c on c.relname = p.tablename and c.relnamespace = 'public'::regnamespace
+            where p.pubname = 'supabase_realtime' and not c.relrowsecurity`),
+  true, r => r.rows.length === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

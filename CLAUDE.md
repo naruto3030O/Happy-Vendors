@@ -552,7 +552,7 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 - **Supabase clients:** `src/lib/supabase/{client,server,admin}.ts`. The admin client uses the service role, is server-only and bypasses RLS.
 - **Schema:** `supabase/migrations/20261128000100_schema.sql` creates all 17 tables from Section 6, with CHECK-constrained enums and indexes.
 - **RLS:** `supabase/migrations/20261128000200_rls.sql` adds role helpers (`is_staff`, `is_admin`, `owns_*`), the profile-on-signup trigger, guard triggers (no role escalation, no vendor self-approval, append-only `audit_log` with a forged-actor stamp), policies on every table, the private storage bucket with per-owner policies, and Realtime on `runs`, `run_stages` and `notifications`.
-- **RLS regression test:** `npm run test:rls` applies the migrations to in-memory Postgres (PGlite). 24 scenarios pass.
+- **RLS regression test:** `npm run test:rls` applies the migrations to in-memory Postgres (PGlite). 24 scenarios pass (26 from Phase 4).
 - **Auth + route protection:** `src/proxy.ts` refreshes the session and redirects by role. `/vendor` is vendor-only, `/reviewer` is reviewer or admin, `/admin` is admin-only. Each area layout re-checks with `requireRole()`. Login offers a vendor magic link and a staff password. `/auth/callback` handles the PKCE exchange. Redirects use only safe `next` paths.
 - **Seed:** `npm run seed` (idempotent) creates admin, reviewer and vendor users (role in `app_metadata`) and default `rules_config` v1, `checklist_config` v1 and `settings`. Defaults live in `src/lib/config/defaults.ts`.
 - **Placeholder pages:** each area shows live RLS-scoped data (vendor sees own count, reviewer sees all vendors, admin sees users, config and settings).
@@ -586,8 +586,18 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 - **Result:** F1 → all 14 stages pass, 0 findings, **needs_review + "AI recommends approve"** (assist), assigned to the reviewer with a 48 h SLA, in about 20 s (up to about 40 s when Gemini's free-tier rate limit forces a wait). A smoke run of F5 already lands **pending** with exactly two fix items (blurry cheque, missing incorporation certificate).
 - **Tests:** 127 Vitest tests (adds the decision engine, vendor-message templates including "fraud never explained", magic bytes, encrypted PDF, injection scan, bank-name matching and IFSC fallback).
 
-### ⏭ Next — Phase 4: Live run view + dashboard (basic)
+### ✅ Phase 4 — Live run view + dashboards (done 2026-11-28)
 
-Replace the auto-refresh with Supabase Realtime on `run_stages` and `runs` (already in the `supabase_realtime` publication) and render the 14-stage vertical timeline live. Build the run history list with filters and basic dashboard counts (by decision, auto vs human, average time-to-decision).
+- **Realtime migration** `supabase/migrations/20261128000300_realtime.sql`: idempotently publishes `runs`, `run_stages`, `findings` and `notifications` to `supabase_realtime`, and refuses to publish a table without RLS. Found on the live project: the Phase 1 publication step had not taken effect (even a service-role listener received nothing), so this migration is required. Delivery follows RLS: vendors hear only their own `runs` rows, never `run_stages` or `findings`.
+- **Tests:** `npm run test:rls` (PGlite, 26 checks) now also asserts the exact published tables and that each has RLS. `npm run test:realtime` is the live check against Supabase: it signs in as the reviewer and vendor and asserts who hears which events.
+- **Live run view** `/reviewer/runs/[id]` (`live-run-view.tsx`): server-rendered snapshot, then a Realtime channel on `run_stages`, `runs` and `findings` for that run, plus a re-fetch on subscribe to close the gap. Stages light up one by one with status icon + label, live duration, summary and a brief highlight, with a progress bar and screen-reader announcements. Each stage expands to show its findings (severity, internal message, expected vs actual, evidence, "vendor sees") and output JSON. **Replay mode** for finished runs (button, or `?replay=1`) steps through the recorded stages paced by their real durations, with pause, restart, 1×/2×/4× and exit. Re-runs reset live.
+- **Polling removed:** `RealtimeRefresh` (a small client component that refreshes the page on matching Realtime events) replaces every meta-refresh: run history, both dashboards, and the vendor portal (vendor hears own `runs` only).
+- **Dashboards:** `src/lib/dashboard/metrics.ts` holds pure, unit-tested definitions (13 tests); `load.ts` reads through RLS. The **admin** dashboard (`/admin`) shows outcome tiles, runs over 14 days stacked by outcome (fixed status palette + labels, tooltip, table view), automatic vs human split, average time to decision (overall / auto / human / by priority tier), top failing checks by runs affected, pending ageing buckets + oldest vendors, reviewer workload + SLA breaches, cases waiting for a reviewer, and recent runs. The **reviewer** dashboard (`/reviewer`) shows my queue with SLA state, my counts, team outcomes and recent runs. Human-lane times fill in once Phase 7 records reviews.
+- **Run history** `/reviewer/runs`: filters for vendor name/GSTIN, status, engine decision and IST date range. Every row links to the live view and, for finished runs, to replay.
+- 140 Vitest tests.
+
+### ⏭ Next — Phase 5: Edge cases
+
+Wire and test E1, E2, E3, E5 one at a time with their fixtures (F2, F3a/b/c, F4, F5 + resubmission), then E4, E6–E14. Generate the remaining fixture documents (F3, F4, F6, F7, F8, E8, E9, E12–E14 variants).
 
 Still to do later: wire and test E1/E2/E3/E5 and then E4, E6–E14 with fixtures (Phase 5); vendor wizard with direct-to-Storage uploads, AI pre-fill and Resend email (Phase 6); reviewer case view, checklist, SLA cron (Phase 7); full demo-reset script (Phase 9).
