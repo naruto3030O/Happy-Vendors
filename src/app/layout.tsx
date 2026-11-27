@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VendorGate",
+  title: "Happy Vendors",
   description: "AI-assisted vendor onboarding: document checks, cross-field validation, human review.",
 };
 

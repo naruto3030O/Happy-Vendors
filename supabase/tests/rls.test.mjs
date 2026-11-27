@@ -51,7 +51,7 @@ async function expect(name, fn, shouldSucceed, check) {
   try { const r = await fn(); ok = check ? check(r) : true; detail = JSON.stringify(r.rows ?? r).slice(0, 120); }
   catch (e) { ok = false; detail = e.message; }
   const good = ok === shouldSucceed;
-  good ? pass++ : fail++;
+  if (good) pass++; else fail++;
   console.log(`${good ? "PASS" : "FAIL"}  ${name}  -> ${detail}`);
 }
 

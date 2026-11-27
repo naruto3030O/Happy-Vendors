@@ -1,10 +1,10 @@
-# VendorGate — AI Vendor Onboarding: Full Build Specification
+# Happy Vendors — AI Vendor Onboarding: Full Build Specification
 
 **Zamp ASA Case Study · PS-2 (Vendor onboarding) · Sanjay Kumar**
 
 > **How to use this file.** It is the single source of truth for the build. Put a copy at the root of the project as `CLAUDE.md` so Claude in VS Code reads it on every task. Build in the phase order in Section 19. When something is ambiguous, follow Section 22 (Assumptions) or add a new assumption there. Never invent behaviour that contradicts this file.
 
-"VendorGate" is a working name. Rename freely.
+**Product name: Happy Vendors** (renamed from the working name "VendorGate" after Phase 1; DB migrations and demo emails keep the old name).
 
 ---
 
@@ -12,7 +12,7 @@
 
 Before a company can pay a new vendor, someone has to verify the vendor is legitimate: company details, bank account, tax registration, compliance documents. Today it is manual, the follow-up is manual, and the only audit trail is an inbox. A vendor that slips through with inconsistent details causes payment fraud or compliance trouble.
 
-**Pitch:** *VendorGate takes a vendor submission, uses AI to read the documents, cross-checks every field against the others and against configurable company rules, and produces Approved / Pending / Rejected with the reasons visible. Anything not approved automatically tells the vendor exactly what to fix. A human reviewer confirms the uncertain cases, and every step is logged.*
+**Pitch:** *Happy Vendors takes a vendor submission, uses AI to read the documents, cross-checks every field against the others and against configurable company rules, and produces Approved / Pending / Rejected with the reasons visible. Anything not approved automatically tells the vendor exactly what to fix. A human reviewer confirms the uncertain cases, and every step is logged.*
 
 ### What the graders will judge (from the candidate guide)
 
@@ -547,8 +547,25 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 - **Seed:** `npm run seed` (idempotent) creates admin, reviewer and vendor users (role in `app_metadata`) and default `rules_config` v1, `checklist_config` v1 and `settings`. Defaults live in `src/lib/config/defaults.ts`.
 - **Placeholder pages:** each area shows live RLS-scoped data (vendor sees own count, reviewer sees all vendors, admin sees users, config and settings).
 
-### ⏭ Next — Phase 2: Validators
+- **Tested against live Supabase:** migrations applied, seed run, 13 live RLS checks pass (`npm run check:supabase` verifies keys + schema). Pushed to GitHub `naruto3030O/Happy-Vendors`.
+- **Post-phase:** UI font set to Poppins (Geist Mono for IDs); product renamed to **Happy Vendors**.
 
-Section 9 validators as pure functions in `src/lib/validators` with Vitest: GSTIN + mod-36 checksum (`27AAPFU0939F1ZV` and all fixture GSTINs), PAN (4th/5th char), IFSC, CIN/LLPIN, account number, pincode-vs-state, phone/email, name normaliser + token-set similarity (tune so F3a/b/c land pass/review/fail).
+### ✅ Phase 2 — Validators (done 2026-11-28)
 
-Later phases still to do: seed `gst_registry_mock` + `strategic_partners` from Section 18, and the full demo-reset script (Phase 9).
+Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server). Every validator returns `{ ok, code, message, details }`. `message` is plain language and safe to show the vendor. `code` is stable, so the pipeline can map it to a finding severity.
+
+- `gstin.ts`: format + mod-36 checksum (`computeGstinCheckChar`), state lookup, PAN extraction, `gstinHints()` for live field hints. A checksum failure says "looks like a typo", not "invalid".
+- `pan.ts`: format, 4th-char holder type, `checkPanEntityType` (E7), `checkPanNameInitial` (5th char vs company name / individual's surname), `checkPanInGstin` (E1, reports differing positions).
+- `bank.ts`: IFSC (with an offline bank-code → bank-name table for E14), account number 9–18 digits + confirm field + masking.
+- `cin.ts`: CIN parse (listing, industry, RoC state, year, ownership), LLPIN, `validateCinOrLlpin` by entity type, CIN-state and CIN-ownership cross-checks (warnings), `yearsInBusinessFromCin` (priority).
+- `contact.ts`: pincode + `checkPincodeState` (postal-zone first digit; 9xxxxx APO allowed), Indian phone (mobile/landline → E.164), email + free-mail detection, `checkBusinessEmail` (E10 review finding).
+- `name-match.ts`: Section 9.6 normaliser + fuzzy token-set similarity. Bands come from `rules_config.name_match`; a legal-form conflict (LLP vs Pvt Ltd) caps the band at review. With the default 0.92/0.75 bands, E2 lands as (a) 1.00 pass, (b) 0.84 review, (c) 0.14 fail, with no tuning needed.
+- `input-helpers.ts`: `sanitizeId` (paste cleanup), `formatGstinForDisplay` (27-AAPFU0939F-1ZV, progressive), `detectConfusables`/`applyConfusableFixes` (O/0, I/1, 2/Z by position), `formatIndianMobile`.
+- `states.ts`: full GST state-code table + legacy codes (25/28/97/99), RoC letters with aliases, postal zones, name/alias lookup.
+- **Tests:** `npm test` runs 111 Vitest tests. They include 27AAPFU0939F1ZV, every Section 18 fixture GSTIN, an exhaustive single-character-typo sweep (>3,000 mutations, all rejected), F2's PAN-vs-GSTIN mismatch, and the three Bharat Logistics names.
+
+### ⏭ Next — Phase 3: Happy-path pipeline
+
+Orchestrator + the 14 stages (Section 8) writing `run_stages`. AI classify + extract behind one `extract()` function with Zod schemas. The validators above power stages 5–10. Seed `gst_registry_mock` + `strategic_partners` (Section 18). Make fixture F1 run end to end and reach the correct decision. This needs an AI provider key (Claude or Gemini) and the F1 fixture documents.
+
+Still to do later: the full demo-reset script (Phase 9).

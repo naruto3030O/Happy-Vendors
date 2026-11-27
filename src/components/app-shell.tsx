@@ -21,7 +21,7 @@ export function AppShell({ profile, children }: { profile: CurrentProfile; child
     <div className="flex min-h-full flex-col">
       <header className="border-b bg-background">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/" className="font-semibold tracking-tight">VendorGate</Link>
+          <Link href="/" className="font-semibold tracking-tight">Happy Vendors</Link>
           <nav aria-label="Main" className="flex flex-wrap gap-4 text-sm">
             {NAV[profile.role].map((item) => (
               <Link key={item.href} href={item.href} className="text-muted-foreground hover:text-foreground">
