@@ -13,21 +13,27 @@
     "test:rls": "node supabase/tests/rls.test.mjs",
     "check:supabase": "tsx scripts/check-supabase.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "fixtures:generate": "tsx scripts/generate-fixtures.ts",
+    "run:fixture": "tsx --env-file=.env.local scripts/run-fixture.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@google/genai": "^3.6.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.82.0",
     "next": "16.4.6",
+    "pdf-lib": "^1.17.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
     "shadcn": "^4.23.1",
+    "sharp": "^0.35.5",
     "tw-animate-css": "^1.4.0",
+    "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

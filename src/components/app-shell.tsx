@@ -8,11 +8,18 @@ import type { CurrentProfile } from "@/lib/auth/session";
 type NavItem = { href: string; label: string };
 
 const NAV: Record<CurrentProfile["role"], NavItem[]> = {
-  vendor: [{ href: "/vendor", label: "My application" }],
-  reviewer: [{ href: "/reviewer", label: "Review queue" }],
+  vendor: [
+    { href: "/vendor", label: "My application" },
+    { href: "/vendor/apply", label: "Apply (test form)" },
+  ],
+  reviewer: [
+    { href: "/reviewer", label: "Review queue" },
+    { href: "/reviewer/runs", label: "Runs" },
+  ],
   admin: [
     { href: "/admin", label: "Admin console" },
     { href: "/reviewer", label: "Review queue" },
+    { href: "/reviewer/runs", label: "Runs" },
   ],
 };
 

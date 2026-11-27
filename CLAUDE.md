@@ -531,6 +531,16 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 12. Vendors can't read `findings` or `run_stages` (they carry internal fraud reasoning). Vendors see outcomes through `runs`/`vendors` status and `messages`.
 13. Vendors can edit their application only while its status is `draft` or `pending`, and a submission only until `submitted_at` is set. Status, priority and strategic flag are system-managed, enforced by a DB trigger.
 14. Storage: private bucket `vendor-documents`, object path `<owner profile id>/<submission id>/<file>`, 10 MB limit, PDF/JPEG/PNG/HEIC only.
+15. **One AI call per document.** Classify and extract happen in a single Zod-validated call (`readDocument`). Stage 3 shows the classification and stage 4 the fields from that same response. This halves latency and keeps a 4-document run within Gemini's free tier (5 requests/min per model). The model is never told which slot a file was uploaded in.
+16. AI provider: Gemini behind `DocumentAIProvider.extract()` (`src/lib/ai`), selected by `AI_PROVIDER`. Default model `gemini-3.8-flash`, falling back to `gemini-3.5-flash` then `gemini-flash-latest` on 429/503 (quotas are per model). 429s honour the provider's retry delay. If every attempt fails, the finding is `AI_UNAVAILABLE` (review), never an approval.
+17. Vendors can read their own `runs` row, so a blocker is stored as `runs.decision = needs_review`. The "reject" recommendation lives in the staff-only `decision` stage output until a human confirms (Section 7).
+18. Bank numbers: AES-256-GCM ciphertext plus a **keyed HMAC-SHA256** for duplicate detection (a plain SHA-256 of 9–18 digits can be brute-forced). Key `BANK_ENCRYPTION_KEY` in `.env.local`. `form_data` stores only the last 4 digits.
+19. Vendor messages: fraud-class findings at review severity show the vendor nothing (E2b "nothing yet"). Blockers show only generic wording. The "under review" message is identical whatever the reason.
+20. Unknown or new check codes default to severity `review` (fail safe). Admin `rules_config` overrides code defaults key by key (`mergeRules`).
+21. Photos that fail the blur/darkness/size check are not sent to the AI ("catch blurry uploads before AI spends tokens"). Blur = Laplacian variance, threshold 40 (fixtures: clean ≈ 530, blurry ≈ 2).
+22. E10: Microsoft isn't on the strategic list, so `rules.protected_brand_names` lists well-known brands. Brand + free-mail = `IMPERSONATION` (blocker); brand + own domain = `BRAND_NAME_USE` (review).
+23. Fixture IFSCs are the spec's, and cheque branches mirror what the live Razorpay API returns (e.g. `HDFC0000123` is HDFC Madurai). The offline fallback list matches.
+24. The Phase 3 test upload goes through a server action (body limit raised to 45 MB). On Vercel the platform caps request bodies at about 4.5 MB, so the Phase 6 wizard must upload straight from the browser to Storage (RLS already allows it).
 
 ---
 
@@ -564,8 +574,20 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 - `states.ts`: full GST state-code table + legacy codes (25/28/97/99), RoC letters with aliases, postal zones, name/alias lookup.
 - **Tests:** `npm test` runs 111 Vitest tests. They include 27AAPFU0939F1ZV, every Section 18 fixture GSTIN, an exhaustive single-character-typo sweep (>3,000 mutations, all rejected), F2's PAN-vs-GSTIN mismatch, and the three Bharat Logistics names.
 
-### ⏭ Next — Phase 3: Happy-path pipeline
+### ✅ Phase 3 — Happy-path pipeline (done 2026-11-28)
 
-Orchestrator + the 14 stages (Section 8) writing `run_stages`. AI classify + extract behind one `extract()` function with Zod schemas. The validators above power stages 5–10. Seed `gst_registry_mock` + `strategic_partners` (Section 18). Make fixture F1 run end to end and reach the correct decision. This needs an AI provider key (Claude or Gemini) and the F1 fixture documents.
+- **Fixtures** (`fixtures/`): `definitions.ts` is the single source for the form data, the document contents, the simulated registry and strategic partners. `npm run fixtures:generate` renders the documents. F1 has a GST certificate, PAN card and incorporation certificate (PDFs with text layers) and a phone-photo JPG of the cancelled cheque. Variants exist for F2 (PAN card with the wrong PAN), F5 (blurry cheque, no incorporation certificate, plus a `resubmit/` set) and F9 (white-text prompt injection). Every document is marked "SAMPLE – TEST DATA".
+- **AI layer** (`src/lib/ai`): `DocumentAIProvider.extract()` interface with a Gemini adapter and model fallback. `extractStructured` handles Zod validation, one validation retry, transport retries and 429 handling. `readDocument` does classify + extract with `{value, confidence, page, snippet}` per field and `suspicious_text`.
+- **Pipeline** (`src/lib/pipeline`): `orchestrator.ts` (`createRun` is idempotent; `runPipeline(db, runId)` runs the 14 stages, writing each `run_stages` row running → result, plus findings and audit entries). Stages live in `stages/`. A crashed stage becomes an `AI_UNAVAILABLE` review finding, never an approval. `decision.ts` is the pure Section 10 engine. `findings.ts` builds vendor messages from templates keyed by `check_code`. `lookups.ts` covers the Razorpay IFSC API with fallback and the simulated GST registry. `files.ts` covers magic bytes, encrypted PDFs, the PDF text layer, blur score and a deterministic injection scan.
+- **Submission service** (`src/lib/submissions/service.ts`): vendor, encrypted bank account, versioned submission, Storage upload.
+- **Seed:** `npm run seed` now also seeds `gst_registry_mock` (8 GSTINs, one Cancelled for E8) and `strategic_partners` (Ganga Foods).
+- **UI (plain):** `/vendor/apply` is a test form with "Fill with F1" and uploads that trigger a run via `after()`. `/vendor` shows status and portal messages. `/reviewer/runs` and `/reviewer/runs/[id]` show stages, findings with evidence and the decision, auto-refreshing while a run is in progress.
+- **CLI:** `npm run run:fixture F1` resets earlier copies, submits, prints each stage live and checks the expected decision (`--keep`, `--reset-only`).
+- **Result:** F1 → all 14 stages pass, 0 findings, **needs_review + "AI recommends approve"** (assist), assigned to the reviewer with a 48 h SLA, in about 20 s (up to about 40 s when Gemini's free-tier rate limit forces a wait). A smoke run of F5 already lands **pending** with exactly two fix items (blurry cheque, missing incorporation certificate).
+- **Tests:** 127 Vitest tests (adds the decision engine, vendor-message templates including "fraud never explained", magic bytes, encrypted PDF, injection scan, bank-name matching and IFSC fallback).
 
-Still to do later: the full demo-reset script (Phase 9).
+### ⏭ Next — Phase 4: Live run view + dashboard (basic)
+
+Replace the auto-refresh with Supabase Realtime on `run_stages` and `runs` (already in the `supabase_realtime` publication) and render the 14-stage vertical timeline live. Build the run history list with filters and basic dashboard counts (by decision, auto vs human, average time-to-decision).
+
+Still to do later: wire and test E1/E2/E3/E5 and then E4, E6–E14 with fixtures (Phase 5); vendor wizard with direct-to-Storage uploads, AI pre-fill and Resend email (Phase 6); reviewer case view, checklist, SLA cron (Phase 7); full demo-reset script (Phase 9).

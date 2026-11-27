@@ -1,5 +1,6 @@
 /**
- * Phase 1 seed: one vendor, one reviewer, one admin + default config v1 and settings.
+ * Seed: one vendor, one reviewer, one admin + default config v1, settings,
+ * the simulated GST registry and strategic partners (Section 18).
  * Idempotent: safe to run repeatedly. Usage: npm run seed
  *
  * Roles are written to app_metadata (only the service role can set it); the
@@ -8,6 +9,7 @@
 import { config } from "dotenv";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_CHECKLIST, DEFAULT_RULES, DEFAULT_SETTINGS } from "../src/lib/config/defaults";
+import { seedReferenceData } from "../fixtures/seed-reference";
 
 config({ path: ".env.local" });
 
@@ -104,6 +106,8 @@ async function main() {
   console.log(`Seeding ${new URL(url).host} …`);
   await seedUsers();
   await seedConfig();
+  const ref = await seedReferenceData(supabase);
+  console.log(`✓ gst_registry_mock (${ref.registry} GSTINs, simulated) + strategic_partners (${ref.partners})`);
   console.log("Done.");
 }
 

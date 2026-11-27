@@ -51,7 +51,45 @@ export const DEFAULT_RULES = {
     AUTO_ROTATED: "info",
     PINCODE_STATE_WARNING: "info",
     TRADE_NAME_DIFFERS: "info",
+    // Added in Phase 3 (pipeline). Runs on rules v1 fall back to these defaults.
+    FILE_TYPE_INVALID: "fixable",
+    FILE_TOO_LARGE: "fixable",
+    DUPLICATE_FILE: "fixable",
+    UNKNOWN_DOCUMENT: "fixable",
+    IFSC_NOT_FOUND: "fixable",
+    PAN_FORM_VS_CARD: "fixable",
+    CIN_FORM_VS_CERT: "fixable",
+    ACCOUNT_VS_CHEQUE: "fixable",
+    IFSC_VS_CHEQUE: "fixable",
+    PAN_NAME_INITIAL_MISMATCH: "review",
+    CIN_ENTITY_MISMATCH: "review",
+    LEGAL_NAME_VS_DOCUMENT: "review",
+    PAN_CARD_VS_GSTIN: "review",
+    REGISTRY_NAME_MISMATCH: "review",
+    ACCOUNT_HOLDER_VS_CHEQUE: "review",
+    DUPLICATE_BANK_ACCOUNT_IN_PROGRESS: "review",
+    BRAND_NAME_USE: "review",
+    AI_UNAVAILABLE: "review",
+    PAGES_TRUNCATED: "info",
+    CIN_STATE_MISMATCH: "info",
+    CHEQUE_NOT_MARKED_CANCELLED: "info",
   },
+  quality: {
+    /** Laplacian variance below this = blurry. Fixtures: clean photos ≈ 530, blurry ≈ 2. */
+    blur_min: 40,
+    min_dimension_px: 600,
+    dark_mean_max: 45,
+  },
+  ai: {
+    /** Key fields below this confidence → "low confidence" review finding. */
+    low_confidence_below: 0.6,
+    /** Only flag "wrong document in slot" when the classifier is at least this sure. */
+    wrong_slot_min_confidence: 0.6,
+  },
+  /** Spend at or above this (₹1 Cr) counts as a "large vendor" for the free-mail check. */
+  large_vendor_spend_inr: 10_000_000,
+  /** Well-known brands: using one without being a verified strategic partner is an impersonation signal (E10). */
+  protected_brand_names: ["MICROSOFT", "GOOGLE", "AMAZON", "APPLE", "INFOSYS", "WIPRO", "RELIANCE", "TATA CONSULTANCY", "ACCENTURE", "DELOITTE"],
   priority_weights: {
     strategic_partner: 40,
     annual_spend: { max: 20, bands_inr: [{ below: 1_000_000, points: 5 }, { below: 10_000_000, points: 12 }, { below: null, points: 20 }] },
