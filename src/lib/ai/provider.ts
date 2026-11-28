@@ -8,7 +8,13 @@
  */
 
 export type DocumentInput = {
-  bytes: Uint8Array;
+  /** File bytes for the vision model (photos, scanned PDFs). */
+  bytes?: Uint8Array;
+  /**
+   * Text layer of a digital PDF (with page markers). When present it is sent INSTEAD of the bytes:
+   * Section 4 — "digital PDFs vs scans; scans go to the vision model". Much faster and cheaper.
+   */
+  text?: string;
   mimeType: string; // application/pdf | image/jpeg | image/png
   name: string; // for logs and prompts only
 };
@@ -32,7 +38,9 @@ export type ExtractResponse = {
   text: string;
   model: string;
   latencyMs: number;
-  usage?: { inputTokens?: number; outputTokens?: number };
+  usage?: { inputTokens?: number; outputTokens?: number; thinkingTokens?: number };
+  /** Models tried before this one answered, with the reason each failed (for the run log). */
+  fallbacks?: string[];
 };
 
 export interface DocumentAIProvider {

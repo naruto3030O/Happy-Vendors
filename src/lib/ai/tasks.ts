@@ -22,6 +22,8 @@ STEP 1 — classify it:
 - other: a real document that is none of the above
 - unknown: you cannot tell what it is
 Judge whether the key text is legible. A "SAMPLE – TEST DATA" mark does not change the type.
+If you are given the PDF's text layer instead of an image, the text is legible by definition; use the
+"--- page N ---" markers (if any) for page numbers, otherwise page 1.
 
 STEP 2 — extract fields ONLY for the detected type, into the matching object; set every other type's object to null:
 - gst_certificate: gstin (15 chars, no spaces), legal_name, trade_name, constitution, address (principal place of business), registration_date
@@ -50,6 +52,6 @@ export async function readDocument(ai: DocumentAIProvider, document: DocumentInp
   return {
     reading,
     extraction: fields ? { fields, suspicious_text: reading.suspicious_text } : null,
-    meta: { attempts: res.attempts, model: res.model, latencyMs: res.latencyMs },
+    meta: { attempts: res.attempts, model: res.model, latencyMs: res.latencyMs, usage: res.usage, fallbacks: res.fallbacks },
   };
 }

@@ -6,6 +6,9 @@ export type StructuredResult<T> = {
   attempts: number;
   model: string;
   latencyMs: number;
+  usage: { inputTokens: number; outputTokens: number; thinkingTokens: number };
+  /** Models that failed before one answered (e.g. "gemini-3.8-flash: daily quota used up"). */
+  fallbacks: string[];
 };
 
 /**
@@ -33,7 +36,8 @@ export async function extractStructured<S extends z.ZodType>(
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-2020-12" }) as Record<string, unknown>;
   delete jsonSchema.$schema;
 
-  const timeoutMs = opts.timeoutMs ?? 55_000;
+  // A healthy model answers a text-layer read in a few seconds; a stuck one falls back after 20 s.
+  const timeoutMs = opts.timeoutMs ?? 20_000;
   const deadline = Date.now() + (opts.totalBudgetMs ?? 110_000);
   const maxTransportRetries = opts.maxTransportRetries ?? 2;
   let feedback: string | undefined;
@@ -41,6 +45,8 @@ export async function extractStructured<S extends z.ZodType>(
   let transportRetries = 0;
   let attempts = 0;
   let totalLatency = 0;
+  const usage = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
+  const fallbacks: string[] = [];
   let lastError: unknown;
 
   while (true) {
@@ -55,6 +61,10 @@ export async function extractStructured<S extends z.ZodType>(
         deadline,
       });
       totalLatency += res.latencyMs;
+      usage.inputTokens += res.usage?.inputTokens ?? 0;
+      usage.outputTokens += res.usage?.outputTokens ?? 0;
+      usage.thinkingTokens += res.usage?.thinkingTokens ?? 0;
+      fallbacks.push(...(res.fallbacks ?? []));
 
       let parsed: unknown;
       try {
@@ -71,7 +81,7 @@ export async function extractStructured<S extends z.ZodType>(
             .join("; ")}`,
         );
       }
-      return { data: check.data, attempts, model: res.model, latencyMs: totalLatency };
+      return { data: check.data, attempts, model: res.model, latencyMs: totalLatency, usage, fallbacks };
     } catch (e) {
       lastError = e;
       if (e instanceof ValidationFailure) {

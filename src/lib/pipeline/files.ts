@@ -44,7 +44,14 @@ export async function inspectPdf(bytes: Uint8Array, maxPages = 5): Promise<PdfIn
   for (let i = 1; i <= pagesRead; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
-    parts.push(content.items.map((it) => ("str" in it ? it.str : "")).join(" "));
+    // Keep line breaks where the PDF has them so labels and values stay on readable lines.
+    const lines = content.items
+      .map((it) => ("str" in it ? it.str + (it.hasEOL ? "\n" : " ") : ""))
+      .join("")
+      .replace(/[ \t]+/g, " ")
+      .replace(/ *\n */g, "\n")
+      .trim();
+    parts.push(pagesRead > 1 ? `--- page ${i} ---\n${lines}` : lines);
   }
   const text = parts.join("\n");
   return { pageCount, hasTextLayer: text.replace(/\s+/g, "").length >= 40, text, pagesRead };
@@ -59,11 +66,18 @@ export type ImageInfo = {
   blurScore: number;
   /** Mean brightness 0-255. */
   brightness: number;
-  /** Upright JPEG (EXIF rotation applied, long side ≤ 2000px) to send to the AI. */
+  /** Upright JPEG (EXIF rotation applied, long side ≤ AI_IMAGE_MAX_SIDE) to send to the AI. */
   normalized: Buffer;
 };
 
-export async function inspectImage(bytes: Uint8Array): Promise<ImageInfo> {
+/**
+ * Long side of the JPEG sent to the AI. Gemini bills an image at a fixed token count whatever its
+ * size, so this only shrinks the upload. Benchmark (F1 cheque, 2026-11-28): 1600, 1024 and 768 px
+ * all read every digit; 1024 keeps a margin for real, angled phone photos.
+ */
+export const AI_IMAGE_MAX_SIDE = 1024;
+
+export async function inspectImage(bytes: Uint8Array, opts: { aiMaxSide?: number; aiQuality?: number } = {}): Promise<ImageInfo> {
   const input = Buffer.from(bytes);
   const meta = await sharp(input).metadata();
   const rotated = !!meta.orientation && meta.orientation > 1;
@@ -71,8 +85,8 @@ export async function inspectImage(bytes: Uint8Array): Promise<ImageInfo> {
 
   const normalized = await upright
     .clone()
-    .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 88 })
+    .resize({ width: opts.aiMaxSide ?? AI_IMAGE_MAX_SIDE, height: opts.aiMaxSide ?? AI_IMAGE_MAX_SIDE, fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: opts.aiQuality ?? 85 })
     .toBuffer();
 
   const grey = upright.clone().greyscale().resize({ width: 1000, withoutEnlargement: false });

@@ -140,7 +140,10 @@ export const documentQuality: StageDef = {
           d.hasTextLayer = info.hasTextLayer;
           d.pdfText = info.text;
           d.aiMime = "application/pdf";
-          d.aiBytes = info.pageCount > maxPages ? await firstPages(d.bytes, maxPages) : d.bytes;
+          // Digital PDF → the AI reads its text layer (only the first maxPages pages were extracted).
+          // Scanned PDF (no text layer) → the vision model reads the pages themselves.
+          if (info.hasTextLayer) d.aiText = info.text;
+          else d.aiBytes = info.pageCount > maxPages ? await firstPages(d.bytes, maxPages) : d.bytes;
           if (info.pageCount > maxPages) {
             findings.push(
               makeFinding(ctx.rules, "document_quality", "PAGES_TRUNCATED", {
@@ -215,16 +218,17 @@ export const classify: StageDef = {
   label: "Classify documents (AI)",
   async run(ctx) {
     const findings: Finding[] = [];
-    const toRead = ctx.docs.filter((d) => !d.rejected && d.aiBytes);
+    const toRead = ctx.docs.filter((d) => !d.rejected && (d.aiBytes || d.aiText !== undefined));
     if (!toRead.length) return { status: "skipped", summary: "No readable documents to classify.", findings };
 
     await Promise.all(
       toRead.map(async (d) => {
         try {
-          const r = await readDocument(ctx.ai, { bytes: d.aiBytes!, mimeType: d.aiMime!, name: d.row.slot });
+          const r = await readDocument(ctx.ai, d.aiText !== undefined ? { text: d.aiText, mimeType: d.aiMime!, name: d.row.slot } : { bytes: d.aiBytes!, mimeType: d.aiMime!, name: d.row.slot });
           d.reading = r.reading;
           d.extraction = r.extraction;
-          d.aiModel = `${r.meta.model} · ${r.meta.latencyMs} ms · ${plural(r.meta.attempts, "attempt")}`;
+          d.aiModel = `${r.meta.model} · ${r.meta.latencyMs} ms · ${plural(r.meta.attempts, "attempt")} · ${d.aiText !== undefined ? "text layer" : "image"}`;
+          d.aiFallbacks = r.meta.fallbacks;
         } catch (e) {
           d.aiError = e instanceof Error ? e.message : String(e);
         }
@@ -246,7 +250,7 @@ export const classify: StageDef = {
       }
       const r = d.reading;
       await ctx.db.from("documents").update({ detected_type: r.detected_type, legible: d.legible ?? r.legible }).eq("id", d.row.id);
-      out.push({ slot: d.row.slot, detected: r.detected_type, confidence: r.confidence, legible: r.legible, reason: r.reason, model: d.aiModel });
+      out.push({ slot: d.row.slot, detected: r.detected_type, confidence: r.confidence, legible: r.legible, reason: r.reason, model: d.aiModel, ...(d.aiFallbacks?.length ? { fellBackPast: d.aiFallbacks } : {}) });
 
       if (!r.legible) {
         findings.push(

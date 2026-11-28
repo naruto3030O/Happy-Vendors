@@ -84,6 +84,8 @@ export type DocCtx = {
   sha256?: string;
   /** Bytes sent to the AI (upright, size-capped JPEG for photos; original PDF otherwise). */
   aiBytes?: Uint8Array;
+  /** Text layer of a digital PDF: sent to the AI instead of the bytes (fast, cheap, same values). */
+  aiText?: string;
   aiMime?: string;
   pageCount?: number;
   hasTextLayer?: boolean;
@@ -95,6 +97,7 @@ export type DocCtx = {
   reading?: DocumentReading;
   extraction?: Extraction | null;
   aiModel?: string;
+  aiFallbacks?: string[];
   aiError?: string;
 };
 
