@@ -123,7 +123,13 @@ export async function createSubmission(
 export async function uploadDocument(db: Db, ownerProfileId: string, submissionId: string, file: UploadFile) {
   const ext = EXT[file.contentType] ?? file.fileName.split(".").pop()?.toLowerCase() ?? "bin";
   const path = `${ownerProfileId}/${submissionId}/${file.slot}.${ext}`;
-  const { error: upErr } = await db.storage.from(BUCKET).upload(path, file.bytes, { contentType: file.contentType || "application/octet-stream", upsert: true });
+  // Retry transient network failures ("fetch failed"); the upload is idempotent (upsert on the same path).
+  let upErr: { message: string } | null = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    ({ error: upErr } = await db.storage.from(BUCKET).upload(path, file.bytes, { contentType: file.contentType || "application/octet-stream", upsert: true }));
+    if (!upErr || !/fetch failed|network|ECONNRESET|ETIMEDOUT|socket/i.test(upErr.message)) break;
+    await new Promise((r) => setTimeout(r, 500 * attempt));
+  }
   if (upErr) throw new Error(`Upload failed for ${file.slot}: ${upErr.message}`);
   const { error: docErr } = await db.from("documents").insert({
     submission_id: submissionId,

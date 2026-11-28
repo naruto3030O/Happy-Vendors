@@ -774,9 +774,14 @@ export function allDocuments(f: Fixture): DocVariant[] {
   return [...f.documents, ...(f.resubmit?.documents ?? [])];
 }
 
-/** Fixtures that must be cleared before running `f` (same company → would look like duplicates of each other). */
+/**
+ * Fixtures that must be cleared before running `f`: the same company (they'd look like duplicates of
+ * each other), and — for F1 — the fixtures built to collide with F1 (E3 reuses its bank account,
+ * E12 its GSTIN). Leftovers of those would make a fresh F1 look like a duplicate itself.
+ */
 export function groupOf(f: Fixture): Fixture[] {
-  return f.group ? FIXTURES.filter((x) => x.group === f.group) : [f];
+  const same = f.group ? FIXTURES.filter((x) => x.group === f.group) : [f];
+  return f.id === "F1" ? [...same, ...FIXTURES.filter((x) => x.requiresF1Approved)] : same;
 }
 
 /** The document data actually printed on one file (fixture data + per-file overrides). */

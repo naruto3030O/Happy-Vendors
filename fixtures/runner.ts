@@ -202,7 +202,8 @@ export async function ensureF1Approved(opts: RunnerOptions): Promise<{ vendorId:
   const f1 = getFixture("F1");
   for (const vid of await fixtureVendorIds(db, ["F1"])) {
     const { data: v } = await db.from("vendors").select("id, status").eq("id", vid).maybeSingle();
-    if (v?.status === "approved") return { vendorId: vid, created: false };
+    if (!v) continue;
+    if (v.status === "approved") return { vendorId: vid, created: false };
     const { data: sub } = await db.from("submissions").select("id").eq("vendor_id", vid).order("version", { ascending: false }).limit(1).maybeSingle();
     const { data: run } = sub ? await db.from("runs").select("id").eq("submission_id", sub.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
     const { data: stage } = run ? await db.from("run_stages").select("output").eq("run_id", run.id).eq("key", "decision").maybeSingle() : { data: null };
@@ -212,9 +213,13 @@ export async function ensureF1Approved(opts: RunnerOptions): Promise<{ vendorId:
       return { vendorId: vid, created: false };
     }
   }
-  // No usable F1: run it with the recorded AI reading (no API requests) and approve it.
+  // No usable F1: run it with the recorded AI reading (no API requests) and approve it — but only if
+  // the run came out clean; never approve a run the engine didn't recommend.
   const out = await runFixture(f1, { ...opts, ai: "recorded", onEvent: undefined }, { skipPrerequisites: true });
   const step = out.steps[0];
+  if (step.check.actual.recommendation !== "approve") {
+    throw new Error(`Could not prepare an approved F1: its run recommends ${step.check.actual.recommendation} (${step.check.actual.codes.join(", ")}). Run npm run demo:reset.`);
+  }
   await recordHumanDecision(db, { runId: step.runId, reviewerId: opts.reviewerId, decision: "approved", reason: "Demo setup: F1 approved so E3/E12 have an existing vendor to collide with." });
   opts.log?.("F1 submitted (recorded AI) and approved — it is the 'existing vendor' for E3/E12.");
   return { vendorId: step.vendorId, created: true };

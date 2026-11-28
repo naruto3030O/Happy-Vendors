@@ -541,6 +541,38 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 22. E10: Microsoft isn't on the strategic list, so `rules.protected_brand_names` lists well-known brands. Brand + free-mail = `IMPERSONATION` (blocker); brand + own domain = `BRAND_NAME_USE` (review).
 23. Fixture IFSCs are the spec's, and cheque branches mirror what the live Razorpay API returns (e.g. `HDFC0000123` is HDFC Madurai). The offline fallback list matches.
 24. The Phase 3 test upload goes through a server action (body limit raised to 45 MB). On Vercel the platform caps request bodies at about 4.5 MB, so the Phase 6 wizard must upload straight from the browser to Storage (RLS already allows it).
+25. **AI input and speed.**
+    - Digital PDFs go to the AI as their text layer, per Section 4 ("scans go to the vision model"). Scans and photos go as upright JPEGs, 1024 px on the long side.
+    - Thinking is `minimal`. Reading a document is transcription, not reasoning.
+    - The model is never told the upload slot, not even in the text-layer wrapper (Assumption 15).
+26. **Quotas.** The Gemini free tier allows 5 requests/min and only about 20 requests/day *per model*.
+    - The provider walks a chain of Flash and Flash-Lite models (`DEFAULT_FALLBACKS`).
+    - A per-process, per-model limiter paces the requests.
+    - A 429 that reports a daily quota skips that model until it resets.
+    - Failed models are listed in the classify stage output (`fellBackPast`).
+    - For a demo, a paid key (Tier 1) removes the daily cap.
+27. **Fixture families share documents.**
+    - The Bharat Logistics fixtures (F3a/b/c, F10, F13, F15, F16) use one set of certificates and differ in the cheque or in what was typed.
+    - `run:fixture` clears the other members of a family first, so they don't trip E12 on each other. Runs are tagged by idempotency key `fixture-<ID>-…`.
+    - Beyond Section 18, F10 = E4, F11 = E7, F12 = E8, F13 = E9, F14 = E12, F15 = E13 and F16 = E14.
+    - **F6 uses its own company** (Arora Distributors, Delhi GSTIN, Mumbai address). F1's own GSTIN and account would collide with the approved F1 (E12/E3).
+    - **F7 has no documents.** Impersonation is caught from the form, and we don't render documents bearing a real brand.
+    - **E14's cheque** is printed by SBI but carries an HDFC IFSC, exactly the spec's "cheque says SBI, IFSC is HDFC".
+28. **Recorded AI.**
+    - `fixtures/<file>.ai.json` is the real Gemini reading of each fixture document (`npm run fixtures:record`).
+    - Tests, `demo:reset` and `run:fixture --ai=recorded` replay these readings through the same Zod validation, at zero API cost.
+    - The integration tests use an in-memory database (`src/lib/testing/memory-db.ts`). RLS is tested separately against real Postgres (`npm run test:rls`).
+29. **Resubmission.**
+    - A pending vendor may change only the fields and slots behind the fixable findings of their latest run. Anything else raises `LockedItemError`.
+    - The resubmission creates the next submission version. Documents that weren't replaced are carried over (same stored file, new row), and the run uses trigger `resubmit`.
+30. **Risk flags (E3).**
+    - They live in a staff-only `risk_flags` table (migration 0400), never on `vendors`, which the vendor can read.
+    - A shared bank account flags both vendors. The approved vendor stays approved but shows a flag on every run page until resolved.
+31. **Fix list.** Each fix list has one item per field or document slot. When two findings point at the same thing, the more specific message wins (e.g. "Your IFSC doesn't match the bank on your cheque").
+32. **`demo:reset`.**
+    - It deletes every application and stored file, and re-seeds the accounts, config v1 (active), settings, registry and partners.
+    - It approves F1 using its recorded AI reading.
+    - It does not clear `audit_log`, which is append-only. The reset itself is logged there.
 
 ---
 
@@ -597,8 +629,36 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 - **Post-phase fix:** each Gemini model call has its own 55 s limit (a slow model falls back to the next), with one 110 s cap per document, so a slow provider can't stall a run for minutes. Review-only stages now show as warning, not failed.
 - 144 Vitest tests.
 
-### ⏭ Next — Phase 5: Edge cases
+### ✅ Phase 5 — Edge cases (done 2026-11-28)
 
-Wire and test E1, E2, E3, E5 one at a time with their fixtures (F2, F3a/b/c, F4, F5 + resubmission), then E4, E6–E14. Generate the remaining fixture documents (F3, F4, F6, F7, F8, E8, E9, E12–E14 variants).
+- **Speed first** (Assumptions 25–26):
+  - Digital PDFs are read from their text layer. Photos go as 1024 px JPEGs.
+  - Thinking is minimal.
+  - A per-model rate limiter and a longer Flash/Lite fallback chain keep within quota.
+  - `npm run bench:ai` measures time and checks every extracted value.
+  - F1 went from 33.8 s to 18.3 s end to end, and the AI stage from 22.5 s to 6.6 s, with identical values.
+  - Live runs later took 30–36 s once the Flash models' daily free quota was used up: each document first fails on them before reaching a Lite model. A paid key avoids this.
+- **Fixtures F1–F16** (`fixtures/definitions.ts`): every Section 15 case except E15, which is Phase 7. Each fixture has its documents, expected decision and recommendation, expected findings, the exact fix-list wording and the exact vendor wording. Company families share documents (Assumption 27).
+- **Recorded AI:** 46 real Gemini readings are stored next to the documents (`npm run fixtures:record`).
+- **Integration tests** (`src/lib/pipeline/__tests__/fixtures.test.ts`):
+  - Every fixture runs through the real submission service and all 14 stages, with an in-memory database, recorded AI and offline IFSC data. No API requests.
+  - They also cover a mixed-order run on one database.
+  - Every fixture is checked for fraud reasons leaking into vendor text.
+- **E1–E14:**
+  - **E1:** PAN_GSTIN_MISMATCH is a blocker; the vendor sees generic wording.
+  - **E2:** the holder-name check gives (a) pass, (b) review with nothing shown to the vendor, (c) blocker.
+  - **E3:** DUPLICATE_BANK_ACCOUNT plus staff-only `risk_flags` on both vendors (migration `20261128000400_risk_flags.sql`). The flags show on both vendors' run pages.
+  - **E5:** a pending vendor changes only the fix-list items (`src/lib/submissions/resubmit.ts`, `LockedItemError` otherwise). Other documents are carried over and the run re-runs with trigger `resubmit`.
+  - **E4, E6–E14:** all wired. E11 shows a red banner in the run view. E13 simulates an AI outage.
+- **Scripts:**
+  - `npm run run:fixture <ID|all>` runs on the live DB with real AI, paced, and prints a PASS/FAIL/SKIP table. A quota-starved run counts as SKIP, not FAIL. `--ai=recorded` replays the recordings.
+  - `npm run demo:reset` wipes applications and files, re-seeds, and approves F1.
+- **Live results (2026-11-28):**
+  - With real AI, all fixtures except F4 pass.
+  - F4's decision is correct; its two risk-flag checks need migration 0400 applied.
+  - One F4 upload hit a transient "fetch failed"; uploads now retry.
+- **Tests:** 174 Vitest tests and 29 RLS checks.
 
-Still to do later: wire and test E1/E2/E3/E5 and then E4, E6–E14 with fixtures (Phase 5); vendor wizard with direct-to-Storage uploads, AI pre-fill and Resend email (Phase 6); reviewer case view, checklist, SLA cron (Phase 7); full demo-reset script (Phase 9).
+### ⏭ Next — Phase 6: Vendor flow
+
+Vendor wizard with direct-to-Storage uploads, AI pre-fill, status tracker, "What to fix" with targeted resubmission (the service is ready: `resubmit()` / `fixScope()`), and Resend email. Later: reviewer case view, checklist, SLA cron and E15 (Phase 7); hardening and deploy (Phase 9).

@@ -23,6 +23,12 @@ const DEFAULTS: Record<string, () => Row> = {
   profiles: () => ({ is_out_of_office: false, mute_non_urgent: false }),
   reviews: () => ({ checklist: {}, overrode_ai: false }),
 };
+/** ON DELETE CASCADE foreign keys, as in supabase/migrations (child table → its FK column). */
+const CASCADE: Record<string, [string, string][]> = {
+  vendors: [["bank_accounts", "vendor_id"], ["submissions", "vendor_id"], ["messages", "vendor_id"], ["risk_flags", "vendor_id"]],
+  submissions: [["documents", "submission_id"], ["runs", "submission_id"]],
+  runs: [["run_stages", "run_id"], ["findings", "run_id"], ["reviews", "run_id"], ["notifications", "run_id"]],
+};
 const UNIQUE: Record<string, string[]> = { runs: ["idempotency_key"], gst_registry_mock: ["gstin"], strategic_partners: ["gstin"], settings: ["key"] };
 
 export class MemoryDb {
@@ -33,6 +39,16 @@ export class MemoryDb {
   /** Strictly increasing timestamps so "order by created_at" is deterministic. */
   stamp(): string {
     return new Date(Date.UTC(2026, 10, 28, 6, 0, 0) + this.tick++ * 10).toISOString();
+  }
+
+  /** Delete rows and cascade like Postgres would. */
+  deleteWhere(table: string, match: (r: Row) => boolean): number {
+    const t = this.rows(table);
+    const gone = t.filter(match);
+    t.splice(0, t.length, ...t.filter((r) => !match(r)));
+    const ids = new Set(gone.map((r) => r.id));
+    for (const [child, fk] of CASCADE[table] ?? []) if (ids.size) this.deleteWhere(child, (r) => ids.has(r[fk]));
+    return gone.length;
   }
 
   rows(table: string): Row[] {
@@ -274,9 +290,7 @@ class Query implements PromiseLike<Result> {
         return this.returning ? this.shape(hit.map((r) => ({ ...r }))) : { data: null, error: null };
       }
       case "delete": {
-        const keep = table.filter((r) => !this.matches(r));
-        const removed = table.length - keep.length;
-        table.splice(0, table.length, ...keep);
+        const removed = this.db.deleteWhere(this.table, (r) => this.matches(r));
         return { data: null, error: null, count: removed };
       }
     }

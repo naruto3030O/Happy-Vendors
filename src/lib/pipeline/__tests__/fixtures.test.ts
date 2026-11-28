@@ -143,3 +143,12 @@ describe("fraud reasons never reach the vendor (Section 10)", () => {
     expect(leakProblems([{ check_code: "BANK_NAME_REVIEW", severity: "review", vendor_message: "", internal_message: "score 0.84" }], "We're reviewing your application")).toEqual([]);
   });
 });
+
+describe("fixtures run in any order on one database (run:fixture all, repeated)", () => {
+  it("re-running F1 after E3/E12 copies exist still gives a clean F1, and E3/E12 still collide with it", async () => {
+    for (const id of ["F14", "F4", "F1", "F4", "F14", "F1"]) {
+      const out = await runFixture(getFixture(id), opts);
+      expect(out.steps[0].check.problems, `${id}: ${JSON.stringify(out.steps[0].check.actual)}`).toEqual([]);
+    }
+  }, 120_000);
+});
