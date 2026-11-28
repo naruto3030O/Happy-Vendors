@@ -6,6 +6,7 @@
  */
 import { config } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
+import { retryingFetch } from "../src/lib/supabase/retry-fetch";
 import { seedReferenceData } from "../fixtures/seed-reference";
 import { seedConfig, seedUsers } from "./lib/seed-core";
 
@@ -28,7 +29,7 @@ if (password.length < 10) {
   process.exit(1);
 }
 
-const supabase = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const supabase = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: retryingFetch() } });
 
 async function main() {
   console.log(`Seeding ${new URL(url).host} …`);

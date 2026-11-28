@@ -653,11 +653,9 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 - **Scripts:**
   - `npm run run:fixture <ID|all>` runs on the live DB with real AI, paced, and prints a PASS/FAIL/SKIP table. A quota-starved run counts as SKIP, not FAIL. `--ai=recorded` replays the recordings.
   - `npm run demo:reset` wipes applications and files, re-seeds, and approves F1.
-- **Live results (2026-11-28):**
-  - With real AI, all fixtures except F4 pass.
-  - F4's decision is correct; its two risk-flag checks need migration 0400 applied.
-  - One F4 upload hit a transient "fetch failed"; uploads now retry.
-- **Tests:** 174 Vitest tests and 29 RLS checks.
+- **Live results (2026-11-28):** with migration 0400 applied, `run:fixture all` with real AI passes all 18 fixtures and the F5 resubmission. F8 had to be re-run on its own after a dropped connection to Supabase; it then passed.
+- **Network resilience:** the service-role client retries requests that got no response at all ("fetch failed", connection reset), never HTTP errors, so one blip doesn't abort a run. `run:fixture all` counts an aborted run as FAIL.
+- **Tests:** 177 Vitest tests and 29 RLS checks.
 
 ### ⏭ Next — Phase 6: Vendor flow
 

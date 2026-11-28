@@ -12,6 +12,7 @@
  * free-tier quota runs out mid-way, the remaining AI fixtures are reported as SKIP, not FAIL.
  */
 import { createClient } from "@supabase/supabase-js";
+import { retryingFetch } from "../src/lib/supabase/retry-fetch";
 import { FIXTURES, getFixture, groupOf, type Fixture } from "../fixtures/definitions";
 import { resetFixtures, runFixture, type AiMode, type FixtureOutcome, type RunnerOptions } from "../fixtures/runner";
 import { seedReferenceData } from "../fixtures/seed-reference";
@@ -74,7 +75,7 @@ async function main() {
     process.exit(1);
   }
   const ai: AiMode = args.includes("--ai=recorded") ? "recorded" : "real";
-  const db = createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const db = createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false }, global: { fetch: retryingFetch() } });
   need("BANK_ENCRYPTION_KEY");
   if (ai === "real") need("GEMINI_API_KEY");
   await seedReferenceData(db);
@@ -105,13 +106,16 @@ async function main() {
   console.log(`\n${C.bold}Running all ${FIXTURES.length} fixtures${C.reset} ${C.dim}(AI: ${ai}; requests paced per model)${C.reset}\n`);
   const t0 = Date.now();
   const outcomes: FixtureOutcome[] = [];
+  const errors: { id: string; edge: string; message: string }[] = [];
   for (const fx of FIXTURES) {
     process.stdout.write(`${C.dim}${fx.id.padEnd(4)} ${fx.title.slice(0, 70)}…${C.reset}`);
     let out: FixtureOutcome;
     try {
       out = await runFixture(fx, { ...base, log: undefined });
     } catch (e) {
-      console.log(` ${C.red}ERROR ${e instanceof Error ? e.message : e}${C.reset}`);
+      const message = e instanceof Error ? e.message : String(e);
+      console.log(` ${C.red}ERROR ${message}${C.reset}`);
+      errors.push({ id: fx.id, edge: fx.edgeCase ?? "", message }); // counted as a failure below
       continue;
     }
     outcomes.push(out);
@@ -133,6 +137,7 @@ async function main() {
       };
     }),
   );
+  for (const e of errors) rows.push({ fixture: e.id, edge: e.edge, expected: "", actual: "(run aborted)", time: "", result: "FAIL", why: e.message });
   const w = { fixture: 12, edge: 9, expected: 28, actual: 28, time: 8 };
   console.log(`\n${C.bold}${"fixture".padEnd(w.fixture)} ${"edge".padEnd(w.edge)} ${"expected".padEnd(w.expected)} ${"actual".padEnd(w.actual)} ${"time".padEnd(w.time)} result${C.reset}`);
   for (const r of rows) {

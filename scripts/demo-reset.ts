@@ -12,6 +12,7 @@
  * The audit log is append-only by design and is not cleared; the reset itself is logged.
  */
 import { createClient } from "@supabase/supabase-js";
+import { retryingFetch } from "../src/lib/supabase/retry-fetch";
 import { ensureF1Approved } from "../fixtures/runner";
 import { seedReferenceData } from "../fixtures/seed-reference";
 import { BUCKET } from "../src/lib/pipeline/stages/util";
@@ -28,7 +29,7 @@ function need(name: string) {
 
 async function main() {
   const url = need("NEXT_PUBLIC_SUPABASE_URL");
-  const db = createClient(url, need("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
+  const db = createClient(url, need("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: retryingFetch() } });
   need("BANK_ENCRYPTION_KEY");
   const password = need("SEED_DEMO_PASSWORD");
   const t0 = Date.now();
