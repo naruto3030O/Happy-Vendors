@@ -32,6 +32,8 @@ export type RunnerOptions = {
   ifscLookup?: (ifsc: string) => Promise<IfscLookup>;
   onEvent?: (e: PipelineEvent) => void;
   log?: (line: string) => void;
+  /** Who "invited" invite fixtures (F17). Defaults to the first requester profile. */
+  requesterId?: string;
 };
 
 // ───────────────────────────────────────────────────────────── documents & AI
@@ -239,6 +241,7 @@ export async function runFixture(fx: Fixture, opts: RunnerOptions, flags: { skip
 
   const docsBySlot = new Map(fx.documents.map((d) => [d.slot as string, d]));
   const { vendorId, submissionId } = await createSubmission(opts.db, { ownerProfileId: opts.ownerId, form: fx.form, files: loadFiles(fx.documents) });
+  if (fx.invite) await attachFixtureInvite(opts, fx, vendorId);
   const steps: StepOutcome[] = [await runOnce(fx, opts, submissionId, vendorId, "submit", docsBySlot, fx.expect)];
 
   if (fx.resubmit && steps[0].check.ok) {
@@ -250,6 +253,42 @@ export async function runFixture(fx: Fixture, opts: RunnerOptions, flags: { skip
     steps.push(s);
   }
   return { fixture: fx, steps, ok: steps.every((s) => s.check.ok) && (!fx.resubmit || steps.length === 2) };
+}
+
+/** Invite fixtures: an accepted employee invite (need-by relative to today, IST) linked to the vendor. */
+async function attachFixtureInvite(opts: RunnerOptions, fx: Fixture, vendorId: string) {
+  const inv = fx.invite!;
+  let requester = opts.requesterId;
+  if (!requester) {
+    const { data } = await opts.db.from("profiles").select("id").eq("role", "requester").limit(1).maybeSingle();
+    requester = data?.id;
+  }
+  if (!requester) throw new Error(`${fx.id} needs a requester account — run "npm run seed" (or demo:reset).`);
+  const now = new Date();
+  const neededBy = new Date(now.getTime() + 5.5 * 3_600_000 + inv.neededInDays * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await opts.db
+    .from("vendor_invites")
+    .insert({
+      token_hash: `fixture-${fx.id}-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+      company_name: fx.form.legal_name,
+      contact_email: fx.form.contact_email,
+      needed_by: neededBy,
+      category: inv.category,
+      expected_annual_spend_inr: inv.spend,
+      reason: inv.reason,
+      urgent_justification: inv.urgentJustification ?? null,
+      spend_status: inv.spend > 5_000_000 ? "unverified" : "not_required",
+      requested_by: requester,
+      status: "accepted",
+      accepted_at: now.toISOString(),
+      vendor_id: vendorId,
+      expires_at: new Date(now.getTime() + 14 * 86_400_000).toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(`Could not create ${fx.id}'s invite: ${error?.message}`);
+  await opts.db.from("vendors").update({ invite_id: data.id }).eq("id", vendorId);
+  opts.log?.(`Invite from the demo requester attached (needed by ${neededBy}).`);
 }
 
 export { FIXTURES };

@@ -78,7 +78,7 @@ export async function reassignAction(runId: string, reviewerId: string): Promise
   try {
     const c = (await openCases(db)).find((x) => x.runId === runId);
     if (!c) throw new CaseError("This case is no longer open.");
-    if (c.ownerProfileId === reviewerId) throw new CaseError("The vendor's own account can't review it.");
+    if (c.ownerProfileId === reviewerId || c.invitedBy === reviewerId) throw new CaseError("That person submitted or invited this vendor, so they can't review it.");
     await assignCase(db, { runId, reviewerId, actorId: me.id, reason: `reassigned by ${me.fullName ?? "an admin"}`, legalName: c.legalName, dueAt: c.dueAt });
     revalidatePath(`/reviewer/cases/${runId}`);
     return { ok: true };

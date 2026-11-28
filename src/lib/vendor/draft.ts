@@ -63,6 +63,8 @@ export type Draft = {
   accountLast4: string | null;
   /** The IFSC the vendor confirmed after seeing its bank + branch (Section 16). */
   ifscConfirmed: string | null;
+  /** Set when the vendor came through an employee's invite (Phase 7.5). */
+  invite: InviteMeta | null;
   documents: DraftDocument[];
   savedAt: string | null;
 };
@@ -83,7 +85,8 @@ export class DraftError extends Error {
   }
 }
 
-type Meta = { prefilled_from?: Partial<Record<FieldKey, DocumentSlot>>; saved_at?: string; ifsc_confirmed?: string | null };
+export type InviteMeta = { id: string; company: string; requester: string; needed_by: string };
+type Meta = { prefilled_from?: Partial<Record<FieldKey, DocumentSlot>>; saved_at?: string; ifsc_confirmed?: string | null; invite?: InviteMeta };
 
 async function latestVendor(db: Db, ownerId: string) {
   const { data } = await db.from("vendors").select("id, status, created_at").eq("owner_profile_id", ownerId).order("created_at", { ascending: false }).limit(5);
@@ -127,6 +130,7 @@ async function loadDraft(db: Db, vendorId: string, sub: NonNullable<Awaited<Retu
     documents: (docs ?? []).map((d) => toDraftDocument(d as DocRow)),
     savedAt: meta.saved_at ?? null,
     ifscConfirmed: meta.ifsc_confirmed ?? null,
+    invite: meta.invite ?? null,
   };
 }
 
@@ -221,7 +225,7 @@ export async function saveDraft(db: Db, ownerId: string, input: SaveDraftInput, 
   const form = toSubmissionForm(values);
   const prefilled = Object.fromEntries(Object.entries(input.prefilledFrom ?? draft.prefilledFrom).filter(([k, s]) => (FIELD_KEYS as readonly string[]).includes(k) && (DOCUMENT_SLOTS as readonly string[]).includes(String(s))));
   const savedAt = now.toISOString();
-  const formData = { ...formDataFromForm(form, last4), _meta: { prefilled_from: prefilled, saved_at: savedAt, ifsc_confirmed: input.ifscConfirmed === undefined ? draft.ifscConfirmed : input.ifscConfirmed } satisfies Meta };
+  const formData = { ...formDataFromForm(form, last4), _meta: { prefilled_from: prefilled, saved_at: savedAt, ifsc_confirmed: input.ifscConfirmed === undefined ? draft.ifscConfirmed : input.ifscConfirmed, ...(draft.invite ? { invite: draft.invite } : {}) } satisfies Meta };
   const [{ error: vErr }, { error: sErr }] = await Promise.all([
     db.from("vendors").update(vendorFieldsFromForm(form)).eq("id", draft.vendorId).eq("owner_profile_id", ownerId),
     db.from("submissions").update({ form_data: formData, source: Object.keys(prefilled).length ? "mixed" : draft.documents.length ? "mixed" : "form" }).eq("id", draft.submissionId),

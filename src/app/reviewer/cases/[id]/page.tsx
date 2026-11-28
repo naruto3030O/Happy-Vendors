@@ -30,7 +30,7 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
   const vendorId = sub!.vendor_id as string;
 
   const [{ data: vendor }, { data: bank }, { data: docs }, { data: stages }, { data: findings }, { data: flags }, { data: reviews }, { data: staff }, { data: latestSub }] = await Promise.all([
-    supabase.from("vendors").select("id, legal_name, trade_name, entity_type, gstin, pan, cin_or_llpin, address_line, city, state, pincode, contact_name, contact_email, contact_phone, status, owner_profile_id, priority_score, priority_reasons, is_strategic").eq("id", vendorId).single(),
+    supabase.from("vendors").select("id, legal_name, trade_name, entity_type, gstin, pan, cin_or_llpin, address_line, city, state, pincode, contact_name, contact_email, contact_phone, status, owner_profile_id, priority_score, priority_reasons, is_strategic, invite_id, udyam_number, msme_class_claimed, msme_class, msme_activity, msme_verified, payment_terms_days").eq("id", vendorId).single(),
     supabase.from("bank_accounts").select("holder_name, ifsc, account_last4").eq("vendor_id", vendorId).maybeSingle(),
     supabase.from("documents").select("id, slot, storage_path, mime_type, page_count, detected_type, extracted, extraction_confidence, blur_score, legible").eq("submission_id", run.submission_id).order("created_at"),
     supabase.from("run_stages").select("key, label, status, summary, output").eq("run_id", id).order("order"),
@@ -41,6 +41,9 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
     supabase.from("submissions").select("id").eq("vendor_id", vendorId).order("version", { ascending: false }).limit(1).single(),
   ]);
   if (!vendor) notFound();
+  const { data: invite } = vendor.invite_id
+    ? await supabase.from("vendor_invites").select("requested_by, needed_by, category, reason, urgent_justification, expected_annual_spend_inr, spend_status, created_at").eq("id", vendor.invite_id).maybeSingle()
+    : { data: null };
 
   // Signed URLs (5 minutes) for the private bucket.
   const admin = createAdminClient();
@@ -48,14 +51,15 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
   const [checklist, ticks, isOpen, settings, live] = await Promise.all([activeChecklist(supabase), loadTicks(supabase, id), openCases(supabase), currentSettings(supabase), getAppSettings()]);
   const stageOut = (k: string) => (stages ?? []).find((s) => s.key === k)?.output as Record<string, unknown> | undefined;
   const decision = stageOut("decision") as { recommendation?: string; reasons?: string[]; counts?: Record<string, number> } | undefined;
-  const name = (pid: string | null) => (staff ?? []).find((s) => s.id === pid)?.full_name ?? (pid ? "—" : "Unassigned");
+  const { data: everyone } = await supabase.from("profiles").select("id, full_name").in("role", ["requester", "reviewer", "admin"]);
+  const name = (pid: string | null) => (everyone ?? []).find((s) => s.id === pid)?.full_name ?? (pid ? "—" : "Unassigned");
 
   const data: CaseData = {
     runId: id,
     me: { id: me.id, role: me.role as "reviewer" | "admin", name: me.fullName ?? me.email ?? "Reviewer" },
     isOpen: isOpen.some((c) => c.runId === id),
     isLatest: latestSub?.id === run.submission_id,
-    ownsVendor: vendor.owner_profile_id === me.id,
+    ownsVendor: vendor.owner_profile_id === me.id || (!!invite && invite.requested_by === me.id),
     vendor: { id: vendor.id, status: vendor.status, entityType: vendor.entity_type, legalName: vendor.legal_name ?? "—" },
     form: (sub!.form_data ?? {}) as Record<string, unknown>,
     bank: bank ?? null,
@@ -86,6 +90,13 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
     stepUp: settings.session_policy.step_up_before_decision,
     demoMode: live.demo_mode,
     runStatus: run.status,
+    invite: invite
+      ? { requester: name(invite.requested_by), requestedById: invite.requested_by, neededBy: String(invite.needed_by), category: invite.category, reason: invite.reason, urgent: invite.urgent_justification, spend: Number(invite.expected_annual_spend_inr), spendStatus: invite.spend_status }
+      : null,
+    msme: vendor.udyam_number || vendor.msme_class_claimed || vendor.msme_verified
+      ? { number: vendor.udyam_number, claimed: vendor.msme_class_claimed, verified: vendor.msme_verified, class: vendor.msme_class, activity: vendor.msme_activity, paymentTermsDays: vendor.payment_terms_days }
+      : null,
+    priority: { score: vendor.priority_score, reasons: (vendor.priority_reasons ?? []) as { signal: string; points: number; detail: string }[] },
   };
 
   return (

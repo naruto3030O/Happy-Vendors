@@ -73,6 +73,12 @@ export const DEFAULT_RULES = {
     PAGES_TRUNCATED: "info",
     CIN_STATE_MISMATCH: "info",
     CHEQUE_NOT_MARKED_CANCELLED: "info",
+    // Phase 7.5 — MSME (Udyam)
+    UDYAM_FORM_VS_CERT: "fixable",
+    UDYAM_NAME_MISMATCH: "review",
+    MSME_CLASS_MISMATCH: "review",
+    MSME_NOT_VERIFIED: "info",
+    REVIEWER_REQUEST: "fixable",
   },
   quality: {
     /** Laplacian variance below this = blurry. Fixtures: clean photos ≈ 530, blurry ≈ 2. */
@@ -90,12 +96,35 @@ export const DEFAULT_RULES = {
   large_vendor_spend_inr: 10_000_000,
   /** Well-known brands: using one without being a verified strategic partner is an impersonation signal (E10). */
   protected_brand_names: ["MICROSOFT", "GOOGLE", "AMAZON", "APPLE", "INFOSYS", "WIPRO", "RELIANCE", "TATA CONSULTANCY", "ACCENTURE", "DELOITTE"],
+  /**
+   * Section 12 (Phase 7.5) — every weight admin-editable; the total is capped at 100.
+   * Business-need signals (need-by, spend) come only from an employee's invite, never from what the
+   * vendor typed. Priority changes queue ORDER only — never which checks run.
+   */
   priority_weights: {
-    strategic_partner: 40,
-    annual_spend: { max: 20, bands_inr: [{ below: 1_000_000, points: 5 }, { below: 10_000_000, points: 12 }, { below: null, points: 20 }] },
-    years_in_business: { max: 10, points_per_year: 1 },
-    completeness: 15,
+    /** Invited vendors only: days until the requester needs them. */
+    need_by: { max: 30, bands_days: [{ within: 3, points: 30 }, { within: 7, points: 20 }, { within: 14, points: 10 }, { within: 30, points: 5 }] },
+    critical_category: 15,
+    /** Auto: no approved vendor yet in this category. */
+    no_approved_vendor_in_category: 10,
+    /** GSTIN AND email domain must match the strategic-partner list. */
+    strategic_partner: 20,
+    /** Requester-entered yearly spend; above the confirm threshold it counts only once an admin confirms it. */
+    annual_spend: { max: 10, bands_inr: [{ below: 1_000_000, points: 3 }, { below: 10_000_000, points: 6 }, { below: null, points: 10 }] },
+    /** Verified micro or small enterprise (Udyam certificate). Medium earns nothing. */
+    msme_micro_small: 10,
     aging: { points_per_hour: 2, max: 15 },
+    /** Score at or above this → "high" tier (24 h SLA). Strategic partners are always Tier 1. */
+    high_tier_at_or_above: 40,
+  },
+  /** Categories the business can't run without (admin list). Matched case-insensitively. */
+  critical_categories: ["Raw materials", "Logistics", "Packaging"],
+  invites: {
+    /** A need-by date sooner than this needs a written justification. */
+    urgent_within_days: 3,
+    /** Requester-entered spend above this (₹50 L) is "unverified" until an admin confirms it. */
+    spend_confirm_above_inr: 5_000_000,
+    expiry_days: 14,
   },
 } as const;
 

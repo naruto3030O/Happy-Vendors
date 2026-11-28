@@ -1,0 +1,49 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Certificate of Incorporation issued by the Ministry of Corporate Affairs, India.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U15122KA2019PTC128455",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U15122KA2019PTC128455"
+      },
+      "company_name": {
+        "value": "KAVERI SPICES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that KAVERI SPICES PRIVATE LIMITED is incorporated on this 11"
+      },
+      "incorporation_date": {
+        "value": "11 March 2019",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "March 2019 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAKCK7724H",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAKCK7724H"
+      },
+      "registered_office": {
+        "value": "Plot 14, 2nd Phase, Peenya Industrial Area, Bengaluru, Karnataka - 560058",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Plot 14, 2nd Phase, Peenya Industrial Area, Bengaluru, Karnataka - 560058"
+      }
+    },
+    "msme_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T21:37:19.658Z",
+  "document": "F17/incorporation_certificate.pdf",
+  "input": "text layer"
+}

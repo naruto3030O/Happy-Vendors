@@ -65,6 +65,8 @@ export type FormData = {
   website?: string;
   expected_annual_spend_inr?: number | null;
   category?: string;
+  udyam_number?: string | null;
+  msme_class_claimed?: "micro" | "small" | "medium" | null;
   bank?: { holder_name?: string; ifsc?: string; account_last4?: string };
 };
 

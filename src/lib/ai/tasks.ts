@@ -31,6 +31,8 @@ STEP 2 — extract fields ONLY for the detected type, into the matching object; 
 - cancelled_cheque: bank_name, branch, ifsc (11 chars), account_number (digits only — read digit by digit),
   account_holder_name (the "For <name>" / account name printed), is_cancelled ('yes' if marked CANCELLED or crossed, else 'no')
 - incorporation_certificate: cin_or_llpin, company_name, incorporation_date, pan (if printed), registered_office (if printed)
+- msme_certificate: udyam_number (UDYAM-XX-00-0000000), enterprise_name, classification (Micro / Small / Medium — for the
+  latest year shown), major_activity (Manufacturing / Services / Trading)
 For each field: value exactly as printed (or null), confidence 0-1, page (1-based), snippet (the surrounding line, verbatim).
 If the document is illegible, still return your best reading with low confidences.
 

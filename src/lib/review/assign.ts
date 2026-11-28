@@ -14,6 +14,8 @@ export type OpenCase = {
   vendorId: string;
   legalName: string;
   ownerProfileId: string;
+  /** The employee who invited this vendor (Phase 7.5) — they may never review or approve it. */
+  invitedBy: string | null;
   assignedTo: string | null;
   enteredAt: string;
   dueAt: string | null;
@@ -24,8 +26,11 @@ export type OpenCase = {
 
 /** Separate queries (no nested embeds) so the same code runs on the in-memory test database. */
 export async function openCases(db: Db): Promise<OpenCase[]> {
-  const { data: vendors } = await db.from("vendors").select("id, legal_name, owner_profile_id, priority_score, priority_reasons").eq("status", "needs_review");
+  const { data: vendors } = await db.from("vendors").select("id, legal_name, owner_profile_id, priority_score, priority_reasons, invite_id").eq("status", "needs_review");
   if (!vendors?.length) return [];
+  const inviteIds = vendors.map((v) => v.invite_id).filter(Boolean) as string[];
+  const { data: invites } = inviteIds.length ? await db.from("vendor_invites").select("id, requested_by").in("id", inviteIds) : { data: [] };
+  const inviterOf = new Map((invites ?? []).map((i) => [i.id as string, i.requested_by as string]));
   const { data: subs } = await db.from("submissions").select("id, vendor_id").in("vendor_id", vendors.map((v) => v.id));
   if (!subs?.length) return [];
   const { data: runs } = await db
@@ -47,6 +52,7 @@ export async function openCases(db: Db): Promise<OpenCase[]> {
       vendorId: vid,
       legalName: v.legal_name ?? "—",
       ownerProfileId: v.owner_profile_id,
+      invitedBy: v.invite_id ? (inviterOf.get(v.invite_id) ?? null) : null,
       assignedTo: r.assigned_to,
       enteredAt: r.entered_review_at,
       dueAt: r.due_at,
@@ -59,8 +65,8 @@ export async function openCases(db: Db): Promise<OpenCase[]> {
 }
 
 export async function pickReviewer(db: Db, opts: { exclude?: string[]; cases?: OpenCase[] } = {}): Promise<{ id: string; full_name: string | null } | null> {
-  const { data: staff } = await db.from("profiles").select("id, full_name, role, is_out_of_office").in("role", ["reviewer", "admin"]).eq("is_out_of_office", false);
-  const candidates = (staff ?? []).filter((s) => !(opts.exclude ?? []).includes(s.id));
+  const { data: staff } = await db.from("profiles").select("id, full_name, role, is_out_of_office, status").in("role", ["reviewer", "admin"]).eq("is_out_of_office", false);
+  const candidates = (staff ?? []).filter((s) => s.status !== "deactivated" && !(opts.exclude ?? []).includes(s.id));
   const pool = candidates.some((s) => s.role === "reviewer") ? candidates.filter((s) => s.role === "reviewer") : candidates;
   if (!pool.length) return null;
   const cases = opts.cases ?? (await openCases(db));
@@ -107,7 +113,7 @@ export async function redistributeFrom(db: Db, reviewerId: string, actorId: stri
   const cases = await openCases(db);
   let moved = 0;
   for (const c of cases.filter((x) => x.assignedTo === reviewerId)) {
-    const to = await pickReviewer(db, { exclude: [reviewerId, c.ownerProfileId], cases });
+    const to = await pickReviewer(db, { exclude: [reviewerId, c.ownerProfileId, ...(c.invitedBy ? [c.invitedBy] : [])], cases });
     if (!to) break;
     await assignCase(db, { runId: c.runId, reviewerId: to.id, actorId, reason: "previous reviewer is out of office", legalName: c.legalName, dueAt: c.dueAt, now });
     c.assignedTo = to.id; // keep the load count current within this loop

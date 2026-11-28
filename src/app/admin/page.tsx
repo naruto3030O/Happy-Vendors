@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { loadDashboard } from "@/lib/dashboard/load";
 import { formatDuration } from "@/lib/dashboard/metrics";
+import { requesterStats } from "@/lib/invites/service";
+import { daysAgoIso } from "@/lib/time";
 import { SlaSweepButton } from "./sla-sweep-button";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { RunHistoryTable } from "@/components/run-history-table";
@@ -21,11 +23,14 @@ import {
 export default async function AdminDashboard() {
   const d = await loadDashboard({ days: 30, chartDays: 14 });
   const supabase = await createClient();
-  const [{ data: rules }, { data: checklist }, { data: autonomy }] = await Promise.all([
+  const [{ data: rules }, { data: checklist }, { data: autonomy }, { data: invites }] = await Promise.all([
     supabase.from("rules_config").select("version").eq("is_active", true).maybeSingle(),
     supabase.from("checklist_config").select("version").eq("is_active", true).maybeSingle(),
     supabase.from("settings").select("value").eq("key", "autonomy_level").maybeSingle(),
+    supabase.from("vendor_invites").select("requested_by, created_at, needed_by, urgent_justification").gte("created_at", daysAgoIso(90)),
   ]);
+  const perRequester = requesterStats((invites ?? []) as Parameters<typeof requesterStats>[0]);
+  const staffName = (id: string) => d.staff.find((s) => s.id === id)?.full_name ?? "—";
   const names = Object.fromEntries(d.staff.map((s) => [s.id, s.full_name ?? s.email ?? "—"]));
   const breached = d.openCases.filter((c) => c.sla === "breached").length;
 
@@ -58,7 +63,7 @@ export default async function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Average time to decision">
+        <Panel title="Average time to decision — overall and by priority tier (the fast lane should be faster)">
           <TimeToDecisionPanel t={d.timeToDecision} />
         </Panel>
         <Panel title="Top failing checks">
@@ -96,6 +101,29 @@ export default async function AdminDashboard() {
           <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} />
         </Panel>
       </div>
+
+      <Panel title="Vendor requests per requester (last 90 days)" action={<Link href="/admin/invites" className="text-xs underline">All invites →</Link>}>
+        {perRequester.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No vendor invites yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr><th className="py-1 pr-2 font-medium">Requester</th><th className="py-1 pr-2 text-right font-medium">Invites sent</th><th className="py-1 pr-2 text-right font-medium">Marked urgent</th><th className="py-1 text-right font-medium">Avg. need-by lead time</th></tr>
+            </thead>
+            <tbody>
+              {perRequester.map((r) => (
+                <tr key={r.requestedBy} className="border-t">
+                  <td className="py-1 pr-2">{staffName(r.requestedBy)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{r.sent}</td>
+                  <td className={`py-1 pr-2 text-right tabular-nums ${r.urgentPct >= 50 ? "font-medium text-amber-700" : ""}`}>{r.urgentPct} %</td>
+                  <td className="py-1 text-right tabular-nums">{r.avgLeadDays} days</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">A requester who marks most invites urgent, or always leaves little lead time, is worth a conversation: urgency moves vendors up the queue.</p>
+      </Panel>
 
       <Panel
         title="Recent runs"

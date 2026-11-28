@@ -22,8 +22,10 @@ import {
   validatePan,
   validatePhone,
   validatePincode,
+  validateUdyam,
   type ValidationResult,
 } from "@/lib/validators";
+import { assessMsme } from "../msme";
 import { FIELD_LABELS, makeFinding } from "../findings";
 import type { Finding, PipelineContext, StageDef } from "../types";
 import { confident, evidenceOf, field, plural } from "./util";
@@ -114,6 +116,7 @@ export const format: StageDef = {
     check("contact_phone", f.contact_phone, validatePhone);
     check("contact_email", f.contact_email, validateEmail);
     check("bank.ifsc", formValue(ctx, "bank.ifsc"), validateIfsc);
+    check("udyam_number", f.udyam_number ?? undefined, validateUdyam); // optional MSME number (fixable if malformed)
     if (ctx.bank?.account_number_hash && !/^\d{4}$/.test(ctx.bank.account_last4 ?? "")) {
       findings.push(makeFinding(ctx.rules, "format", "FORMAT_INVALID", { internal: "Stored account number has no valid last-4.", field: "bank.account_number", vars: { field: "bank.account_number", detail: "Account numbers are 9 to 18 digits." } }));
     }
@@ -343,13 +346,40 @@ export const crossDocument: StageDef = {
       findings.push(makeFinding(ctx.rules, "cross_document", "CHEQUE_NOT_MARKED_CANCELLED", { internal: "Cheque is not marked CANCELLED.", evidence: evidenceOf(cancelled) }));
     }
 
+    // MSME (Udyam): certificate vs form (number, name, classification). Pure rules in msme.ts.
+    const msmeDoc = ctx.docs.find((d) => d.reading?.detected_type === "msme_certificate");
+    const cf = (k: string) => {
+      const x = field(ctx, "msme_certificate", k);
+      return x ? { value: x.value, confidence: x.confidence, page: x.page, snippet: x.snippet } : undefined;
+    };
+    const msme = assessMsme({
+      typedNumber: f.udyam_number,
+      claimedClass: f.msme_class_claimed,
+      legalName: legal,
+      certificate: msmeDoc ? { present: true, udyam_number: cf("udyam_number"), enterprise_name: cf("enterprise_name"), classification: cf("classification"), major_activity: cf("major_activity") } : null,
+      minConfidence: ctx.rules.ai.low_confidence_below,
+      nameBands: ctx.rules.name_match,
+    });
+    for (const i of msme.issues) {
+      const hit = i.from ? field(ctx, "msme_certificate", i.from) : undefined;
+      findings.push(makeFinding(ctx.rules, "cross_document", i.code, { internal: i.internal, field: i.field, expected: i.expected ?? null, actual: i.actual ?? null, evidence: hit ? evidenceOf(hit) : msmeDoc ? evidenceOf(msmeDoc) : null }));
+    }
+    if (msme.applies) {
+      comparisons.push({ check: `MSME (Udyam): ${msme.verified ? `verified ${msme.class}` : "not verified"}`, form: f.udyam_number ?? null, document: msme.number, match: msme.verified });
+      // Stored for the reviewer, the payment-terms flag and the future ERP push (Section 22).
+      await ctx.db
+        .from("vendors")
+        .update({ msme_verified: msme.verified, msme_class: msme.verified ? msme.class : null, msme_activity: msme.verified ? msme.activity : null, payment_terms_days: msme.paymentTermsDays })
+        .eq("id", ctx.vendor.id);
+    }
+
     const done = comparisons.filter((c) => c.match !== "n/a");
     const mismatched = done.filter((c) => c.match === false).length;
     return {
       summary: mismatched
         ? `${plural(mismatched, "mismatch", "mismatches")} between the form and the documents.`
         : `${plural(done.length, "comparison")} between form and documents all match.`,
-      output: { comparisons },
+      output: { comparisons, msme: msme.applies ? { verified: msme.verified, class: msme.class, activity: msme.activity, number: msme.number, paymentTermsDays: msme.paymentTermsDays } : null },
       findings,
     };
   },

@@ -21,7 +21,7 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/staff">)
     <main className="mx-auto grid w-full max-w-md content-start gap-6 px-4 py-12">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Staff sign-in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">For Happy Vendors reviewers and administrators.</p>
+        <p className="mt-1 text-sm text-muted-foreground">For Happy Vendors employees: requesters, reviewers and administrators. Accounts are created by invitation from an administrator.</p>
       </div>
       {banner && <Banner tone={banner.tone}>{banner.text}</Banner>}
       <Card>
@@ -33,7 +33,7 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/staff">)
           <StaffForm next={next} />
         </CardContent>
       </Card>
-      {settings.demo_mode && <DemoPanel roles={["reviewer", "admin"]} next={next} />}
+      {settings.demo_mode && <DemoPanel roles={["requester", "reviewer", "admin"]} next={next} />}
       <p className="text-sm text-muted-foreground">
         Applying to become a supplier? <Link href="/" className="underline">Use the supplier sign-in</Link>.
       </p>

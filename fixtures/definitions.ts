@@ -9,7 +9,7 @@
  */
 
 export type EntityType = "private_limited" | "public_limited" | "llp" | "partnership" | "proprietorship";
-export type DocSlot = "gst_certificate" | "pan_card" | "cancelled_cheque" | "incorporation_certificate";
+export type DocSlot = "gst_certificate" | "pan_card" | "cancelled_cheque" | "incorporation_certificate" | "msme_certificate";
 
 /** What the vendor types into the form (submissions.form_data + bank account). */
 export type FixtureForm = {
@@ -29,6 +29,9 @@ export type FixtureForm = {
   website: string;
   expected_annual_spend_inr: number;
   category: string;
+  /** Optional MSME (Udyam) details (Phase 7.5). */
+  udyam_number?: string;
+  msme_class_claimed?: "micro" | "small" | "medium";
   bank: { holder_name: string; account_number: string; ifsc: string };
 };
 
@@ -51,6 +54,12 @@ export type FixtureDocData = {
   account_number: string;
   cheque_holder_name: string;
   cheque_number: string;
+  /** Udyam (MSME) certificate, when the fixture has one. */
+  udyam_number?: string;
+  udyam_enterprise_name?: string;
+  msme_class?: string; // printed, e.g. "MICRO"
+  msme_activity?: string; // printed, e.g. "MANUFACTURING"
+  udyam_registration_date?: string; // DD/MM/YYYY
 };
 
 export type DocVariant = {
@@ -105,6 +114,8 @@ export type Fixture = {
   requiresF1Approved?: boolean;
   /** "down" simulates the AI provider being unavailable (E13). */
   ai?: "real" | "down";
+  /** Came through an employee's invite (Phase 7.5): the business need behind the application. */
+  invite?: { neededInDays: number; category: string; spend: number; reason: string; urgentJustification?: string };
   form: FixtureForm;
   docs: FixtureDocData;
   /** First submission. */
@@ -122,6 +133,53 @@ const FULL_SET = (dir: string, cheque = `${dir}/cancelled_cheque.jpg`): DocVaria
   CHEQUE(cheque),
   PDF("incorporation_certificate", `${dir}/incorporation_certificate.pdf`),
 ];
+
+// F17/F18: a micro enterprise (Udyam) in Bengaluru, used for the Phase 7.5 priority + MSME fixtures.
+const KAVERI_FORM: FixtureForm = {
+  legal_name: "Kaveri Spices Private Limited",
+  trade_name: "Kaveri Spices",
+  entity_type: "private_limited",
+  gstin: "29AAKCK7724H1Z3",
+  pan: "AAKCK7724H",
+  cin_or_llpin: "U15122KA2019PTC128455",
+  address_line: "Plot 14, 2nd Phase, Peenya Industrial Area",
+  city: "Bengaluru",
+  state: "Karnataka",
+  pincode: "560058",
+  contact_name: "Lakshmi Narayan",
+  contact_email: "orders@kaverispices.example",
+  contact_phone: "9845012345",
+  website: "https://kaverispices.example",
+  expected_annual_spend_inr: 3_000_000,
+  category: "Raw materials",
+  udyam_number: "UDYAM-KR-03-0045678",
+  msme_class_claimed: "micro",
+  bank: { holder_name: "KAVERI SPICES PRIVATE LIMITED", account_number: "917020045678123", ifsc: "UTIB0000009" },
+};
+const KAVERI_DOCS: FixtureDocData = {
+  legal_name: "KAVERI SPICES PRIVATE LIMITED",
+  trade_name: "KAVERI SPICES",
+  gstin: "29AAKCK7724H1Z3",
+  pan: "AAKCK7724H",
+  cin: "U15122KA2019PTC128455",
+  incorporation_date: "11/03/2019",
+  gst_registration_date: "02/05/2019",
+  address: "Plot 14, 2nd Phase, Peenya Industrial Area, Bengaluru, Karnataka - 560058",
+  state: "Karnataka",
+  constitution: "Private Limited Company",
+  bank_name: "Axis Bank",
+  bank_branch: "Bangalore",
+  bank_branch_address: "MG Road, Bengaluru - 560001",
+  ifsc: "UTIB0000009",
+  account_number: "917020045678123",
+  cheque_holder_name: "KAVERI SPICES PRIVATE LIMITED",
+  cheque_number: "000417",
+  udyam_number: "UDYAM-KR-03-0045678",
+  udyam_enterprise_name: "KAVERI SPICES PRIVATE LIMITED",
+  msme_class: "MICRO",
+  msme_activity: "MANUFACTURING",
+  udyam_registration_date: "20/08/2020",
+};
 
 const GENERIC_TAX = "We couldn't verify your tax details. Our team will contact you.";
 const GENERIC_BANK = "We couldn't verify your bank details. Our team will contact you.";
@@ -759,7 +817,45 @@ export const FIXTURES: Fixture[] = [
       cheque_number: "000905",
     },
     documents: FULL_SET("F8"),
-    expect: { decision: "needs_review", recommendation: "approve", portalSubject: UNDER_REVIEW, priority: { tier: "tier1", min: 70 } },
+    expect: { decision: "needs_review", recommendation: "approve", portalSubject: UNDER_REVIEW, priority: { tier: "tier1", min: 30 } },
+  },
+  {
+    id: "F17",
+    title: "Invited, urgent, verified micro-MSME spice maker — jumps above older self-signups, same checks",
+    edgeCase: "Priority + MSME",
+    group: "KAVERI",
+    form: KAVERI_FORM,
+    docs: KAVERI_DOCS,
+    invite: {
+      neededInDays: 2,
+      category: "Raw materials",
+      spend: 3_000_000,
+      reason: "Our only turmeric supplier closed; the spice-blend line stops without a replacement.",
+      urgentJustification: "Production of the festive spice range stops on Friday without turmeric.",
+    },
+    documents: [...FULL_SET("F17"), PDF("msme_certificate", "F17/udyam_certificate.pdf")],
+    expect: {
+      decision: "needs_review",
+      recommendation: "approve",
+      portalSubject: UNDER_REVIEW,
+      absentCodes: ["UDYAM_NAME_MISMATCH", "MSME_CLASS_MISMATCH", "MSME_NOT_VERIFIED"],
+      priority: { tier: "high", min: 65 },
+    },
+  },
+  {
+    id: "F18",
+    title: "Udyam number typed in the wrong format (self-signup)",
+    edgeCase: "MSME",
+    group: "KAVERI",
+    form: { ...KAVERI_FORM, udyam_number: "UDYAM-KR-3-45678" },
+    docs: KAVERI_DOCS,
+    documents: [...FULL_SET("F17"), PDF("msme_certificate", "F17/udyam_certificate.pdf")],
+    expect: {
+      decision: "pending",
+      recommendation: "request_info",
+      codes: ["FORMAT_INVALID"],
+      fixItems: ["Udyam registration number: Udyam numbers look like UDYAM-MH-26-0012345 (state, district, 7-digit number)."],
+    },
   },
 ];
 
@@ -812,6 +908,7 @@ export const GST_REGISTRY_SEED: RegistryEntry[] = [
   { gstin: "33AAKCK7742H1ZC", legal_name: "Kaveri Textiles Private Limited", trade_name: "Kaveri Textiles", status: "Active", state_code: "33", registration_date: "2017-07-01" },
   // E8: cancelled registration
   { gstin: "24AAJCL3381B1ZS", legal_name: "Lakshmi Steel Private Limited", trade_name: "Lakshmi Steel", status: "Cancelled", state_code: "24", registration_date: "2018-02-10" },
+  { gstin: "29AAKCK7724H1Z3", legal_name: "Kaveri Spices Private Limited", trade_name: "Kaveri Spices", status: "Active", state_code: "29", registration_date: "2019-05-02" },
 ];
 
 export const STRATEGIC_PARTNERS_SEED = [

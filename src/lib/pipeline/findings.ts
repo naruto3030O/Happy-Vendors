@@ -35,6 +35,8 @@ export const FIELD_LABELS: Record<string, string> = {
   "bank.holder_name": "Account holder name",
   "bank.account_number": "Bank account number",
   "bank.ifsc": "IFSC",
+  udyam_number: "Udyam registration number",
+  msme_class_claimed: "MSME category",
 };
 
 export const GENERIC_BANK = "We couldn't verify your bank details. Our team will contact you.";
@@ -72,6 +74,7 @@ const TEMPLATES: Record<string, (v: Vars) => string> = {
   CHEQUE_BANK_VS_IFSC: () => "Your IFSC doesn't match the bank on your cheque.",
   IFSC_NOT_FOUND: () => "We couldn't find that IFSC. Please check it against your cheque or bank statement.",
   DUPLICATE_APPLICATION: () => "An application for this GSTIN already exists.",
+  UDYAM_FORM_VS_CERT: () => "The Udyam registration number you entered doesn't match your Udyam certificate. Please check and correct it.",
   // blocker / fraud-class — never explain the real reason
   PAN_GSTIN_MISMATCH: () => GENERIC_TAX,
   GSTIN_INACTIVE: () => "Your GST registration shows as inactive.",

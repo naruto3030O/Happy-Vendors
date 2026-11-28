@@ -2,8 +2,8 @@ import { Button } from "@/components/ui/button";
 import { demoSignIn } from "@/app/actions/auth";
 
 /** One-click demo accounts. Rendered only while the admin's demo mode is on (checked again in the action). */
-export function DemoPanel({ roles, next }: { roles: ("vendor" | "reviewer" | "admin")[]; next?: string }) {
-  const label = { vendor: "Demo supplier (Vikram Vendor)", reviewer: "Demo reviewer (Priya Reviewer)", admin: "Demo admin (Asha Admin)" };
+export function DemoPanel({ roles, next }: { roles: ("vendor" | "requester" | "reviewer" | "admin")[]; next?: string }) {
+  const label = { vendor: "Demo supplier (Vikram Vendor)", requester: "Demo requester (Rohan Requester)", reviewer: "Demo reviewer (Priya Reviewer)", admin: "Demo admin (Asha Admin)" };
   return (
     <section aria-labelledby="demo-h" className="rounded-lg border border-dashed border-amber-600/60 bg-amber-500/5 p-4">
       <h2 id="demo-h" className="text-sm font-semibold">Demo accounts</h2>

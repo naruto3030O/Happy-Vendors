@@ -123,21 +123,23 @@ export async function signInStaff(_prev: StaffState, formData: FormData): Promis
       : { error: WRONG, kind: "credentials" };
   }
 
-  const { data: me } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
-  if (!isRole(me?.role) || me.role === "vendor") {
+  const { data: me } = await supabase.from("profiles").select("role, status, welcomed_at").eq("id", data.user.id).single();
+  if (!isRole(me?.role) || me.role === "vendor" || me.status === "deactivated") {
     await supabase.auth.signOut();
     return me?.role === "vendor" ? { error: VENDOR_ON_STAFF_FORM, kind: "vendor" } : { error: WRONG, kind: "credentials" };
   }
   await createAdminClient().from("profiles").update({ last_reauth_at: new Date().toISOString() }).eq("id", data.user.id);
   await audit("auth.sign_in", { email, method: "password" }, data.user.id, me.role);
   await startSessionCookies();
-  redirect(homeFor(me.role, safeNextPath(parsed.data.next)));
+  // First sign-in: a short role-specific welcome before the work area.
+  redirect(me.welcomed_at ? homeFor(me.role, safeNextPath(parsed.data.next)) : "/welcome");
 }
 
 // ───────────────────────────────────────────────────────────── demo accounts (demo mode only)
 
 const DEMO_EMAILS: Record<Role, string> = {
   vendor: process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test",
+  requester: process.env.SEED_REQUESTER_EMAIL ?? "requester@vendorgate.test",
   reviewer: process.env.SEED_REVIEWER_EMAIL ?? "reviewer@vendorgate.test",
   admin: process.env.SEED_ADMIN_EMAIL ?? "admin@vendorgate.test",
 };

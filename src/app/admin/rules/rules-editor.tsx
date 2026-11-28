@@ -20,6 +20,18 @@ type Rules = Record<string, unknown> & {
   large_vendor_spend_inr: number;
   protected_brand_names: string[];
   free_mail_domains: string[];
+  critical_categories: string[];
+  invites: { urgent_within_days: number; spend_confirm_above_inr: number; expiry_days: number };
+  priority_weights: {
+    need_by: { max: number; bands_days: { within: number; points: number }[] };
+    critical_category: number;
+    no_approved_vendor_in_category: number;
+    strategic_partner: number;
+    annual_spend: { max: number; bands_inr: { below: number | null; points: number }[] };
+    msme_micro_small: number;
+    aging: { points_per_hour: number; max: number };
+    high_tier_at_or_above: number;
+  };
 };
 
 const SEVERITIES = ["blocker", "fixable", "review", "info"] as const;
@@ -136,6 +148,41 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
           </div>
         </Panel>
       </div>
+
+      <Panel title="Priority score (Section 12) — changes queue order only, never the checks; total capped at 100">
+        <div className="grid gap-4">
+          <div>
+            <p className="mb-1 text-sm font-medium">Needed by (invited vendors only)</p>
+            <div className="grid gap-2 sm:grid-cols-4">
+              {draft.priority_weights.need_by.bands_days.map((b, i) => (
+                <div key={i} className="grid grid-cols-2 gap-1 rounded-md border p-2">
+                  <Num id={`nb-d-${i}`} label="Within days" step="1" value={b.within} onChange={(n) => set((d) => void (d.priority_weights.need_by.bands_days[i].within = n))} />
+                  <Num id={`nb-p-${i}`} label="Points" step="1" value={b.points} onChange={(n) => set((d) => void (d.priority_weights.need_by.bands_days[i].points = n))} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Num id="w-crit" label="Critical category" step="1" value={draft.priority_weights.critical_category} onChange={(n) => set((d) => void (d.priority_weights.critical_category = n))} />
+            <Num id="w-none" label="No approved vendor in category" step="1" value={draft.priority_weights.no_approved_vendor_in_category} onChange={(n) => set((d) => void (d.priority_weights.no_approved_vendor_in_category = n))} />
+            <Num id="w-partner" label="Strategic partner" step="1" value={draft.priority_weights.strategic_partner} onChange={(n) => set((d) => void (d.priority_weights.strategic_partner = n))} />
+            <Num id="w-spend" label="Confirmed spend (max)" step="1" value={draft.priority_weights.annual_spend.max} onChange={(n) => set((d) => void (d.priority_weights.annual_spend.max = n))} />
+            <Num id="w-msme" label="Verified micro/small MSME" step="1" value={draft.priority_weights.msme_micro_small} onChange={(n) => set((d) => void (d.priority_weights.msme_micro_small = n))} />
+            <Num id="w-age" label="Waiting: points per hour" step="1" value={draft.priority_weights.aging.points_per_hour} onChange={(n) => set((d) => void (d.priority_weights.aging.points_per_hour = n))} />
+            <Num id="w-agemax" label="Waiting: max" step="1" value={draft.priority_weights.aging.max} onChange={(n) => set((d) => void (d.priority_weights.aging.max = n))} />
+            <Num id="w-high" label="'High' tier from score" step="1" value={draft.priority_weights.high_tier_at_or_above} onChange={(n) => set((d) => void (d.priority_weights.high_tier_at_or_above = n))} hint="Strategic partners are always Tier 1" />
+          </div>
+          <ListField id="critical" label="Critical categories" value={draft.critical_categories} onChange={(v) => set((d) => void (d.critical_categories = v))} hint="Categories the business can't run without (matched case-insensitively)." />
+        </div>
+      </Panel>
+
+      <Panel title="Vendor invites (requesters)">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Num id="inv-urgent" label="Urgent if needed within (days)" step="1" value={draft.invites.urgent_within_days} onChange={(n) => set((d) => void (d.invites.urgent_within_days = n))} hint="Sooner than this needs a written justification" />
+          <Num id="inv-spend" label="Admin confirms spend above (₹)" step="1" value={draft.invites.spend_confirm_above_inr} onChange={(n) => set((d) => void (d.invites.spend_confirm_above_inr = n))} hint="Default ₹50 L" />
+          <Num id="inv-exp" label="Invite link valid for (days)" step="1" value={draft.invites.expiry_days} onChange={(n) => set((d) => void (d.invites.expiry_days = n))} />
+        </div>
+      </Panel>
 
       <Panel title="Advanced: edit as JSON">
         {json === null ? (

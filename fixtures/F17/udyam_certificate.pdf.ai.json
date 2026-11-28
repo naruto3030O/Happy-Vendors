@@ -1,0 +1,43 @@
+{
+  "reading": {
+    "detected_type": "msme_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is an MSME / Udyam Registration Certificate issued by the Ministry of Micro, Small and Medium Enterprises.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "msme_certificate": {
+      "udyam_number": {
+        "value": "UDYAM-KR-03-0045678",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "UDYAM REGISTRATION NUMBER UDYAM-KR-03-0045678"
+      },
+      "enterprise_name": {
+        "value": "KAVERI SPICES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "NAME OF ENTERPRISE KAVERI SPICES PRIVATE LIMITED"
+      },
+      "classification": {
+        "value": "MICRO",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "TYPE OF ENTERPRISE (2024-25) MICRO"
+      },
+      "major_activity": {
+        "value": "MANUFACTURING",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "MAJOR ACTIVITY MANUFACTURING"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T21:37:21.312Z",
+  "document": "F17/udyam_certificate.pdf",
+  "input": "text layer"
+}

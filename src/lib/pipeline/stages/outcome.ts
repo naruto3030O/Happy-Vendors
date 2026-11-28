@@ -1,7 +1,8 @@
 /**
  * Stages 12–14: priority → decision → notify.
  */
-import { sanitizeId, yearsInBusinessFromCin } from "@/lib/validators";
+import { sanitizeId } from "@/lib/validators";
+import { scorePriority, type PriorityInput, type PriorityResult } from "../priority";
 import { decide, type DecisionResult } from "../decision";
 import { deliverVendorMessage } from "@/lib/email/vendor-message";
 import { pickReviewer } from "@/lib/review/assign";
@@ -12,61 +13,45 @@ import { loadPartners } from "./verify";
 
 // ───────────────────────────────────────────────────────────── 12. priority
 
-export type PriorityResult = {
-  score: number;
-  tier: "tier1" | "high" | "standard";
-  isStrategic: boolean;
-  reasons: { signal: string; points: number; detail: string }[];
-};
+export type { PriorityResult } from "../priority";
 
 /**
- * Trust-weighted priority (Section 12). Changes queue ORDER only — never which checks run.
- * Every point must come from a verified signal; a brand name alone is worth zero.
+ * Trust-weighted priority (Section 12, Phase 7.5): gathers the verified inputs, then the pure
+ * scorePriority() decides. Changes queue ORDER only — never which checks run.
  */
 export async function computePriority(ctx: PipelineContext): Promise<PriorityResult> {
-  const w = ctx.rules.priority_weights;
-  const reasons: PriorityResult["reasons"] = [];
   const f = ctx.form;
   const gstin = sanitizeId(f.gstin);
-
-  if (ctx.findings.some((x) => x.check_code === "IMPERSONATION")) {
-    return { score: 0, tier: "standard", isStrategic: false, reasons: [{ signal: "Impersonation risk", points: 0, detail: "Priority forced to 0." }] };
-  }
-
   const partners = await loadPartners(ctx);
   const domain = emailDomain(f.contact_email);
-  const partner = partners.find((p) => p.gstin === gstin && p.verified_domain.toLowerCase() === domain);
-  if (partner) reasons.push({ signal: "Strategic partner", points: w.strategic_partner, detail: `${partner.legal_name} (${partner.tier}); GSTIN and email domain verified.` });
+  const partner = partners.find((p) => p.gstin === gstin && p.verified_domain.toLowerCase() === domain) ?? null;
 
-  const spend = f.expected_annual_spend_inr ?? 0;
-  if (spend > 0) {
-    const band = w.annual_spend.bands_inr.find((b) => b.below === null || spend < b.below)!;
-    reasons.push({ signal: "Expected annual spend", points: Math.min(band.points, w.annual_spend.max), detail: `₹${spend.toLocaleString("en-IN")} (self-declared)` });
+  const inviteId = ctx.vendor.invite_id as string | null | undefined;
+  const { data: invite } = inviteId
+    ? await ctx.db.from("vendor_invites").select("needed_by, expected_annual_spend_inr, spend_status, category, requested_by").eq("id", inviteId).maybeSingle()
+    : { data: null };
+  const category = (invite?.category as string | undefined) ?? f.category ?? null;
+  let approvedInCategory = 0;
+  if (category) {
+    const { data: approved } = await ctx.db.from("vendors").select("id, category").eq("status", "approved");
+    approvedInCategory = (approved ?? []).filter((v) => v.id !== ctx.vendor.id && String(v.category ?? "").trim().toLowerCase() === category.trim().toLowerCase()).length;
   }
+  const msme = (ctx.outputs.cross_document as { msme?: { verified: boolean; class: string | null } } | undefined)?.msme ?? null;
 
-  const now = ctx.now();
-  let years = yearsInBusinessFromCin(f.cin_or_llpin, now);
-  let yearsSource = "CIN";
-  const reg = ctx.outputs.registry as { gst?: { status?: string; record?: { registration_date?: string | null } } } | undefined;
-  if (years === undefined && reg?.gst?.record?.registration_date) {
-    years = Math.max(0, now.getFullYear() - new Date(reg.gst.record.registration_date).getFullYear());
-    yearsSource = "GST registration date";
-  }
-  if (years !== undefined) {
-    reasons.push({ signal: "Years in business", points: Math.min(w.years_in_business.max, years * w.years_in_business.points_per_year), detail: `${years} year(s), from ${yearsSource}` });
-  }
-
-  const incomplete = ctx.findings.some((x) => ["MISSING_DOCUMENT", "MISSING_FIELD", "ILLEGIBLE_DOCUMENT", "WRONG_DOCUMENT_IN_SLOT", "UNKNOWN_DOCUMENT"].includes(x.check_code));
-  if (!incomplete) reasons.push({ signal: "Complete submission", points: w.completeness, detail: "All required documents present and legible." });
-
-  const submitted = ctx.submission.submitted_at ? new Date(ctx.submission.submitted_at) : now;
-  const hours = Math.max(0, (now.getTime() - submitted.getTime()) / 3_600_000);
-  const aging = Math.min(w.aging.max, Math.floor(hours) * w.aging.points_per_hour);
-  if (aging > 0) reasons.push({ signal: "Waiting time", points: aging, detail: `${Math.floor(hours)} hour(s) waiting` });
-
-  const score = Math.min(100, reasons.reduce((s, r) => s + r.points, 0));
-  const tier = partner ? "tier1" : score >= 50 ? "high" : "standard";
-  return { score, tier, isStrategic: !!partner, reasons };
+  return scorePriority({
+    impersonation: ctx.findings.some((x) => x.check_code === "IMPERSONATION"),
+    invite: invite
+      ? { neededBy: String(invite.needed_by), spend: Number(invite.expected_annual_spend_inr ?? 0), spendStatus: invite.spend_status, requestedBy: invite.requested_by }
+      : null,
+    category,
+    criticalCategories: (ctx.rules.critical_categories as readonly string[] | undefined) ?? [],
+    approvedInCategory,
+    partner: partner ? { legal_name: partner.legal_name, tier: partner.tier } : null,
+    msme,
+    submittedAt: ctx.submission.submitted_at ? new Date(ctx.submission.submitted_at) : ctx.now(),
+    now: ctx.now(),
+    weights: ctx.rules.priority_weights as PriorityInput["weights"],
+  });
 }
 
 export const priority: StageDef = {
@@ -102,7 +87,10 @@ export const decision: StageDef = {
 
     if (d.needsHuman) {
       // Least-loaded active reviewer by OPEN cases; never the vendor's own account (Section 7.1, 13).
-      assignee = await pickReviewer(ctx.db, { exclude: [ctx.vendor.owner_profile_id] });
+      const inviteId = ctx.vendor.invite_id as string | null | undefined;
+      const inviter = inviteId ? ((await ctx.db.from("vendor_invites").select("requested_by").eq("id", inviteId).maybeSingle()).data?.requested_by as string | undefined) : undefined;
+      // Never the vendor's own account, nor the employee who invited them (separation of duties).
+      assignee = await pickReviewer(ctx.db, { exclude: [ctx.vendor.owner_profile_id, ...(inviter ? [inviter] : [])] });
       dueAt = new Date(now.getTime() + ctx.settings.sla_hours[tier] * 3_600_000);
       Object.assign(runUpdate, {
         entered_review_at: now.toISOString(),

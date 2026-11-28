@@ -45,7 +45,7 @@ export async function loadDashboard(opts: { days?: number; chartDays?: number } 
   const [reviewsRes, findingsRes, staffRes] = await Promise.all([
     ids.length ? supabase.from("reviews").select("run_id, decision, created_at").in("run_id", ids) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from("findings").select("run_id, check_code, severity").in("run_id", ids).neq("severity", "info").limit(10000) : Promise.resolve({ data: [] }),
-    supabase.from("profiles").select("id, full_name, email, role, is_out_of_office").in("role", ["reviewer", "admin"]),
+    supabase.from("profiles").select("id, full_name, email, role, is_out_of_office").in("role", ["requester", "reviewer", "admin"]),
   ]);
   const reviews = reviewDecisions((reviewsRes.data ?? []) as ReviewRec[]);
   const findings = (findingsRes.data ?? []) as FindingRec[];

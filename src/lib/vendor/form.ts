@@ -23,6 +23,8 @@ import {
   validatePan,
   validatePhone,
   validatePincode,
+  validateUdyam,
+  normalizeUdyam,
   type EntityType,
 } from "@/lib/validators";
 import type { SubmissionForm } from "@/lib/submissions/service";
@@ -44,6 +46,8 @@ export const FIELD_KEYS = [
   "website",
   "expected_annual_spend_inr",
   "category",
+  "udyam_number",
+  "msme_class_claimed",
   "gstin",
   "pan",
   "bank.holder_name",
@@ -68,6 +72,8 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   website: "Website",
   expected_annual_spend_inr: "Expected annual business with us (₹)",
   category: "What you supply",
+  udyam_number: "Udyam registration number",
+  msme_class_claimed: "MSME category",
   gstin: "GSTIN",
   pan: "PAN",
   "bank.holder_name": "Account holder name",
@@ -76,7 +82,7 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
 };
 
 export const STEPS = [
-  { key: "company", label: "Company", fields: ["legal_name", "trade_name", "entity_type", "cin_or_llpin", "address_line", "city", "state", "pincode", "contact_name", "contact_email", "contact_phone", "website", "expected_annual_spend_inr", "category"] },
+  { key: "company", label: "Company", fields: ["legal_name", "trade_name", "entity_type", "cin_or_llpin", "address_line", "city", "state", "pincode", "contact_name", "contact_email", "contact_phone", "website", "expected_annual_spend_inr", "category", "udyam_number", "msme_class_claimed"] },
   { key: "tax", label: "Tax", fields: ["gstin", "pan"] },
   { key: "bank", label: "Bank", fields: ["bank.holder_name", "bank.ifsc", "bank.account_number"] },
   { key: "documents", label: "Documents", fields: [] },
@@ -97,7 +103,7 @@ export const SLOT_INFO: Record<DocumentSlot, { label: string; mustShow: string; 
   pan_card: { label: "PAN card", mustShow: "The company's 10-character PAN and name.", example: "A scan or clear photo of the card, flat and in focus." },
   cancelled_cheque: { label: "Cancelled cheque", mustShow: "Bank name, IFSC, account number and account name, with CANCELLED written across.", example: "A photo of one cheque leaf on a dark, flat surface, all four corners visible." },
   incorporation_certificate: { label: "Certificate of incorporation", mustShow: "Your CIN or LLPIN and company name.", example: "The certificate issued by the Ministry of Corporate Affairs." },
-  msme_certificate: { label: "MSME / Udyam certificate (optional)", mustShow: "Your Udyam registration number.", example: "The certificate from the Udyam portal." },
+  msme_certificate: { label: "Udyam (MSME) certificate (optional)", mustShow: "Your Udyam number, enterprise name and classification (micro / small / medium).", example: "The Udyam Registration Certificate PDF from udyamregistration.gov.in." },
   other: { label: "Other document (optional)", mustShow: "Anything else you'd like us to see.", example: "" },
 };
 
@@ -194,6 +200,12 @@ export function fieldIssue(key: FieldKey, v: WizardValues, rules: RulesForForm, 
       const r = validateIfsc(val);
       return r.ok ? {} : { error: r.message };
     }
+    case "udyam_number": {
+      const r = validateUdyam(val);
+      return r.ok ? { hint: r.message } : { error: r.message };
+    }
+    case "msme_class_claimed":
+      return ["micro", "small", "medium"].includes(val) ? {} : { error: "Choose micro, small or medium." };
     default:
       return {};
   }
@@ -231,6 +243,8 @@ export function toSubmissionForm(v: WizardValues, accountNumber = ""): Submissio
     website: s("website"),
     expected_annual_spend_inr: Number.isFinite(spend) && spend > 0 ? spend : null,
     category: s("category"),
+    udyam_number: s("udyam_number") ? normalizeUdyam(s("udyam_number")) : null,
+    msme_class_claimed: (["micro", "small", "medium"].includes(s("msme_class_claimed")) ? s("msme_class_claimed") : null) as SubmissionForm["msme_class_claimed"],
     bank: { holder_name: s("bank.holder_name"), ifsc: sanitizeId(s("bank.ifsc")), account_number: accountNumber.replace(/\D/g, "") },
   };
 }

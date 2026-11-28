@@ -15,6 +15,9 @@ const NAV: Record<CurrentProfile["role"], NavItem[]> = {
     { href: "/vendor", label: "My application" },
     { href: "/vendor/apply", label: "Application form" },
   ],
+  requester: [
+    { href: "/requests", label: "My vendor requests" },
+  ],
   reviewer: [
     { href: "/reviewer", label: "Queue" },
     { href: "/reviewer/runs", label: "Runs" },
@@ -30,6 +33,8 @@ const NAV: Record<CurrentProfile["role"], NavItem[]> = {
     { href: "/admin/autonomy", label: "Autonomy & SLA" },
     { href: "/admin/partners", label: "Partners" },
     { href: "/admin/users", label: "Users" },
+    { href: "/admin/invites", label: "Vendor invites" },
+    { href: "/requests", label: "Requests" },
     { href: "/admin/audit", label: "Audit log" },
     { href: "/reviewer/notifications", label: "Notifications" },
   ],
@@ -38,7 +43,7 @@ const NAV: Record<CurrentProfile["role"], NavItem[]> = {
 export async function AppShell({ profile, children }: { profile: CurrentProfile; children: ReactNode }) {
   const { session_policy } = await getAppSettings();
   let unread = 0;
-  if (profile.role !== "vendor") {
+  if (profile.role === "reviewer" || profile.role === "admin") {
     const supabase = await createClient(); // RLS: your own notifications
     const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", profile.id).is("read_at", null);
     unread = count ?? 0;

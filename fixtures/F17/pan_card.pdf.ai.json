@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Permanent Account Number (PAN) card for a company.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAKCK7724H",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAKCK7724H"
+      },
+      "name": {
+        "value": "KAVERI SPICES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "KAVERI SPICES PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "11/03/2019",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "11/03/2019"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T21:37:19.509Z",
+  "document": "F17/pan_card.pdf",
+  "input": "text layer"
+}

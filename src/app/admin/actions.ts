@@ -16,6 +16,11 @@ import { isRole } from "@/lib/auth/roles";
 import { setAvailability } from "@/lib/review/case";
 import { slaSweep, type SweepReport } from "@/lib/review/sla";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { redirect } from "next/navigation";
+import { getAppSettings } from "@/lib/config/settings-cache";
+import { loadActiveRules } from "@/lib/config/active";
+import { reviewInviteSpend } from "@/lib/invites/service";
+import { cancelStaffInvite, deactivateStaff, inviteStaff, OnboardingError, reactivateStaff, resendStaffInvite, supabaseAuthAdmin } from "@/lib/staff/onboarding";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const fail = (e: unknown, fallback: string): { ok: false; error: string } => ({ ok: false, error: e instanceof Error && e.message ? e.message : fallback });
@@ -119,7 +124,7 @@ export async function setRoleAction(formData: FormData): Promise<void> {
   const me = await admin();
   const id = String(formData.get("id") ?? "");
   const role = String(formData.get("role") ?? "");
-  if (!isRole(role) || role === "vendor") return; // suppliers are never made by role change
+  if (!isRole(role) || role === "vendor") return; // suppliers are never made by role change (requester / reviewer / admin only)
   const db = createAdminClient();
   const { data: before } = await db.from("profiles").select("role").eq("id", id).single();
   if (!before || before.role === "vendor" || before.role === role) return;
@@ -139,22 +144,76 @@ export async function setOutOfOfficeAction(formData: FormData): Promise<void> {
   revalidatePath("/admin/users");
 }
 
-export async function createStaffAction(_prev: Result, formData: FormData): Promise<Result> {
+export type InviteStaffState = { ok?: boolean; error?: string; link?: string | null; email?: string };
+
+/** Admin → Users → "Invite staff" (no self-signup for staff). Demo mode shows the link on screen. */
+export async function inviteStaffAction(_prev: InviteStaffState, formData: FormData): Promise<InviteStaffState> {
   const me = await admin();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const fullName = String(formData.get("full_name") ?? "").trim();
-  const role = String(formData.get("role") ?? "reviewer");
-  const password = String(formData.get("password") ?? "");
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
-  if (!["reviewer", "admin"].includes(role)) return { ok: false, error: "Choose reviewer or admin." };
-  if (password.length < 12) return { ok: false, error: "Use a temporary password of at least 12 characters." };
   const db = createAdminClient();
-  const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { role }, user_metadata: { full_name: fullName } });
-  if (error || !data.user) return { ok: false, error: error?.message ?? "Couldn't create the account." };
-  await db.from("profiles").upsert({ id: data.user.id, role, full_name: fullName || null, email }, { onConflict: "id" });
-  await db.from("audit_log").insert({ actor_id: me.id, actor_role: "admin", action: "user.created", entity: "profile", entity_id: data.user.id, after: { email, role } });
+  const settings = await getAppSettings();
+  try {
+    const r = await inviteStaff(db, { id: me.id, name: me.fullName ?? "An administrator" }, { email: String(formData.get("email") ?? ""), role: String(formData.get("role") ?? ""), fullName: String(formData.get("full_name") ?? "") }, { allowedDomain: settings.session_policy.allowed_staff_email_domain });
+    revalidatePath("/admin/users");
+    return { ok: true, link: settings.demo_mode ? r.link : null, email: r.email.status === "sent" ? "emailed" : `not emailed (${r.email.detail})` };
+  } catch (e) {
+    return { error: e instanceof OnboardingError ? e.message : "Couldn't send the invite." };
+  }
+}
+
+export async function resendStaffInviteAction(formData: FormData) {
+  const me = await admin();
+  const settings = await getAppSettings();
+  let link = "";
+  try {
+    ({ link } = await resendStaffInvite(createAdminClient(), { id: me.id, name: me.fullName ?? "An administrator" }, String(formData.get("id")), { allowedDomain: settings.session_policy.allowed_staff_email_domain }));
+  } catch (e) {
+    redirect(`/admin/users?error=${encodeURIComponent(e instanceof Error ? e.message : "Couldn't resend.")}`);
+  }
+  redirect(settings.demo_mode ? `/admin/users?demo_link=${encodeURIComponent(link)}` : "/admin/users?resent=1");
+}
+
+export async function cancelStaffInviteAction(formData: FormData) {
+  const me = await admin();
+  await cancelStaffInvite(createAdminClient(), me.id, String(formData.get("id")));
   revalidatePath("/admin/users");
-  return { ok: true };
+}
+
+/** Deactivate: sessions end now, sign-in blocked, open cases reassigned; history kept in the audit log. */
+export async function deactivateStaffAction(formData: FormData) {
+  const me = await admin();
+  const db = createAdminClient();
+  try {
+    const r = await deactivateStaff(db, supabaseAuthAdmin(db), { id: me.id }, String(formData.get("id")));
+    redirect(`/admin/users?done=${encodeURIComponent(`Deactivated: ${r.sessionsEnded} session(s) ended, ${r.casesMoved} open case(s) reassigned.`)}`);
+  } catch (e) {
+    if (e instanceof OnboardingError) redirect(`/admin/users?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+}
+
+export async function reactivateStaffAction(formData: FormData) {
+  const me = await admin();
+  const db = createAdminClient();
+  try {
+    await reactivateStaff(db, supabaseAuthAdmin(db), { id: me.id }, String(formData.get("id")));
+  } catch (e) {
+    if (e instanceof OnboardingError) redirect(`/admin/users?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/admin/users");
+}
+
+/** Vendor invites: confirm or reject requester-entered spend above the threshold. */
+export async function reviewSpendAction(formData: FormData) {
+  const me = await admin();
+  const db = createAdminClient();
+  const { rules } = await loadActiveRules(db);
+  try {
+    await reviewInviteSpend(db, { id: me.id, role: "admin" }, String(formData.get("id")), formData.get("confirm") === "1", rules);
+  } catch (e) {
+    redirect(`/admin/invites?error=${encodeURIComponent(e instanceof Error ? e.message : "Couldn't update.")}`);
+  }
+  revalidatePath("/admin/invites");
 }
 
 // ───────────────────────────────────────────────────────────── SLA job on demand

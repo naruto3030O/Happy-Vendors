@@ -197,6 +197,42 @@ async function incorporationCertificate(d: FixtureDocData) {
   return pdf.save();
 }
 
+// ───────────────────────────────────────────────────────────── Udyam (MSME) certificate
+
+async function udyamCertificate(d: FixtureDocData) {
+  if (!d.udyam_number) throw new Error("udyam_number missing in fixture data");
+  const { pdf, page, fonts: f } = await newDoc("Udyam Registration Certificate");
+  const { width } = page.getSize();
+  sampleMark(page, f);
+  page.drawRectangle({ x: 36, y: 60, width: width - 72, height: 730, borderColor: rgb(0.2, 0.35, 0.6), borderWidth: 2 });
+  const center = (s: string, y: number, size: number, font: PDFFont, color = INK) =>
+    text(page, s, width / 2 - font.widthOfTextAtSize(s, size) / 2, y, size, font, color);
+  center("GOVERNMENT OF INDIA (SAMPLE)", 750, 10, f.bold, MUTED);
+  center("Ministry of Micro, Small and Medium Enterprises", 734, 10, f.regular, MUTED);
+  center("UDYAM REGISTRATION CERTIFICATE", 696, 20, f.bold);
+  const rows: [string, string][] = [
+    ["UDYAM REGISTRATION NUMBER", d.udyam_number],
+    ["NAME OF ENTERPRISE", d.udyam_enterprise_name ?? d.legal_name],
+    ["TYPE OF ENTERPRISE (2024-25)", d.msme_class ?? "MICRO"],
+    ["MAJOR ACTIVITY", d.msme_activity ?? "MANUFACTURING"],
+    ["SOCIAL CATEGORY OF ENTREPRENEUR", "GENERAL"],
+    ["NAME OF UNIT(S)", d.trade_name],
+    ["OFFICIAL ADDRESS OF ENTERPRISE", d.address],
+    ["DATE OF INCORPORATION", d.incorporation_date],
+    ["DATE OF UDYAM REGISTRATION", d.udyam_registration_date ?? d.gst_registration_date],
+  ];
+  let y = 640;
+  for (const [k, v] of rows) {
+    text(page, `${k}`, 64, y, 10, f.bold);
+    const lines = wrap(v, k === "UDYAM REGISTRATION NUMBER" ? f.mono : f.regular, 11, 270);
+    lines.forEach((l, i) => text(page, l, 300, y - i * 14, 11, k === "UDYAM REGISTRATION NUMBER" ? f.mono : f.regular));
+    y -= Math.max(30, lines.length * 14 + 16);
+  }
+  text(page, "Disclaimer: this is a SAMPLE certificate generated for test data only.", 64, 120, 9, f.regular, MUTED);
+  text(page, "Digitally signed by the (sample) Udyam Registration Portal", 64, 104, 9, f.regular, MUTED);
+  return pdf.save();
+}
+
 // ───────────────────────────────────────────────────────────── Cancelled cheque (phone photo)
 
 function esc(s: string) {
@@ -317,6 +353,8 @@ async function render(f: Fixture, v: DocVariant): Promise<Uint8Array | Buffer> {
       return panCard(d);
     case "incorporation_certificate":
       return incorporationCertificate(d);
+    case "msme_certificate":
+      return udyamCertificate(d);
     case "cancelled_cheque":
       throw new Error("Cheques are rendered as photos");
   }

@@ -14,6 +14,7 @@ await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}');
+  create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -34,9 +35,10 @@ for (const f of fs.readdirSync(migDir).sort()) {
 await db.exec(`grant execute on all functions in schema auth to authenticated; grant select, insert, delete on storage.objects to authenticated;`);
 
 const ids = { vendor: "11111111-1111-1111-1111-111111111111", vendor2: "22222222-2222-2222-2222-222222222222",
-  reviewer: "33333333-3333-3333-3333-333333333333", admin: "44444444-4444-4444-4444-444444444444" };
+  reviewer: "33333333-3333-3333-3333-333333333333", admin: "44444444-4444-4444-4444-444444444444",
+  requester: "55555555-5555-5555-5555-555555555555", requester2: "66666666-6666-6666-6666-666666666666" };
 for (const [k, id] of Object.entries(ids)) {
-  const role = k.startsWith("vendor") ? "vendor" : k;
+  const role = k.startsWith("vendor") ? "vendor" : k.startsWith("requester") ? "requester" : k;
   await db.query(`insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values ($1, $2, $3, $4)`,
     [id, `${k}@x.test`, { role }, { full_name: k, role: "admin" /* user-controlled: must be ignored */ }]);
 }
@@ -141,6 +143,29 @@ await expect("daily digest at most once per reviewer per day", async () => {
   await db.query(`insert into notifications (recipient_id, type, channel, digest_date) values ($1, 'daily_digest', 'email', '2026-11-29')`, [ids.reviewer]);
   return db.query(`insert into notifications (recipient_id, type, channel, digest_date) values ($1, 'daily_digest', 'email', '2026-11-29')`, [ids.reviewer]);
 }, false);
+// ── Phase 7.5: requesters, invites, deactivation
+await expect("requester role is copied from app_metadata", () => db.query(`select role from profiles where id = $1`, [ids.requester]), true, r => r.rows[0].role === "requester");
+for (const t of ["vendors", "findings", "bank_accounts", "documents", "runs", "rules_config", "settings", "audit_log", "risk_flags", "review_progress", "messages"]) {
+  await expect(`requester reads nothing from ${t}`, () => as("requester", `select * from ${t}`), true, r => r.rows.length === 0);
+}
+await expect("requester cannot read the stored files", () => as("requester", `select * from storage.objects`), true, r => r.rows.length === 0);
+await expect("requester sees own invites; staff see all", async () => {
+  await db.query(`insert into vendor_invites (token_hash, company_name, contact_email, needed_by, category, reason, requested_by, expires_at) values ('h1', 'Kaveri', 'k@x.test', current_date + 2, 'Raw materials', 'need spices', $1, now() + interval '14 days')`, [ids.requester]);
+  await db.query(`insert into vendor_invites (token_hash, company_name, contact_email, needed_by, category, reason, requested_by, expires_at) values ('h2', 'Other', 'o@x.test', current_date + 9, 'Logistics', 'need trucks', $1, now() + interval '14 days')`, [ids.requester2]);
+  return as("requester", `select company_name from vendor_invites`);
+}, true, r => r.rows.length === 1 && r.rows[0].company_name === "Kaveri");
+await expect("requester's status view shows only their own invites", () => as("requester", `select company_name, vendor_status from my_vendor_invites`), true, r => r.rows.length === 1);
+await expect("reviewer sees every invite", () => as("reviewer", `select * from vendor_invites`), true, r => r.rows.length === 2);
+await expect("requester cannot change an invite (e.g. confirm their own spend)", () => as("requester", `update vendor_invites set spend_status = 'confirmed' returning id`), true, r => r.rows.length === 0);
+await expect("vendor cannot see invites", () => as("vendor", `select * from vendor_invites`), true, r => r.rows.length === 0);
+await expect("vendor cannot mark themselves MSME-verified", () => as("vendor", `update vendors set msme_verified = true returning id`), false);
+await expect("one-time links are invisible to every signed-in role", () => as("admin", `select * from auth_tokens`), true, r => r.rows.length === 0);
+await expect("only the service role can revoke sessions", () => as("admin", `select revoke_user_sessions('${ids.reviewer}')`), false);
+await expect("a deactivated reviewer loses all staff access at once", async () => {
+  await db.query(`update profiles set status = 'deactivated' where id = $1`, [ids.reviewer]);
+  return as("reviewer", `select * from vendors`);
+}, true, r => r.rows.length === 0);
+await db.query(`update profiles set status = 'active' where id = $1`, [ids.reviewer]);
 await expect("every published table has RLS enabled", () =>
   db.query(`select c.relname from pg_publication_tables p join pg_class c on c.relname = p.tablename and c.relnamespace = 'public'::regnamespace
             where p.pubname = 'supabase_realtime' and not c.relrowsecurity`),

@@ -58,8 +58,8 @@ export function signedInWithPassword(payload: Record<string, unknown> | null): b
 
 /** Which sign-in page a protected path belongs to. */
 export function signInPathFor(pathOrRole: string): "/" | "/staff" {
-  if (pathOrRole === "reviewer" || pathOrRole === "admin") return "/staff";
-  return pathOrRole.startsWith("/reviewer") || pathOrRole.startsWith("/admin") || pathOrRole.startsWith("/staff") ? "/staff" : "/";
+  if (pathOrRole === "requester" || pathOrRole === "reviewer" || pathOrRole === "admin") return "/staff";
+  return /^\/(reviewer|admin|staff|requests|welcome)(\/|$|\?)/.test(pathOrRole) ? "/staff" : "/";
 }
 
 export function signInPathForRole(role: Role): "/" | "/staff" {

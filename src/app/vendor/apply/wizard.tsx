@@ -35,7 +35,7 @@ const SOURCE_LABEL: Record<DocumentSlot, string> = {
   pan_card: "PAN card",
   cancelled_cheque: "cancelled cheque",
   incorporation_certificate: "certificate of incorporation",
-  msme_certificate: "MSME certificate",
+  msme_certificate: "Udyam certificate",
   other: "document",
 };
 const CATEGORIES = ["Logistics", "Raw materials", "Packaging", "Electricals", "IT services", "Food and catering", "Office supplies", "Facilities", "Professional services", "Other"];
@@ -337,6 +337,12 @@ export function ApplicationWizard({
         </p>
       </div>
 
+      {draft.invite && (
+        <p role="status" className="rounded-lg border border-sky-600/40 bg-sky-500/10 p-3 text-sm">
+          ✉ {draft.invite.requester} invited {draft.invite.company} — needed by {new Date(`${draft.invite.needed_by}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}. We filled in your company name and contact email from the invite; please check them.
+        </p>
+      )}
+
       {demoMode && (
         <div className="rounded-lg border border-dashed border-amber-600/60 bg-amber-500/5 p-3 text-sm">
           <label className="flex flex-wrap items-center gap-2">
@@ -441,6 +447,19 @@ export function ApplicationWizard({
               {field("website", text("website", { type: "url", inputMode: "url", placeholder: "https://" }))}
               {field("expected_annual_spend_inr", text("expected_annual_spend_inr", { inputMode: "numeric", placeholder: "e.g. 2500000" }), { hint: inrInWords(values.expected_annual_spend_inr) ?? "Roughly how much business you expect with us per year." })}
               {field("category", <>{text("category", { list: "categories" })}<datalist id="categories">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist></>)}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>MSME (Udyam) — optional</CardTitle>
+              <CardDescription>If you&apos;re registered as a micro, small or medium enterprise, add your Udyam number and upload the Udyam certificate on the Documents step. Verified micro and small enterprises are paid on MSME terms.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-2">
+              {field("udyam_number", text("udyam_number", { placeholder: "UDYAM-MH-26-0012345" }))}
+              {field(
+                "msme_class_claimed",
+                <SelectInput name="msme_class_claimed" value={values.msme_class_claimed ?? ""} onChange={(v) => set("msme_class_claimed", v)} invalid={!!issueFor("msme_class_claimed").error} placeholder="Not an MSME / not sure" options={[{ value: "micro", label: "Micro" }, { value: "small", label: "Small" }, { value: "medium", label: "Medium" }]} />,
+              )}
             </CardContent>
           </Card>
         </>

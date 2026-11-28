@@ -33,6 +33,9 @@ export type SubmissionForm = {
   website?: string;
   expected_annual_spend_inr?: number | null;
   category?: string;
+  /** Optional MSME (Udyam) details (Phase 7.5). */
+  udyam_number?: string | null;
+  msme_class_claimed?: "micro" | "small" | "medium" | null;
   bank: { holder_name: string; account_number: string; ifsc: string };
 };
 
@@ -59,6 +62,8 @@ export function vendorFieldsFromForm(f: SubmissionForm) {
     website: f.website || null,
     expected_annual_spend_inr: f.expected_annual_spend_inr ?? null,
     category: f.category || null,
+    udyam_number: f.udyam_number || null,
+    msme_class_claimed: f.msme_class_claimed || null,
   };
 }
 

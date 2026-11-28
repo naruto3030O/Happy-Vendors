@@ -19,6 +19,7 @@ import type { Db } from "../types";
 const OWNER = "00000000-0000-4000-8000-000000000001";
 const REVIEWER = "00000000-0000-4000-8000-000000000002";
 const ADMIN = "00000000-0000-4000-8000-000000000003";
+const REQUESTER = "00000000-0000-4000-8000-000000000004";
 
 let mem: MemoryDb;
 let opts: RunnerOptions;
@@ -33,6 +34,7 @@ beforeEach(async () => {
     { id: OWNER, role: "vendor", full_name: "Demo Vendor", email: "vendor@test", is_out_of_office: false },
     { id: REVIEWER, role: "reviewer", full_name: "Priya Reviewer", email: "reviewer@test", is_out_of_office: false },
     { id: ADMIN, role: "admin", full_name: "Arjun Admin", email: "admin@test", is_out_of_office: false },
+    { id: REQUESTER, role: "requester", full_name: "Rohan Requester", email: "requester@test", is_out_of_office: false },
   );
   await seedReferenceData(mem as unknown as Parameters<typeof seedReferenceData>[0]);
   opts = { db: mem as unknown as Db, ownerId: OWNER, reviewerId: REVIEWER, ai: "recorded", ifscLookup: offlineIfscLookup };

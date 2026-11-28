@@ -11,7 +11,7 @@
  */
 import type { DocumentReading } from "@/lib/ai/schemas";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/ai/schemas";
-import { findState, sanitizeId, validateGstin } from "@/lib/validators";
+import { findState, normalizeMsmeClass, normalizeUdyam, sanitizeId, validateGstin } from "@/lib/validators";
 import type { DocumentSlot, FieldKey } from "./form";
 
 export type Suggestion = { key: FieldKey; value: string; confidence: number };
@@ -123,6 +123,12 @@ export function suggestionsFromReading(reading: DocumentReading, slot: DocumentS
     add("city", a.city, f.registered_office.confidence);
     add("state", a.state, f.registered_office.confidence);
     add("pincode", a.pincode, f.registered_office.confidence);
+  }
+  if (t === "msme_certificate" && reading.msme_certificate) {
+    const f = reading.msme_certificate;
+    add("udyam_number", normalizeUdyam(f.udyam_number.value), f.udyam_number.confidence);
+    add("msme_class_claimed", normalizeMsmeClass(f.classification.value), f.classification.confidence);
+    add("legal_name", f.enterprise_name.value, f.enterprise_name.confidence);
   }
   if (t === "cancelled_cheque" && reading.cancelled_cheque) {
     const f = reading.cancelled_cheque;

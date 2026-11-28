@@ -58,8 +58,9 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(signInUrl(request, signInPathFor(pathname), { next: pathname + search }), response);
   }
 
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  const role: Role | null = isRole(profile?.role) ? profile.role : null;
+  const { data: profile } = await supabase.from("profiles").select("role, status").eq("id", user.id).single();
+  // Deactivated accounts are signed out on their next request (their sessions are also revoked server-side).
+  const role: Role | null = isRole(profile?.role) && profile.status !== "deactivated" ? profile.role : null;
 
   // ── session policy
   let reason: SignedOutReason | null = null;

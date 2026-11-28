@@ -1,0 +1,55 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Form GST REG-06 Registration Certificate.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "29AAKCK7724H1Z3",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 29AAKCK7724H1Z3"
+      },
+      "legal_name": {
+        "value": "KAVERI SPICES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name KAVERI SPICES PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "KAVERI SPICES",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any KAVERI SPICES"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "Plot 14, 2nd Phase, Peenya Industrial Area, Bengaluru,\nKarnataka - 560058",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Plot 14, 2nd Phase, Peenya Industrial Area, Bengaluru,"
+      },
+      "registration_date": {
+        "value": "02/05/2019",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 02/05/2019"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "msme_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T21:37:20.180Z",
+  "document": "F17/gst_certificate.pdf",
+  "input": "text layer"
+}

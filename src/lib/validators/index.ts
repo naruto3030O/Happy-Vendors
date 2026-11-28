@@ -8,3 +8,4 @@ export * from "./bank";
 export * from "./cin";
 export * from "./contact";
 export * from "./name-match";
+export * from "./udyam";

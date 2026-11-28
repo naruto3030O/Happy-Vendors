@@ -51,6 +51,12 @@ export async function loadTicks(db: Db, runId: string): Promise<Ticks> {
   return (data?.checklist ?? {}) as Ticks;
 }
 
+/** Separation of duties (Section 13): nobody reviews a vendor they submitted or invited. */
+export function assertIndependent(c: { ownerProfileId: string; invitedBy: string | null }, actorId: string) {
+  if (c.ownerProfileId === actorId) throw new CaseError("You can't review an application you submitted.");
+  if (c.invitedBy === actorId) throw new CaseError("You invited this vendor, so someone else must review and approve it.");
+}
+
 async function requireOpenCase(db: Db, runId: string) {
   const c = (await openCases(db)).find((x) => x.runId === runId);
   if (!c) throw new CaseError("This case is no longer open (it was decided, re-run or sent back to the vendor).");
@@ -60,7 +66,7 @@ async function requireOpenCase(db: Db, runId: string) {
 /** Save one checklist tick immediately (Section 7.1 "saved on every tick"). */
 export async function tickChecklist(db: Db, input: { runId: string; actorId: string; key: string; checked: boolean; now?: Date }): Promise<Ticks> {
   const c = await requireOpenCase(db, input.runId);
-  if (c.ownerProfileId === input.actorId) throw new CaseError("You can't review an application you submitted.");
+  assertIndependent(c, input.actorId);
   const { items } = await activeChecklist(db);
   if (!items.some((i) => i.key === input.key)) throw new CaseError("Unknown checklist item.");
   const at = (input.now ?? new Date()).toISOString();
@@ -90,7 +96,7 @@ export async function decideCase(
 ): Promise<{ overrodeAi: boolean; recommendation: string | null }> {
   const now = deps.now ?? new Date();
   const c = await requireOpenCase(db, input.runId);
-  if (c.ownerProfileId === input.actor.id) throw new CaseError("You can't review an application you submitted.");
+  assertIndependent(c, input.actor.id);
 
   const { data: stage } = await db.from("run_stages").select("output").eq("run_id", input.runId).eq("key", "decision").maybeSingle();
   const recommendation = ((stage?.output ?? {}) as { recommendation?: string }).recommendation ?? null;

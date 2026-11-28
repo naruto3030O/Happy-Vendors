@@ -1,0 +1,55 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 0.99,
+    "legible": true,
+    "reason": "The document is a bank cheque with the word CANCELLED stamped across it.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "Axis Bank",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "Axis Bank"
+      },
+      "branch": {
+        "value": "MG Road, Bengaluru - 560001",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "Branch: MG Road, Bengaluru - 560001"
+      },
+      "ifsc": {
+        "value": "UTIB0000009",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "IFSC: UTIB0000009"
+      },
+      "account_number": {
+        "value": "917020045678123",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "9 1 7 0 2 0 0 4 5 6 7 8 1 2 3"
+      },
+      "account_holder_name": {
+        "value": "KAVERI SPICES PRIVATE LIMITED",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "For KAVERI SPICES PRIVATE LIMITED"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "msme_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T21:37:20.841Z",
+  "document": "F17/cancelled_cheque.jpg",
+  "input": "image"
+}

@@ -12,6 +12,7 @@ export type CurrentProfile = {
   email: string | null;
   fullName: string | null;
   role: Role;
+  welcomedAt?: string | null;
 };
 
 /**
@@ -26,12 +27,13 @@ export const getCurrentProfile = cache(async (): Promise<CurrentProfile | null> 
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, email, full_name, role")
+    .select("id, email, full_name, role, status, welcomed_at")
     .eq("id", user.id)
     .single();
-  if (!profile || !isRole(profile.role)) return null;
+  // A deactivated account is treated as signed out everywhere (RLS also denies it all data).
+  if (!profile || !isRole(profile.role) || profile.status === "deactivated") return null;
 
-  return { id: profile.id, email: profile.email, fullName: profile.full_name, role: profile.role };
+  return { id: profile.id, email: profile.email, fullName: profile.full_name, role: profile.role, welcomedAt: profile.welcomed_at ?? null };
 });
 
 /**

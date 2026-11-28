@@ -52,6 +52,20 @@ export const RulesSchema = z
     large_vendor_spend_inr: z.number().min(0),
     protected_brand_names: z.array(z.string().min(2)),
     free_mail_domains: z.array(z.string().min(3)),
+    critical_categories: z.array(z.string().trim().min(2)),
+    invites: z.object({ urgent_within_days: z.number().int().min(0).max(60), spend_confirm_above_inr: z.number().min(0), expiry_days: z.number().int().min(1).max(90) }),
+    priority_weights: z
+      .object({
+        need_by: z.object({ max: z.number().min(0).max(100), bands_days: z.array(z.object({ within: z.number().int().min(0), points: z.number().min(0).max(100) })) }),
+        critical_category: z.number().min(0).max(100),
+        no_approved_vendor_in_category: z.number().min(0).max(100),
+        strategic_partner: z.number().min(0).max(100),
+        annual_spend: z.object({ max: z.number().min(0).max(100), bands_inr: z.array(z.object({ below: z.number().nullable(), points: z.number().min(0) })) }),
+        msme_micro_small: z.number().min(0).max(100),
+        aging: z.object({ points_per_hour: z.number().min(0), max: z.number().min(0).max(100) }),
+        high_tier_at_or_above: z.number().min(0).max(100),
+      })
+      .passthrough(),
   })
   .passthrough();
 

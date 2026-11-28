@@ -46,6 +46,9 @@ export type CaseData = {
   stepUp: boolean;
   demoMode: boolean;
   runStatus: string;
+  invite: { requester: string; requestedById: string; neededBy: string; category: string; reason: string; urgent: string | null; spend: number; spendStatus: string } | null;
+  msme: { number: string | null; claimed: string | null; verified: boolean; class: string | null; activity: string | null; paymentTermsDays: number | null } | null;
+  priority: { score: number; reasons: { signal: string; points: number; detail: string }[] };
 };
 
 const SEV_STYLE: Record<string, string> = {
@@ -191,7 +194,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
           This case is not open for a decision (vendor status: {data.vendor.status.replace("_", " ")}{data.isLatest ? "" : "; the vendor has a newer submission"}).
         </p>
       )}
-      {data.ownsVendor && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">You submitted this application, so you can&apos;t review it (separation of duties).</p>}
+      {data.ownsVendor && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">You submitted or invited this vendor, so someone else must review and approve it (separation of duties).</p>}
       {injection && (
         <p role="alert" className="rounded-md border-2 border-destructive bg-destructive/10 p-2 text-sm font-medium">
           ⛔ A document contains text that tries to instruct the system (prompt injection). It had no effect on the checks — decide on the evidence only.
@@ -203,6 +206,43 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
           <ul className="list-disc pl-5">
             {data.flags.map((f) => <li key={f.id}><span className="font-mono text-xs">{f.code}</span> — {f.note}</li>)}
           </ul>
+        </div>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        <Section title={`Priority ${data.priority.score}/100 — why`}>
+          <ul className="grid gap-0.5 text-sm">
+            {data.priority.reasons.map((r) => (
+              <li key={r.signal}><span className="tabular-nums">+{r.points}</span> {r.signal} <span className="text-muted-foreground">— {r.detail}</span></li>
+            ))}
+            {!data.priority.reasons.length && <li className="text-muted-foreground">No priority signals.</li>}
+          </ul>
+          <p className="text-xs text-muted-foreground">Priority changes the queue order only — this case gets exactly the same checks.</p>
+        </Section>
+        <Section title={data.invite ? "Business need (invite)" : "Business need"}>
+          {data.invite ? (
+            <div className="grid gap-1 text-sm">
+              <p>Requested by <strong>{data.invite.requester}</strong> for <strong>{data.invite.category}</strong>, needed by <strong>{data.invite.neededBy}</strong>.</p>
+              <p className="text-muted-foreground">“{data.invite.reason}”</p>
+              {data.invite.urgent && <p className="text-amber-700 dark:text-amber-400">Urgent: “{data.invite.urgent}”</p>}
+              <p className="text-xs text-muted-foreground">Expected yearly spend ₹{data.invite.spend.toLocaleString("en-IN")} ({data.invite.spendStatus.replace("_", " ")}). The requester can&apos;t review or approve this vendor.</p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Self-signup — no employee invite, so no business-need priority.</p>
+          )}
+        </Section>
+      </div>
+      {data.msme && (
+        <div className={`rounded-md border p-3 text-sm ${data.msme.paymentTermsDays ? "border-sky-600/50 bg-sky-500/10" : ""}`}>
+          <p className="font-semibold">
+            MSME (Udyam): {data.msme.verified ? `verified ${data.msme.class}${data.msme.activity ? ` · ${data.msme.activity}` : ""}` : "not verified"}
+            {data.msme.number ? <span className="font-mono font-normal"> · {data.msme.number}</span> : null}
+            {data.msme.claimed && data.msme.claimed !== data.msme.class ? <span className="font-normal"> · vendor claimed {data.msme.claimed}</span> : null}
+          </p>
+          {data.msme.paymentTermsDays && (
+            <p className="mt-1">
+              ⚖ <strong>MSME payment terms apply:</strong> pay within 15 days, or up to 45 days with a written agreement (MSMED Act s.15; Income-tax deduction rule). Stored on the vendor for the ERP push. Informational, not legal advice.
+            </p>
+          )}
         </div>
       )}
       <div className={`rounded-md border p-3 text-sm ${data.recommendation === "reject" ? "border-destructive/60 bg-destructive/10" : data.recommendation === "approve" ? "border-emerald-600/50 bg-emerald-500/10" : "border-sky-600/50 bg-sky-500/10"}`}>
@@ -404,6 +444,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                   {busy ? "Saving…" : decision === "rejected" ? "Confirm rejection" : decision === "pending" ? "Send to vendor" : "Approve"}
                 </Button>
                 {decision === "rejected" && <span className="text-xs text-muted-foreground">The vendor sees only: “We couldn&apos;t verify your details. Our team will contact you.”</span>}
+                {decision === "approved" && data.msme?.paymentTermsDays && <span className="text-xs text-sky-700 dark:text-sky-400">On approval: MSME payment terms (15 days, max 45 with agreement) are flagged for payments.</span>}
               </div>
             </Section>
           )}

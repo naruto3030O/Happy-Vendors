@@ -55,7 +55,7 @@ export async function slaSweep(db: Db, now = new Date(), opts: { digest?: boolea
   // 1. Ownership.
   for (const c of cases) {
     if (c.assignedTo && !away.has(c.assignedTo)) continue;
-    const to = await pickReviewer(db, { exclude: [c.ownerProfileId, ...away], cases });
+    const to = await pickReviewer(db, { exclude: [c.ownerProfileId, ...(c.invitedBy ? [c.invitedBy] : []), ...away], cases });
     if (!to) continue;
     const re = !!c.assignedTo;
     await assignCase(db, { runId: c.runId, reviewerId: to.id, actorId: null, reason: re ? "previous reviewer is out of office" : "auto-assigned", legalName: c.legalName, dueAt: c.dueAt, now });

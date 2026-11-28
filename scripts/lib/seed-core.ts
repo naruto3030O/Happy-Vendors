@@ -9,9 +9,12 @@ import { DEFAULT_CHECKLIST, DEFAULT_RULES, DEFAULT_SETTINGS } from "../../src/li
 
 export const USERS = [
   { key: "admin", role: "admin", email: process.env.SEED_ADMIN_EMAIL ?? "admin@vendorgate.test", full_name: "Asha Admin" },
+  { key: "requester", role: "requester", email: process.env.SEED_REQUESTER_EMAIL ?? "requester@vendorgate.test", full_name: "Rohan Requester" },
   { key: "reviewer", role: "reviewer", email: process.env.SEED_REVIEWER_EMAIL ?? "reviewer@vendorgate.test", full_name: "Priya Reviewer" },
   { key: "vendor", role: "vendor", email: process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test", full_name: "Vikram Vendor" },
   // Owns the already-approved F1 (Sharma Traders) after demo:reset, so the demo vendor starts with no application.
+  // Owns the MSME test vendor (F17, Kaveri Spices) after demo:reset. A reserved .example address: never emailed.
+  { key: "msme", role: "vendor", email: process.env.SEED_MSME_VENDOR_EMAIL ?? "orders@kaverispices.example", full_name: "Lakshmi Narayan (Kaveri Spices)" },
   { key: "existing", role: "vendor", email: process.env.SEED_EXISTING_VENDOR_EMAIL ?? "sharma.traders@vendorgate.test", full_name: "Sharma Traders (existing supplier)" },
 ] as const;
 export type SeedKey = (typeof USERS)[number]["key"];
@@ -58,7 +61,7 @@ export async function seedUsers(supabase: SupabaseClient, password: string, log 
     // Keep profile in sync (trigger only runs on insert). Demo reset also clears availability flags.
     const { error: pErr } = await supabase
       .from("profiles")
-      .upsert({ id, role: u.role, full_name: u.full_name, email: u.email, is_out_of_office: false, mute_non_urgent: false }, { onConflict: "id" });
+      .upsert({ id, role: u.role, full_name: u.full_name, email: u.email, is_out_of_office: false, mute_non_urgent: false, status: "active", deactivated_at: null, welcomed_at: new Date().toISOString() }, { onConflict: "id" });
     if (pErr) throw pErr;
     ids[u.key] = id;
     log(`✓ ${u.role.padEnd(8)} ${u.email}`);

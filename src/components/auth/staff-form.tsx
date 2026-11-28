@@ -21,6 +21,7 @@ export function StaffForm({ next }: { next?: string }) {
         <Input id="pw-password" name="password" type="password" autoComplete="current-password" required aria-invalid={!!state.error} aria-describedby="pw-status" />
       </div>
       <Button type="submit" disabled={pending || state.kind === "locked"}>{pending ? "Signing in…" : "Sign in"}</Button>
+      <Link href="/staff/forgot" className="justify-self-start text-sm underline">Forgot password?</Link>
       <div id="pw-status" role="status" aria-live="polite" className="text-sm">
         {state.error && (
           <p className="text-destructive">

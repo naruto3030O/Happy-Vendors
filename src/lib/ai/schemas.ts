@@ -89,6 +89,16 @@ export const IncorporationExtraction = z.object({
   suspicious_text: suspicious,
 });
 
+export const MsmeExtraction = z.object({
+  fields: z.object({
+    udyam_number: ExtractedFieldSchema.describe("UDYAM-XX-00-0000000"),
+    enterprise_name: ExtractedFieldSchema,
+    classification: ExtractedFieldSchema.describe("Micro / Small / Medium (the latest year shown)"),
+    major_activity: ExtractedFieldSchema.describe("Manufacturing / Services / Trading"),
+  }),
+  suspicious_text: suspicious,
+});
+
 /**
  * Combined classify + extract response (one AI call per document, see tasks.ts).
  * Only the object for the detected type is filled; the others are null.
@@ -102,6 +112,8 @@ export const DocumentReadingSchema = z.object({
   pan_card: PanCardExtraction.shape.fields.nullable(),
   cancelled_cheque: ChequeExtraction.shape.fields.nullable(),
   incorporation_certificate: IncorporationExtraction.shape.fields.nullable(),
+  // Optional so readings recorded before MSME support (fixtures/*.ai.json) still validate.
+  msme_certificate: MsmeExtraction.shape.fields.nullable().optional(),
   suspicious_text: suspicious,
 });
 export type DocumentReading = z.infer<typeof DocumentReadingSchema>;
@@ -111,6 +123,7 @@ export const EXTRACTION_SCHEMAS = {
   pan_card: PanCardExtraction,
   cancelled_cheque: ChequeExtraction,
   incorporation_certificate: IncorporationExtraction,
+  msme_certificate: MsmeExtraction,
 } as const;
 export type ExtractableType = keyof typeof EXTRACTION_SCHEMAS;
 
@@ -125,6 +138,7 @@ export const KEY_FIELDS: Record<ExtractableType, string[]> = {
   pan_card: ["pan", "name"],
   cancelled_cheque: ["ifsc", "account_number", "bank_name"],
   incorporation_certificate: ["cin_or_llpin", "company_name"],
+  msme_certificate: ["udyam_number", "enterprise_name", "classification"],
 };
 
 export function isExtractable(t: string): t is ExtractableType {
