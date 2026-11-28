@@ -86,8 +86,13 @@ export class DraftError extends Error {
 type Meta = { prefilled_from?: Partial<Record<FieldKey, DocumentSlot>>; saved_at?: string; ifsc_confirmed?: string | null };
 
 async function latestVendor(db: Db, ownerId: string) {
-  const { data } = await db.from("vendors").select("id, status").eq("owner_profile_id", ownerId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  return data as { id: string; status: string } | null;
+  const { data } = await db.from("vendors").select("id, status, created_at").eq("owner_profile_id", ownerId).order("created_at", { ascending: false }).limit(5);
+  const rows = (data ?? []) as { id: string; status: string }[];
+  if (!rows.length) return null;
+  // While a draft race is being resolved (see ensureDraft), the oldest of the newest drafts wins.
+  let i = 0;
+  while (rows[i].status === "draft" && rows[i + 1]?.status === "draft") i++;
+  return rows[i];
 }
 
 async function openSubmission(db: Db, vendorId: string) {
@@ -159,6 +164,17 @@ export async function ensureDraft(db: Db, ownerId: string): Promise<Draft> {
     .select("id, version, form_data, submitted_at")
     .single();
   if (subErr || !sub) throw new Error(`Could not start an application: ${subErr?.message}`);
+
+  // Two requests can race here (e.g. a redirect and a prefetch both opening the form): both insert.
+  // Everyone keeps the OLDEST draft; whoever created a newer one removes it again, so the account
+  // ends up with exactly one draft and every request agrees which one.
+  const { data: drafts } = await db.from("vendors").select("id, created_at").eq("owner_profile_id", ownerId).eq("status", "draft").order("created_at", { ascending: true });
+  const winner = drafts?.[0]?.id ?? v.id;
+  if (winner !== v.id) {
+    await db.from("vendors").delete().eq("id", v.id);
+    const { data: wsub } = await db.from("submissions").select("id, version, form_data, submitted_at").eq("vendor_id", winner).order("version", { ascending: false }).limit(1).single();
+    if (wsub) return loadDraft(db, winner, wsub);
+  }
   return loadDraft(db, v.id, sub);
 }
 
@@ -311,17 +327,23 @@ export async function readDocumentForPrefill(
   }
 }
 
-/** Everything that would stop a submission, in wizard order. */
-export function draftProblems(draft: Draft, rules: Rules): { key: string; error: string }[] {
+/**
+ * What stands between the draft and a submission, in wizard order.
+ *  - `fields`: hard errors (missing or malformed details) — always block.
+ *  - `missingDocuments`: required documents not uploaded yet. The vendor may submit without them
+ *    only by saying so explicitly; the checks then return a "What to fix" item asking for each one
+ *    (E5: "missing incorporation certificate" → Pending → resubmit).
+ */
+export function draftProblems(draft: Draft, rules: Rules): { fields: { key: string; error: string }[]; missingDocuments: { key: string; error: string }[] } {
   const account = { number: "", confirm: "", savedLast4: draft.accountLast4 };
-  const out: { key: string; error: string }[] = [];
-  for (const step of ["company", "tax", "bank"] as const) out.push(...stepErrors(step, draft.values, rules, account));
-  if (!draft.accountLast4 && !out.some((o) => o.key === "bank.account_number")) out.push({ key: "bank.account_number", error: "Enter your bank account number (twice)." });
+  const fields: { key: string; error: string }[] = [];
+  for (const step of ["company", "tax", "bank"] as const) fields.push(...stepErrors(step, draft.values, rules, account));
+  if (!draft.accountLast4 && !fields.some((o) => o.key === "bank.account_number")) fields.push({ key: "bank.account_number", error: "Enter your bank account number (twice)." });
   const have = new Set(draft.documents.map((d) => d.slot));
-  for (const slot of requiredDocuments(rules, draft.values.entity_type)) {
-    if (!have.has(slot as DocumentSlot)) out.push({ key: `doc:${slot}`, error: `Upload your ${SLOT_INFO[slot as DocumentSlot]?.label.toLowerCase() ?? slot}.` });
-  }
-  return out;
+  const missingDocuments = requiredDocuments(rules, draft.values.entity_type)
+    .filter((slot) => !have.has(slot as DocumentSlot))
+    .map((slot) => ({ key: `doc:${slot}`, error: `Upload your ${SLOT_INFO[slot as DocumentSlot]?.label.toLowerCase() ?? slot}.` }));
+  return { fields, missingDocuments };
 }
 
 /**
@@ -329,13 +351,16 @@ export function draftProblems(draft: Draft, rules: Rules): { key: string; error:
  * vendor moves to `processing` and a run is created. Idempotent on `idempotencyKey`, so a double
  * click or a retried request returns the same run (Section 17).
  */
-export async function submitDraft(db: Db, ownerId: string, rules: Rules, input: { idempotencyKey: string; maxPerHour?: number }, now = new Date()): Promise<{ runId: string; existing: boolean }> {
+export async function submitDraft(db: Db, ownerId: string, rules: Rules, input: { idempotencyKey: string; maxPerHour?: number; acceptMissingDocuments?: boolean }, now = new Date()): Promise<{ runId: string; existing: boolean }> {
   const { data: dup } = await db.from("runs").select("id").eq("idempotency_key", input.idempotencyKey).maybeSingle();
   if (dup) return { runId: dup.id, existing: true };
 
   const draft = await requireDraft(db, ownerId);
-  const problems = draftProblems(draft, rules);
-  if (problems.length) throw new DraftError("Some details are missing or need a fix.", problems);
+  const { fields, missingDocuments } = draftProblems(draft, rules);
+  if (fields.length) throw new DraftError("Some details are missing or need a fix.", [...fields, ...missingDocuments]);
+  if (missingDocuments.length && !input.acceptMissingDocuments) {
+    throw new DraftError("Some required documents aren't uploaded yet. Upload them, or confirm you'll send them later.", missingDocuments);
+  }
 
   await assertSubmissionRate(db, draft.vendorId, input.maxPerHour ?? 5, now);
   await db.from("bank_accounts").update({ holder_name: draft.values["bank.holder_name"] ?? null, ifsc: toSubmissionForm(draft.values).bank.ifsc || null }).eq("vendor_id", draft.vendorId);

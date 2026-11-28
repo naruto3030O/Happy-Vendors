@@ -242,6 +242,15 @@ describe("draft → submit → pipeline (F1 through the wizard)", () => {
   });
 });
 
+describe("one draft per account", () => {
+  it("two requests opening the form at the same time end up with the same single draft", async () => {
+    const [a, b] = await Promise.all([ensureDraft(db, OWNER), ensureDraft(db, OWNER)]);
+    expect(a.submissionId).toBe(b.submissionId);
+    expect(mem.rows("vendors")).toHaveLength(1);
+    expect((await applicationState(db, OWNER)).kind).toBe("draft");
+  });
+});
+
 describe("What to fix → targeted resubmission (E5 through the portal)", () => {
   it("lists only vendor-facing wording, allows only the listed items, and re-runs the pipeline", async () => {
     const fx = getFixture("F5");
@@ -252,14 +261,10 @@ describe("What to fix → targeted resubmission (E5 through the portal)", () => 
       account: { number: v.bank.account_number, confirm: v.bank.account_number },
     });
     for (const doc of fx.documents) await attachDocument(db, OWNER, rules, { slot: doc.slot as DocumentSlot, path: await browserUpload(draft.submissionId, doc.slot as DocumentSlot, doc.path) });
-    // Missing incorporation certificate is a submit blocker in the wizard; F5 reaches the pipeline via the
-    // fixture runner instead, so seal it directly here to get the same pending run.
-    await expect(submitDraft(db, OWNER, rules, { idempotencyKey: "f5" })).rejects.toThrow(DraftError);
-    const sub = mem.rows("submissions")[0];
-    sub.submitted_at = new Date().toISOString();
-    mem.rows("vendors")[0].status = "processing";
-    const { createRun } = await import("@/lib/pipeline/orchestrator");
-    const { runId } = await createRun(db, { submissionId: sub.id as string, trigger: "submit" });
+    // The incorporation certificate is missing: submitting needs the vendor's explicit "send it later".
+    const refused = await submitDraft(db, OWNER, rules, { idempotencyKey: "f5" }).catch((e) => e);
+    expect((refused as DraftError).issues.map((i) => i.key)).toEqual(["doc:incorporation_certificate"]);
+    const { runId } = await submitDraft(db, OWNER, rules, { idempotencyKey: "f5", acceptMissingDocuments: true });
     const ai = new ContentAI(["gst_certificate.pdf", "pan_card.pdf"].map((f) => rec(`F5/${f}`)));
     await runPipeline(db, runId, { ai, ifscLookup: offlineIfscLookup });
     expect(mem.rows("vendors")[0].status).toBe("pending");

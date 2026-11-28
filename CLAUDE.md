@@ -594,6 +594,8 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - The account number is saved only once both entries match: encrypted and keyed-hashed, never in `form_data`.
     - Wizard metadata (pre-fill marks, IFSC confirmation) lives in `form_data._meta`.
     - The wizard blocks hard errors only. PAN ≠ GSTIN-PAN, GSTIN state ≠ address state and free-mail are warnings and still submittable; the pipeline decides what they mean (E1, E6).
+    - A missing required document doesn't block either. On Review the vendor uploads it or ticks "submit without it — I'll upload it when you ask", and the checks then put it on the fix list (E5 runs entirely in the browser).
+    - If two requests open the form at once, both may create a draft. Everyone keeps the oldest one, and the newer one is deleted.
 37. **Direct uploads.**
     - The browser uploads straight to Storage at `<owner>/<submission>/<slot>-<random>-<name>`. Paths are unique because Storage RLS allows insert, not overwrite.
     - The server then re-checks the object: own folder, magic bytes, ≤ 10 MB, password-protected PDF, HEIC → JPEG (`heic-convert`; sharp can't read HEIC), and blur/dark/size.
@@ -735,7 +737,7 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 - **Email:** Resend via `deliverVendorMessage`, from the notify stage and from human decisions, with a Fix link per item.
 - **Pipeline:** classify reuses the upload-time reading for identical bytes ("reused for the same file").
 - **Migration** `20261128000500_vendor_flow.sql`: `documents.ai_reading` (vendors can't write it) and `messages` in the Realtime publication.
-- **Tests:** 201 Vitest tests and 30 RLS checks. New coverage:
+- **Tests:** 202 Vitest tests and 30 RLS checks. New coverage:
   - pre-fill from recorded readings
   - address parsing
   - form wording

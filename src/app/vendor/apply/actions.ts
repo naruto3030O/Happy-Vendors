@@ -77,14 +77,14 @@ export async function readDocumentAction(documentId: string): Promise<{ ok: true
   }
 }
 
-export async function submitApplicationAction(idempotencyKey: string): Promise<{ ok: true; runId: string } | Fail> {
+export async function submitApplicationAction(idempotencyKey: string, acceptMissingDocuments = false): Promise<{ ok: true; runId: string } | Fail> {
   const me = await requireRole(["vendor"], "/vendor/apply");
   const db = createAdminClient();
   let runId: string;
   let existing: boolean;
   try {
     const { rules } = await loadActiveRules(db);
-    ({ runId, existing } = await submitDraft(db, me.id, rules, { idempotencyKey: String(idempotencyKey).slice(0, 100) }));
+    ({ runId, existing } = await submitDraft(db, me.id, rules, { idempotencyKey: String(idempotencyKey).slice(0, 100), acceptMissingDocuments: acceptMissingDocuments === true }));
   } catch (e) {
     return failure(e, "We couldn't submit your application. Please try again.");
   }
@@ -116,5 +116,9 @@ export async function loadSampleAction(fixtureId: string): Promise<{ ok: true; v
   for (const [k, v] of Object.entries(f)) if (k !== "bank" && (typeof v === "string" || typeof v === "number")) values[k as FieldKey] = String(v);
   values["bank.holder_name"] = f.bank.holder_name;
   values["bank.ifsc"] = f.bank.ifsc;
-  return { ok: true, values, accountNumber: f.bank.account_number, files: fx.documents.map((d) => ({ slot: d.slot, path: `fixtures/${d.path}` })) };
+  return { ok: true, values, accountNumber: f.bank.account_number, files: [
+      ...fx.documents.map((d) => ({ slot: d.slot, path: `fixtures/${d.path}` })),
+      // For the fix step afterwards (E5): what to upload from "What to fix".
+      ...(fx.resubmit?.documents ?? []).map((d) => ({ slot: `${d.slot} (when asked to fix)`, path: `fixtures/${d.path}` })),
+    ] };
 }

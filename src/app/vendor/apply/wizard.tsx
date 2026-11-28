@@ -87,6 +87,7 @@ export function ApplicationWizard({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; issues: { key: string; error: string }[] } | null>(null);
   const [sampleFiles, setSampleFiles] = useState<{ slot: string; path: string }[] | null>(null);
+  const [acceptMissing, setAcceptMissing] = useState(false);
   const [idempotencyKey] = useState(newIdempotencyKey); // one per page load: a double click submits once
 
   const accountInput = { number: account.number, confirm: account.confirm, savedLast4 };
@@ -203,6 +204,10 @@ export function ApplicationWizard({
       return n;
     });
 
+  const missingDocs = [...requiredDocs]
+    .filter((slot) => !docs[slot as DocumentSlot])
+    .map((slot) => ({ key: `doc:${slot}`, error: `${SLOT_INFO[slot as DocumentSlot].label} not uploaded yet.` }));
+
   // ── validation + navigation
   const issueFor = (key: FieldKey) => {
     const i = fieldIssue(key, values, rules, accountInput);
@@ -211,7 +216,9 @@ export function ApplicationWizard({
     return showError ? i : { warning: i.warning, hint: i.hint };
   };
   const errorsFor = (s: StepKey): { key: string; error: string }[] => {
-    if (s === "documents") return [...requiredDocs].filter((slot) => !docs[slot as DocumentSlot]).map((slot) => ({ key: `doc:${slot}`, error: `Upload your ${SLOT_INFO[slot as DocumentSlot].label.toLowerCase()}.` }));
+    // Missing documents never block moving on: on Review the vendor either uploads them or says
+    // they'll send them later (the checks then ask for each one — E5).
+    if (s === "documents") return [];
     if (s === "review") return STEPS.filter((x) => x.key !== "review").flatMap((x) => errorsFor(x.key));
     const e = stepErrors(s, values, rules, accountInput);
     if (s === "bank") {
@@ -246,6 +253,10 @@ export function ApplicationWizard({
       setSubmitError({ message: "A few things still need your attention:", issues: errs });
       return;
     }
+    if (missingDocs.length && !acceptMissing) {
+      setSubmitError({ message: "Upload the missing documents, or tick “Submit without them” below.", issues: missingDocs });
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     const typedAccount = validateAccountNumber(account.number, account.confirm).ok ? account : undefined;
@@ -254,7 +265,7 @@ export function ApplicationWizard({
       setSubmitError({ message: "We couldn't save your latest changes. Check your connection and try again.", issues: [] });
       return;
     }
-    const r = await submitApplicationAction(idempotencyKey);
+    const r = await submitApplicationAction(idempotencyKey, missingDocs.length > 0 && acceptMissing);
     if (r.ok) {
       router.push("/vendor?submitted=1");
       return;
@@ -368,6 +379,12 @@ export function ApplicationWizard({
           })}
         </ol>
       </nav>
+
+      {step === "documents" && attempted.has("documents") && missingDocs.length > 0 && (
+        <p role="status" className="rounded-md border border-amber-600/50 bg-amber-500/10 p-2 text-sm">
+          ▲ Still to upload: {missingDocs.map((m) => SLOT_INFO[m.key.slice(4) as DocumentSlot].label).join(", ")}. You can carry on and decide on the Review step.
+        </p>
+      )}
 
       {stepErrorsShown.length > 0 && step !== "review" && (
         <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
@@ -501,6 +518,17 @@ export function ApplicationWizard({
           problems={errorsFor("review")}
           onEdit={(key) => goTo(key.startsWith("doc:") ? "documents" : stepOfField(key), key)}
         />
+      )}
+
+      {step === "review" && missingDocs.length > 0 && (
+        <div className="grid gap-2 rounded-md border border-amber-600/50 bg-amber-500/10 p-3 text-sm">
+          <p>▲ Required document{missingDocs.length === 1 ? "" : "s"} not uploaded yet: {missingDocs.map((m) => SLOT_INFO[m.key.slice(4) as DocumentSlot].label).join(", ")}.</p>
+          <p className="text-muted-foreground">Best is to upload {missingDocs.length === 1 ? "it" : "them"} now. If you don&apos;t have {missingDocs.length === 1 ? "it" : "them"} to hand, you can still submit — we&apos;ll check everything else and ask you for {missingDocs.length === 1 ? "it" : "them"} in your fix list.</p>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={acceptMissing} onChange={(e) => setAcceptMissing(e.target.checked)} />
+            Submit without {missingDocs.length === 1 ? "it" : "them"} — I&apos;ll upload {missingDocs.length === 1 ? "it" : "them"} when you ask
+          </label>
+        </div>
       )}
 
       {submitError && (
