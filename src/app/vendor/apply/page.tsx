@@ -1,51 +1,38 @@
-import Link from "next/link";
-import { randomUUID } from "node:crypto";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { requireRole } from "@/lib/auth/session";
+import { loadActiveRules } from "@/lib/config/active";
+import { getAppSettings } from "@/lib/config/settings-cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { applicationState, ensureDraft } from "@/lib/vendor/draft";
 import { FIXTURES } from "../../../../fixtures/definitions";
-import { ApplyForm } from "./apply-form";
+import { ApplicationWizard } from "./wizard";
 
-// The pipeline runs after the response (next/server `after`); give it room on serverless.
+export const metadata: Metadata = { title: "Application · Happy Vendors" };
+// The pipeline runs after the submit response (next/server `after`); give it room on serverless.
 export const maxDuration = 60;
 
-export default async function ApplyPage({ searchParams }: PageProps<"/vendor/apply">) {
-  const sp = await searchParams;
-  const sampleId = typeof sp.sample === "string" ? sp.sample.toUpperCase() : undefined;
-  const sample = sampleId ? FIXTURES.find((f) => f.id === sampleId) : undefined;
-  const defaults: Record<string, string> = sample
-    ? {
-        ...Object.fromEntries(Object.entries(sample.form).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k, v]) => [k, String(v)])),
-        holder_name: sample.form.bank.holder_name,
-        ifsc: sample.form.bank.ifsc,
-        account_number: sample.form.bank.account_number,
-        account_number_confirm: sample.form.bank.account_number,
-      }
-    : {};
+/**
+ * The application wizard. One application per supplier account: a draft opens here (on any device),
+ * a pending application goes to "What to fix", anything else to the status page.
+ */
+export default async function ApplyPage() {
+  const me = await requireRole(["vendor"], "/vendor/apply");
+  const db = createAdminClient();
+  const state = await applicationState(db, me.id);
+  if (state.kind === "pending") redirect("/vendor/fix");
+  if (state.kind === "locked") redirect("/vendor");
+  const draft = state.kind === "draft" ? state.draft : await ensureDraft(db, me.id);
+  const [{ rules }, settings] = await Promise.all([loadActiveRules(db), getAppSettings()]);
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Apply as a vendor (test form)</h1>
-        <p className="text-sm text-muted-foreground">
-          Plain Phase 3 page for running the pipeline. Test data:{" "}
-          {FIXTURES.map((f) => (
-            <Link key={f.id} href={`/vendor/apply?sample=${f.id}`} className="mr-2 underline">
-              Fill with {f.id}
-            </Link>
-          ))}
-          {sample && (
-            <span>
-              — then choose these files:{" "}
-              {sample.documents.length
-                ? sample.documents.map((d) => (
-                    <code key={d.slot} className="mr-2">
-                      {d.slot}: fixtures/{d.path}
-                    </code>
-                  ))
-                : "none (this case is caught from the form alone)"}
-            </span>
-          )}
-        </p>
-      </div>
-      <ApplyForm key={sample?.id ?? "blank"} defaults={defaults} idempotencyKey={randomUUID()} />
-    </div>
+    <ApplicationWizard
+      draft={draft}
+      ownerId={me.id}
+      rules={{ required_fields: rules.required_fields, required_documents: rules.required_documents, free_mail_domains: rules.free_mail_domains, large_vendor_spend_inr: rules.large_vendor_spend_inr }}
+      thresholds={rules.quality}
+      demoMode={settings.demo_mode}
+      samples={settings.demo_mode ? FIXTURES.map((f) => ({ id: f.id, title: `${f.edgeCase ? `${f.edgeCase}: ` : ""}${f.title}` })) : []}
+    />
   );
 }

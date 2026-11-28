@@ -4,13 +4,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/actions/auth";
 import type { CurrentProfile } from "@/lib/auth/session";
+import { getAppSettings } from "@/lib/config/settings-cache";
+import { IdleTimer } from "@/components/idle-timer";
 
 type NavItem = { href: string; label: string };
 
 const NAV: Record<CurrentProfile["role"], NavItem[]> = {
   vendor: [
     { href: "/vendor", label: "My application" },
-    { href: "/vendor/apply", label: "Apply (test form)" },
+    { href: "/vendor/apply", label: "Application form" },
   ],
   reviewer: [
     { href: "/reviewer", label: "Review queue" },
@@ -23,7 +25,8 @@ const NAV: Record<CurrentProfile["role"], NavItem[]> = {
   ],
 };
 
-export function AppShell({ profile, children }: { profile: CurrentProfile; children: ReactNode }) {
+export async function AppShell({ profile, children }: { profile: CurrentProfile; children: ReactNode }) {
+  const { session_policy } = await getAppSettings();
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b bg-background">
@@ -46,6 +49,7 @@ export function AppShell({ profile, children }: { profile: CurrentProfile; child
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+      <IdleTimer timeoutMinutes={session_policy.idle_timeout_minutes} />
     </div>
   );
 }

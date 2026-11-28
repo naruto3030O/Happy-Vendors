@@ -118,9 +118,15 @@ await expect("notifications unique (run, recipient, type)", async () => {
   return db.query(`insert into notifications (recipient_id, run_id, type, channel) values ($1, $2, 'reminder_50', 'email')`, [ids.reviewer, r]);
 }, false);
 
-await expect("realtime publishes exactly runs, run_stages, findings, notifications", () =>
+await expect("realtime publishes exactly runs, run_stages, findings, notifications, messages", () =>
   db.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename`),
-  true, r => JSON.stringify(r.rows.map(x => x.tablename)) === JSON.stringify(["findings", "notifications", "run_stages", "runs"]));
+  true, r => JSON.stringify(r.rows.map(x => x.tablename)) === JSON.stringify(["findings", "messages", "notifications", "run_stages", "runs"]));
+await expect("vendor cannot write the stored AI reading of their own document", async () => {
+  const s = (await db.query(`select s.id from submissions s join vendors v on v.id = s.vendor_id where v.owner_profile_id = $1 limit 1`, [ids.vendor])).rows[0].id;
+  await db.query(`update submissions set submitted_at = null where id = $1`, [s]);
+  await db.query(`update vendors set status = 'draft' where owner_profile_id = $1`, [ids.vendor]);
+  return as("vendor", `insert into documents (submission_id, slot, storage_path, ai_reading) values ($1, 'gst_certificate', 'x', '{"forged":true}') returning ai_reading`, [s]);
+}, true, r => r.rows.length === 1 && r.rows[0].ai_reading === null);
 await expect("every published table has RLS enabled", () =>
   db.query(`select c.relname from pg_publication_tables p join pg_class c on c.relname = p.tablename and c.relnamespace = 'public'::regnamespace
             where p.pubname = 'supabase_realtime' and not c.relrowsecurity`),

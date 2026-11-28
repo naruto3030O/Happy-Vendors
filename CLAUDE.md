@@ -526,7 +526,7 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 7. "Expected annual spend" is self-declared and only influences priority, never approval.
 8. Next.js 16: route protection lives in `src/proxy.ts` (Next 16 renamed middleware to "proxy"). `cacheComponents` is **off**, because nearly every page is auth-gated and reads the session cookie per request.
 9. Roles are set only through `auth.users.app_metadata.role` (service-role only) and copied to `profiles` by a trigger. Self-registered magic-link users are always `vendor`. Only an admin can change a role.
-10. Seeded demo accounts (including the vendor) also have a password so the demo doesn't depend on email delivery. Real vendors use the magic link.
+10. Seeded **staff** demo accounts have a password. Suppliers never do, the seeded demo vendor included (Assumption 33). In demo mode the demo vendor opens from the one-click Demo accounts panel.
 11. Schema additions beyond Section 6: `runs.idempotency_key` (unique, Section 17); `rules_config` / `checklist_config` / `settings` / `gst_registry_mock` have a UUID `id` plus a unique `version` / `key` / `gstin`; `run_stages` is unique on `(run_id, key)`; at most one active rules/checklist version.
 12. Vendors can't read `findings` or `run_stages` (they carry internal fraud reasoning). Vendors see outcomes through `runs`/`vendors` status and `messages`.
 13. Vendors can edit their application only while its status is `draft` or `pending`, and a submission only until `submitted_at` is set. Status, priority and strategic flag are system-managed, enforced by a DB trigger.
@@ -573,6 +573,50 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - It deletes every application and stored file, and re-seeds the accounts, config v1 (active), settings, registry and partners.
     - It approves F1 using its recorded AI reading.
     - It does not clear `audit_log`, which is append-only. The reset itself is logged there.
+33. **Sign-in split.**
+    - `/` is the supplier landing page: email-link sign-in only. `/staff` is staff email + password, linked from a small footer link. `/login` redirects to one of them.
+    - The staff form refuses vendor accounts server-side: "This sign-in is for Happy Vendors staff. Suppliers, use the email link on the vendor page."
+    - Suppliers can't use a password anywhere. The proxy ends any vendor session whose JWT `amr` says "password", even one created through the Auth API directly. Seeded vendors get an unguessable random password.
+    - Staff emails are never sent a magic link, and the reply looks the same as for anyone else (no enumeration).
+    - Staff lockout: 5 failed attempts in 15 minutes pauses that email (counted from `audit_log`).
+34. **Demo mode** (`settings.demo_mode`, or env `DEMO_MODE`).
+    - It shows a one-click Demo accounts panel: the supplier on `/`, reviewer and admin on `/staff`. The server generates a one-time email-link token and redeems it at once; no password, no email.
+    - `demo:reset` turns it on.
+    - The demo supplier can "Start a new test application" (this clears its own applications), and the wizard can fill the typed fields from a fixture.
+    - `demo:reset` approves F1 under a separate seeded "existing supplier" account, so the demo supplier starts with no application.
+35. **Session policy** (proxy). Two httpOnly cookies:
+    - `hv_seen` holds the time of the last request. If it is older than the idle timeout, the session ends with the banner "expired, progress saved".
+    - `hv_bs` is a browser-session cookie. Without it, and with "re-login every session" on, the session ends with the "relogin" banner.
+    - The open tab has its own timer, warns 60 s before sign-out ("idle" banner), and pings while the person is active.
+    - Applies to every role.
+36. **Drafts.**
+    - A draft is a `vendors` row in status `draft` plus its unsubmitted `submissions` row, autosaved as the vendor types. One application per supplier account.
+    - The account number is saved only once both entries match: encrypted and keyed-hashed, never in `form_data`.
+    - Wizard metadata (pre-fill marks, IFSC confirmation) lives in `form_data._meta`.
+    - The wizard blocks hard errors only. PAN ≠ GSTIN-PAN, GSTIN state ≠ address state and free-mail are warnings and still submittable; the pipeline decides what they mean (E1, E6).
+37. **Direct uploads.**
+    - The browser uploads straight to Storage at `<owner>/<submission>/<slot>-<random>-<name>`. Paths are unique because Storage RLS allows insert, not overwrite.
+    - The server then re-checks the object: own folder, magic bytes, ≤ 10 MB, password-protected PDF, HEIC → JPEG (`heic-convert`; sharp can't read HEIC), and blur/dark/size.
+    - A blurry photo gets a "retake?" prompt, never a block, so E5 stays submittable.
+38. **Smart upload.**
+    - Each uploaded document is read once by the AI, with the same call and prompt as the pipeline and no slot name.
+    - The reading is stored in `documents.ai_reading` with the file's sha256 (migration 0500). The classify stage reuses it for identical bytes, so it is still one AI call per document.
+    - Pre-fill fills only empty fields, or fields filled earlier from the same slot, and only values with confidence ≥ the low-confidence threshold.
+    - It never fills the account number; only the cheque's last 4 digits are shown for comparison.
+    - A document in the wrong slot fills nothing and is flagged at once.
+39. **Fix list.**
+    - The status page and "What to fix" show only the vendor-facing wording already sent (`messages.items`), never `findings`.
+    - `fixScope()` decides what is editable.
+    - Replacement files are uploaded first and re-checked on resubmit; client metadata is never trusted.
+40. **Email.**
+    - `deliverVendorMessage` stores the portal copy, then an email copy, then sends through the Resend HTTP API (retrying 429/5xx) and records the result in `delivery_status`.
+    - Recipient: the account's sign-in email.
+    - `.test`, `.example`, `.invalid` and `example.com` addresses are never emailed, so fixtures and seeded accounts can't bounce.
+    - An email failure makes the notify stage a warning, never a failed run.
+41. **Lookups.**
+    - IFSC → bank + branch through the same Razorpay lookup as the pipeline.
+    - PIN code → city/state through the public India Post API, with an offline table of the fixture PIN codes.
+    - A miss only means no autofill.
 
 ---
 
@@ -657,6 +701,50 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 - **Network resilience:** the service-role client retries requests that got no response at all ("fetch failed", connection reset), never HTTP errors, so one blip doesn't abort a run. `run:fixture all` counts an aborted run as FAIL.
 - **Tests:** 177 Vitest tests and 29 RLS checks.
 
-### ⏭ Next — Phase 6: Vendor flow
+### ✅ Phase 6 — Vendor flow (done 2026-11-29)
 
-Vendor wizard with direct-to-Storage uploads, AI pre-fill, status tracker, "What to fix" with targeted resubmission (the service is ready: `resubmit()` / `fixScope()`), and Resend email. Later: reviewer case view, checklist, SLA cron and E15 (Phase 7); hardening and deploy (Phase 9).
+- **Sign-in split** (Assumptions 33–35):
+  - `/` is the supplier page (email link only); `/staff` is the staff page (password).
+  - Every state has its own banner: link sent (60 s resend countdown, change email), link expired or already used, link opened in another browser, rate-limited, wrong credentials (generic), locked out, idle sign-out, session expired (progress saved), re-login required, no access, password not allowed for suppliers.
+  - Demo accounts panel in demo mode.
+  - Idle timer with a 60 s warning, plus server-side idle and re-login checks in the proxy.
+- **Wizard** `/vendor/apply`:
+  - Steps Company → Tax → Bank → Documents → Review & submit. Autosaved and resumable on any device; the first error gets focus.
+  - **Smart start:** upload the GST certificate and cheque on step 1; the AI pre-fills the fields, each marked "Filled from your … — please confirm".
+  - **Section 16 fields:**
+    - GSTIN shown as `27-AAPFU0939F-1ZV` with live state/PAN/checksum hints ("looks like a typo").
+    - PAN filled from the GSTIN, with the holder type and entity-type warning.
+    - Paste cleanup and one-click O/0, I/1 fixes.
+    - IFSC → bank + branch, with a "yes, this is my branch" tick.
+    - Account number typed twice: numeric keyboard, masked after blur with a Show toggle, paste blocked on the confirm field, saved as "•••• 4821".
+    - PIN-code autofill, +91 phone formatting, spend shown in lakh/crore.
+  - **Documents:**
+    - Example thumbnail and "must show" per slot; drag-and-drop; camera capture on mobile.
+    - Instant browser blur/dark/size check, using the same maths as the server (tested), with "retake / use anyway".
+    - Big photos compressed; password-protected PDFs refused; HEIC converted on the server.
+    - Upload progress, replace and remove.
+    - Files go straight to Storage. Verified live: own folder accepted; another user's folder and a disallowed type refused.
+  - **Review:** one page with Edit links. Submit is disabled while uploads are in progress and has an idempotency key. The server re-validates, with a limit of 5 submissions per hour.
+- **Status page** `/vendor`:
+  - Timeline: Submitted → Automated checks ("usually under a minute") → Under review ("expected by …") or Action needed → Decision.
+  - Fix list with a Fix button per item; messages marked "✉ emailed" when sent.
+  - Realtime on `runs` + `messages`.
+- **What to fix** `/vendor/fix`:
+  - Only the listed fields and slots are shown and editable; `?open=<item>` opens one.
+  - Resubmitting creates the next version, carries the rest over and re-runs the pipeline.
+- **Email:** Resend via `deliverVendorMessage`, from the notify stage and from human decisions, with a Fix link per item.
+- **Pipeline:** classify reuses the upload-time reading for identical bytes ("reused for the same file").
+- **Migration** `20261128000500_vendor_flow.sql`: `documents.ai_reading` (vendors can't write it) and `messages` in the Realtime publication.
+- **Tests:** 201 Vitest tests and 30 RLS checks. New coverage:
+  - pre-fill from recorded readings
+  - address parsing
+  - form wording
+  - browser vs server blur score
+  - wizard draft → submit → pipeline with **zero extra AI calls**
+  - E5 through the portal (vendor wording only, locked items, staged re-upload, re-run)
+  - email retries and skips
+  - session policy and banners
+
+### ⏭ Next — Phase 7: Reviewer + admin
+
+Priority queue, auto-assignment, SLA deadlines and the 15-minute cron with reminder/escalation emails (E15), case view with checklist enforcement and step-up auth, settings pages with versioning (rules, checklist, security, autonomy, strategic partners), audit log viewer.

@@ -3,6 +3,7 @@
  */
 import { sanitizeId, yearsInBusinessFromCin } from "@/lib/validators";
 import { decide, type DecisionResult } from "../decision";
+import { deliverVendorMessage } from "@/lib/email/vendor-message";
 import type { Finding, PipelineContext, StageDef } from "../types";
 import { emailDomain } from "./util";
 import { loadPartners } from "./verify";
@@ -223,18 +224,13 @@ export const notify: StageDef = {
     const dec = ctx.outputs.decision as { vendorStatus: string; dueAt: string | null } | undefined;
     if (!dec) return { status: "skipped", summary: "No decision to communicate.", findings: [] };
     const msg = composeVendorMessage(ctx.findings, dec, String(ctx.form.contact_name ?? ctx.form.legal_name ?? ""));
-    const now = ctx.now().toISOString();
-    const base = { vendor_id: ctx.vendor.id, run_id: ctx.runId, subject: msg.subject, body: msg.body, items: msg.items };
-    const { error } = await ctx.db.from("messages").insert([
-      { ...base, channel: "portal", sent_at: now, delivery_status: "delivered" },
-      // Email sending (Resend) arrives in Phase 6; the message is recorded and visible in the portal now.
-      { ...base, channel: "email", sent_at: null, delivery_status: "not_sent: email provider not configured yet" },
-    ]);
-    if (error) throw new Error(`Could not store vendor message: ${error.message}`);
+    // Portal copy first (always visible), then the email; an email failure never fails the run.
+    const { email } = await deliverVendorMessage(ctx.db, { vendorId: ctx.vendor.id, runId: ctx.runId, msg, now: ctx.now() });
+    const emailText = email.status === "sent" ? `emailed to ${email.to}` : `email ${email.status} (${email.detail})`;
     return {
-      status: "passed",
-      summary: `Portal message stored: "${msg.subject}"${msg.items.length ? ` (${msg.items.length} fix item${msg.items.length === 1 ? "" : "s"})` : ""}. Email: not configured yet.`,
-      output: msg,
+      status: email.status === "failed" ? "warning" : "passed",
+      summary: `Portal message stored: "${msg.subject}"${msg.items.length ? ` (${msg.items.length} fix item${msg.items.length === 1 ? "" : "s"})` : ""}; ${emailText}.`,
+      output: { ...msg, email },
     };
   },
 };

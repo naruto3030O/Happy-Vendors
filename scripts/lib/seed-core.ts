@@ -3,14 +3,18 @@
  * Roles are written to app_metadata (only the service role can set it); the
  * on_auth_user_created trigger copies it into public.profiles.
  */
+import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_CHECKLIST, DEFAULT_RULES, DEFAULT_SETTINGS } from "../../src/lib/config/defaults";
 
 export const USERS = [
-  { role: "admin", email: process.env.SEED_ADMIN_EMAIL ?? "admin@vendorgate.test", full_name: "Asha Admin" },
-  { role: "reviewer", email: process.env.SEED_REVIEWER_EMAIL ?? "reviewer@vendorgate.test", full_name: "Priya Reviewer" },
-  { role: "vendor", email: process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test", full_name: "Vikram Vendor" },
+  { key: "admin", role: "admin", email: process.env.SEED_ADMIN_EMAIL ?? "admin@vendorgate.test", full_name: "Asha Admin" },
+  { key: "reviewer", role: "reviewer", email: process.env.SEED_REVIEWER_EMAIL ?? "reviewer@vendorgate.test", full_name: "Priya Reviewer" },
+  { key: "vendor", role: "vendor", email: process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test", full_name: "Vikram Vendor" },
+  // Owns the already-approved F1 (Sharma Traders) after demo:reset, so the demo vendor starts with no application.
+  { key: "existing", role: "vendor", email: process.env.SEED_EXISTING_VENDOR_EMAIL ?? "sharma.traders@vendorgate.test", full_name: "Sharma Traders (existing supplier)" },
 ] as const;
+export type SeedKey = (typeof USERS)[number]["key"];
 
 export async function findUserByEmail(db: SupabaseClient, email: string) {
   for (let page = 1; ; page++) {
@@ -22,15 +26,18 @@ export async function findUserByEmail(db: SupabaseClient, email: string) {
   }
 }
 
-/** Create or update the three demo accounts. Returns profile ids by role. */
-export async function seedUsers(supabase: SupabaseClient, password: string, log = console.log): Promise<Record<"admin" | "reviewer" | "vendor", string>> {
-  const ids = {} as Record<"admin" | "reviewer" | "vendor", string>;
+/** Create or update the demo accounts. Returns profile ids by key. */
+export async function seedUsers(supabase: SupabaseClient, password: string, log = console.log): Promise<Record<SeedKey, string>> {
+  const ids = {} as Record<SeedKey, string>;
   for (const u of USERS) {
+    // Suppliers never have a usable password (they sign in by email link; the demo panel redeems a
+    // one-time link). An unguessable random one replaces any password set earlier.
+    const pw = u.role === "vendor" ? randomBytes(32).toString("base64url") : password;
     const existing = await findUserByEmail(supabase, u.email);
     let id: string;
     if (existing) {
       const { error } = await supabase.auth.admin.updateUserById(existing.id, {
-        password,
+        password: pw,
         email_confirm: true,
         app_metadata: { role: u.role },
         user_metadata: { full_name: u.full_name },
@@ -40,7 +47,7 @@ export async function seedUsers(supabase: SupabaseClient, password: string, log 
     } else {
       const { data, error } = await supabase.auth.admin.createUser({
         email: u.email,
-        password,
+        password: pw,
         email_confirm: true,
         app_metadata: { role: u.role },
         user_metadata: { full_name: u.full_name },
@@ -53,7 +60,7 @@ export async function seedUsers(supabase: SupabaseClient, password: string, log 
       .from("profiles")
       .upsert({ id, role: u.role, full_name: u.full_name, email: u.email, is_out_of_office: false, mute_non_urgent: false }, { onConflict: "id" });
     if (pErr) throw pErr;
-    ids[u.role] = id;
+    ids[u.key] = id;
     log(`✓ ${u.role.padEnd(8)} ${u.email}`);
   }
   return ids;

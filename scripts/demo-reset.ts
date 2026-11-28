@@ -4,8 +4,8 @@
  *
  *  1. Deletes every vendor application (cascades to bank accounts, submissions, documents, runs,
  *     stages, findings, reviews, messages, notifications, risk flags) and every stored document.
- *  2. Re-seeds the demo accounts, config v1 (active), default settings, the simulated GST registry
- *     and the strategic-partner list.
+ *  2. Re-seeds the demo accounts, config v1 (active), default settings with demo mode ON, the
+ *     simulated GST registry and the strategic-partner list.
  *  3. Submits F1 (Sharma Traders) through the real pipeline using the RECORDED AI reading (no API
  *     requests) and approves it as the demo reviewer — so E3 (same bank account) and E12 (same GSTIN)
  *     have an existing approved vendor to collide with.
@@ -56,14 +56,19 @@ async function main() {
   // 2. Accounts, config, reference data.
   const ids = await seedUsers(db, password);
   await seedConfig(db, { reset: true });
+  // Demo mode on: the sign-in pages show one-click demo accounts (no email needed during the demo).
+  const { error: dmErr } = await db.from("settings").upsert({ key: "demo_mode", value: true }, { onConflict: "key" });
+  if (dmErr) throw new Error(`Could not turn on demo mode: ${dmErr.message}`);
+  console.log("✓ demo mode on (one-click demo accounts on / and /staff)");
   const ref = await seedReferenceData(db);
   console.log(`✓ gst_registry_mock (${ref.registry} GSTINs, simulated) + strategic_partners (${ref.partners})`);
 
   // 3. F1 approved.
-  const f1 = await ensureF1Approved({ db, ownerId: ids.vendor, reviewerId: ids.reviewer, ai: "recorded", log: (l) => console.log(`✓ ${l}`) });
+  const f1 = await ensureF1Approved({ db, ownerId: ids.existing, reviewerId: ids.reviewer, ai: "recorded", log: (l) => console.log(`✓ ${l}`) });
   await db.from("audit_log").insert({ actor_id: null, actor_role: "system", action: "demo.reset", entity: "database", entity_id: null, after: { f1_vendor: f1.vendorId } });
 
-  console.log(`\nDone in ${((Date.now() - t0) / 1000).toFixed(1)} s. State: no applications except F1 Sharma Traders (approved).`);
+  console.log(`\nDone in ${((Date.now() - t0) / 1000).toFixed(1)} s. State: no applications except F1 Sharma Traders (approved, owned by the "existing supplier" account).`);
+  console.log("The demo vendor has no application yet: sign in from the Demo accounts panel on http://localhost:3000/ to apply.");
   console.log("Next: npm run run:fixture F2   (or: npm run run:fixture all)");
 }
 

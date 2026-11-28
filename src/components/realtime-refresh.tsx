@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-type Sub = { table: "runs" | "run_stages" | "findings" | "notifications"; filter?: string; event?: "INSERT" | "UPDATE" | "*" };
+type Sub = { table: "runs" | "run_stages" | "findings" | "notifications" | "messages"; filter?: string; event?: "INSERT" | "UPDATE" | "*" };
 
 /**
  * Re-renders the current server page when matching rows change (Supabase Realtime).

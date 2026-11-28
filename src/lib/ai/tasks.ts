@@ -46,12 +46,30 @@ export type ReadResult = {
 
 export async function readDocument(ai: DocumentAIProvider, document: DocumentInput): Promise<ReadResult> {
   const res = await extractStructured(ai, { document, instruction: READ_INSTRUCTION, schema: DocumentReadingSchema });
-  const reading = res.data;
-  const t = reading.detected_type as ExtractableType;
-  const fields = (reading as Record<string, unknown>)[t] as Extraction["fields"] | null | undefined;
   return {
-    reading,
-    extraction: fields ? { fields, suspicious_text: reading.suspicious_text } : null,
+    reading: res.data,
+    extraction: extractionOf(res.data),
     meta: { attempts: res.attempts, model: res.model, latencyMs: res.latencyMs, usage: res.usage, fallbacks: res.fallbacks },
   };
+}
+
+/** The fields for the detected type, in the generic Extraction shape (null if that type isn't extractable). */
+export function extractionOf(reading: DocumentReading): Extraction | null {
+  const t = reading.detected_type as ExtractableType;
+  const fields = (reading as Record<string, unknown>)[t] as Extraction["fields"] | null | undefined;
+  return fields ? { fields, suspicious_text: reading.suspicious_text } : null;
+}
+
+/**
+ * A reading stored on the document row at upload time (smart upload / pre-fill), keyed to the exact
+ * bytes it was taken from. Re-validated with the same Zod schema before the pipeline trusts it.
+ */
+export type StoredReading = { sha256: string; reading: DocumentReading; model: string; latencyMs: number; readAt: string; input: "text layer" | "image" };
+
+export function storedReadingFor(raw: unknown, sha256: string): (StoredReading & { extraction: Extraction | null }) | null {
+  const r = raw as Partial<StoredReading> | null | undefined;
+  if (!r || r.sha256 !== sha256) return null;
+  const parsed = DocumentReadingSchema.safeParse(r.reading);
+  if (!parsed.success) return null;
+  return { ...(r as StoredReading), reading: parsed.data, extraction: extractionOf(parsed.data) };
 }

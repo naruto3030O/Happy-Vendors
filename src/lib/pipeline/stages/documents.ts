@@ -3,7 +3,7 @@
  * The AI is used ONLY in classify/extract (one combined read per document) and only to read.
  */
 import { PDFDocument } from "pdf-lib";
-import { KEY_FIELDS, isExtractable, readDocument } from "@/lib/ai";
+import { KEY_FIELDS, isExtractable, readDocument, storedReadingFor } from "@/lib/ai";
 import { makeFinding } from "../findings";
 import { inspectImage, inspectPdf, isEncryptedPdf, sha256Hex, sniffMime } from "../files";
 import type { Finding, StageDef } from "../types";
@@ -113,7 +113,7 @@ export const intake: StageDef = {
 
 // ───────────────────────────────────────────────────────────── 2. document_quality
 
-async function firstPages(bytes: Uint8Array, n: number): Promise<Uint8Array> {
+export async function firstPages(bytes: Uint8Array, n: number): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const out = await PDFDocument.create();
   const pages = await out.copyPages(src, Array.from({ length: Math.min(n, src.getPageCount()) }, (_, i) => i));
@@ -223,6 +223,14 @@ export const classify: StageDef = {
 
     await Promise.all(
       toRead.map(async (d) => {
+        // Smart upload already read these exact bytes (same sha256): reuse that reading, no second AI call.
+        const stored = d.sha256 ? storedReadingFor(d.row.ai_reading, d.sha256) : null;
+        if (stored) {
+          d.reading = stored.reading;
+          d.extraction = stored.extraction;
+          d.aiModel = `${stored.model} · read at upload (${stored.latencyMs} ms) · reused for the same file · ${stored.input}`;
+          return;
+        }
         try {
           const r = await readDocument(ctx.ai, d.aiText !== undefined ? { text: d.aiText, mimeType: d.aiMime!, name: d.row.slot } : { bytes: d.aiBytes!, mimeType: d.aiMime!, name: d.row.slot });
           d.reading = r.reading;

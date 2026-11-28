@@ -1,20 +1,37 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isRole, requiredRolesFor, ROLE_HOME } from "@/lib/auth/roles";
+import { isRole, requiredRolesFor, ROLE_HOME, safeNextPath, type Role } from "@/lib/auth/roles";
+import {
+  BROWSER_SESSION_COOKIE,
+  cookieOptions,
+  jwtPayload,
+  SEEN_COOKIE,
+  sessionVerdict,
+  shouldTouch,
+  signedInWithPassword,
+  signInPathFor,
+  signInPathForRole,
+  SIGNED_OUT_HEADER,
+  type SignedOutReason,
+} from "@/lib/auth/session-policy";
+import { getAppSettings } from "@/lib/config/settings-cache";
 
 /**
- * Next.js 16 "proxy" (formerly middleware). Two jobs:
- *  1. Refresh the Supabase session cookie on every request.
- *  2. Optimistic role-based routing: /vendor, /reviewer, /admin.
- * Pages re-check with requireRole(), and RLS is the final authority on data.
+ * Next.js 16 "proxy" (formerly middleware). On every request:
+ *  1. Refresh the Supabase session cookie.
+ *  2. Apply the admin's session policy (idle timeout, re-login every browser session) and refuse
+ *     vendor sessions created with a password (vendors sign in by email link only).
+ *  3. Optimistic role routing: "/" (suppliers) and "/staff" are the sign-in pages; /vendor, /reviewer
+ *     and /admin are role areas. Pages re-check with requireRole(), and RLS is the final authority.
  */
+const SIGN_IN_PAGES = new Set(["/", "/staff", "/login"]);
+
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return NextResponse.next(); // not configured yet; pages show the error
 
   let response = NextResponse.next({ request });
-
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
@@ -31,48 +48,91 @@ export async function proxy(request: NextRequest) {
 
   // Validates the JWT with Supabase Auth and refreshes it if needed.
   const { data: { user } } = await supabase.auth.getUser();
-
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const required = requiredRolesFor(pathname);
-  const isLogin = pathname === "/login";
-
-  if (!required && !isLogin) return response;
+  const isSignInPage = SIGN_IN_PAGES.has(pathname);
+  const isBackground = request.method !== "GET" || pathname.startsWith("/api/"); // server actions, API calls
 
   if (!user) {
-    if (isLogin) return response;
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
-    return redirectWithCookies(loginUrl, response);
+    if (!required) return response;
+    return redirectWithCookies(signInUrl(request, signInPathFor(pathname), { next: pathname + search }), response);
   }
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  const role = isRole(profile?.role) ? profile.role : null;
+  const role: Role | null = isRole(profile?.role) ? profile.role : null;
 
-  if (!role) {
-    // Signed in but no profile: treat as unauthorised rather than guessing a role.
-    const forbidden = request.nextUrl.clone();
-    forbidden.pathname = "/forbidden";
-    forbidden.search = "";
-    return redirectWithCookies(forbidden, response);
+  // ── session policy
+  let reason: SignedOutReason | null = null;
+  if (!role) reason = "no_access";
+  else {
+    const { data: { session } } = await supabase.auth.getSession(); // same token getUser() just validated
+    if (role === "vendor" && signedInWithPassword(jwtPayload(session?.access_token))) reason = "password_not_allowed";
+    else {
+      const { session_policy: p } = await getAppSettings();
+      const seenRaw = request.cookies.get(SEEN_COOKIE)?.value;
+      const verdict = sessionVerdict({
+        now: Date.now(),
+        seenAt: seenRaw ? Number(seenRaw) : null,
+        browserSession: request.cookies.has(BROWSER_SESSION_COOKIE),
+        idleTimeoutMinutes: p.idle_timeout_minutes,
+        requireReloginEverySession: p.require_relogin_every_session,
+      });
+      if (verdict !== "ok") reason = verdict;
+    }
   }
 
-  if (isLogin) {
-    // Already signed in: go to your own area.
+  if (reason) {
+    await supabase.auth.signOut();
+    response.cookies.delete(SEEN_COOKIE);
+    response.cookies.delete(BROWSER_SESSION_COOKIE);
+    if (isBackground) {
+      // Let a server action / API call reach requireRole(), which redirects with this reason.
+      const headers = new Headers(request.headers);
+      headers.set(SIGNED_OUT_HEADER, reason);
+      const next = NextResponse.next({ request: { headers } });
+      response.cookies.getAll().forEach((c) => next.cookies.set(c));
+      return next;
+    }
+    const to = signInUrl(request, role ? signInPathForRole(role) : signInPathFor(pathname), {
+      signed_out: reason,
+      // After an idle/expired/relogin sign-out, come back to the same page (the draft is saved).
+      next: ["expired", "relogin", "idle"].includes(reason) && required ? pathname + search : undefined,
+    });
+    return redirectWithCookies(to, response);
+  }
+
+  const seenRaw = request.cookies.get(SEEN_COOKIE)?.value;
+  if (shouldTouch(Date.now(), seenRaw ? Number(seenRaw) : null)) {
+    response.cookies.set(SEEN_COOKIE, String(Date.now()), cookieOptions(60 * 60 * 24 * 30));
+  }
+
+  // ── routing
+  if (isSignInPage) {
+    // Already signed in: go to your own area (or the safe `next` page if it's yours).
+    const next = safeNextPath(request.nextUrl.searchParams.get("next"));
+    const nextRoles = next ? requiredRolesFor(next) : null;
     const home = request.nextUrl.clone();
-    home.pathname = ROLE_HOME[role];
-    home.search = "";
+    home.pathname = next && (!nextRoles || nextRoles.includes(role!)) ? next.split("?")[0] : ROLE_HOME[role!];
+    home.search = next && (!nextRoles || nextRoles.includes(role!)) && next.includes("?") ? next.slice(next.indexOf("?")) : "";
     return redirectWithCookies(home, response);
   }
 
-  if (required && !required.includes(role)) {
+  if (required && !required.includes(role!)) {
     const forbidden = request.nextUrl.clone();
     forbidden.pathname = "/forbidden";
-    forbidden.search = `?home=${encodeURIComponent(ROLE_HOME[role])}`;
+    forbidden.search = `?home=${encodeURIComponent(ROLE_HOME[role!])}`;
     return redirectWithCookies(forbidden, response);
   }
 
   return response;
+}
+
+function signInUrl(request: NextRequest, path: string, params: Record<string, string | undefined>) {
+  const u = request.nextUrl.clone();
+  u.pathname = path;
+  u.search = "";
+  for (const [k, v] of Object.entries(params)) if (v) u.searchParams.set(k, v);
+  return u;
 }
 
 /** Redirect while keeping any refreshed auth cookies and no-cache headers. */

@@ -75,6 +75,8 @@ export type DocumentRow = {
   storage_path: string;
   mime_type: string | null;
   size_bytes: number | null;
+  /** Reading taken at upload time (smart upload); reused by classify only for the same sha256. */
+  ai_reading?: unknown;
 };
 
 /** Per-document working state shared across stages. */

@@ -88,7 +88,7 @@ async function loadContext(db: Db, runId: string, opts: RunOptions): Promise<Pip
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    db.from("documents").select("id, submission_id, slot, storage_path, mime_type, size_bytes").eq("submission_id", submission.id).order("created_at"),
+    db.from("documents").select("id, submission_id, slot, storage_path, mime_type, size_bytes, ai_reading").eq("submission_id", submission.id).order("created_at"),
     run.config_version !== null
       ? db.from("rules_config").select("version, data").eq("version", run.config_version).maybeSingle()
       : db.from("rules_config").select("version, data").eq("is_active", true).maybeSingle(),

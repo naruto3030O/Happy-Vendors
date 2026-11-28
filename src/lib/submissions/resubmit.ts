@@ -9,7 +9,7 @@
 import { encryptAccountNumber, hashAccountNumber } from "@/lib/crypto/bank";
 import type { Db } from "@/lib/pipeline/types";
 import { sanitizeId } from "@/lib/validators";
-import { uploadDocument, type SubmissionForm, type UploadFile } from "./service";
+import { uploadDocument, type Slot, type SubmissionForm, type UploadFile } from "./service";
 
 export type FixScope = {
   runId: string | null;
@@ -33,9 +33,14 @@ export async function fixScope(db: Db, submissionId: string): Promise<FixScope> 
   return scope;
 }
 
+/** A replacement file the vendor's browser already uploaded to Storage and the server checked (vendor/uploads.ts). */
+export type UploadedFile = { slot: Slot; storage_path: string; mime_type: string; size_bytes: number; sha256: string; page_count?: number | null };
+
 export type ResubmitChanges = {
   form?: Partial<Omit<SubmissionForm, "bank">> & { bank?: Partial<SubmissionForm["bank"]> };
   files: UploadFile[];
+  /** Pre-uploaded replacements (the vendor portal). Paths must be inside the owner's own folder. */
+  uploaded?: UploadedFile[];
 };
 
 export type ResubmitResult = {
@@ -72,9 +77,14 @@ export async function resubmit(db: Db, input: { ownerProfileId: string; vendorId
   if (bank.ifsc !== undefined && sanitizeId(bank.ifsc) !== old.bank?.ifsc) changed.push("bank.ifsc");
   if (bank.account_number !== undefined) changed.push("bank.account_number");
 
-  const locked = [...changed.filter((f) => !scope.fields.has(f)), ...input.files.map((f) => f.slot).filter((s) => !scope.slots.has(s))];
+  const uploaded = input.uploaded ?? [];
+  for (const u of uploaded) {
+    if (!u.storage_path.startsWith(`${input.ownerProfileId}/`) || u.storage_path.includes("..")) throw new Error("That file can't be used.");
+  }
+  const newSlots = [...input.files.map((f) => f.slot), ...uploaded.map((u) => u.slot)];
+  const locked = [...changed.filter((f) => !scope.fields.has(f)), ...newSlots.filter((s) => !scope.slots.has(s))];
   if (locked.length) throw new LockedItemError(locked);
-  if (!changed.length && !input.files.length) throw new Error("Nothing was changed.");
+  if (!changed.length && !newSlots.length) throw new Error("Nothing was changed.");
 
   // Vendor row: typed fields.
   const vendorPatch: Record<string, unknown> = {};
@@ -106,23 +116,28 @@ export async function resubmit(db: Db, input: { ownerProfileId: string; vendorId
   const version = (prev.version as number) + 1;
   const { data: sub, error: subErr } = await db
     .from("submissions")
-    .insert({ vendor_id: input.vendorId, version, form_data: formData, source: input.files.length ? "mixed" : "form" })
+    .insert({ vendor_id: input.vendorId, version, form_data: formData, source: newSlots.length ? "mixed" : "form" })
     .select("id")
     .single();
   if (subErr || !sub) throw new Error(`Could not create submission: ${subErr?.message}`);
 
-  const replaced = new Set(input.files.map((f) => f.slot));
-  const { data: prevDocs } = await db.from("documents").select("slot, storage_path, mime_type, size_bytes, sha256").eq("submission_id", prev.id).order("created_at");
+  const replaced = new Set(newSlots);
+  const { data: prevDocs } = await db.from("documents").select("slot, storage_path, mime_type, size_bytes, sha256, page_count, ai_reading").eq("submission_id", prev.id).order("created_at");
   const carriedOver: string[] = [];
   for (const d of prevDocs ?? []) {
     if (replaced.has(d.slot)) continue;
     const { error } = await db
       .from("documents")
-      .insert({ submission_id: sub.id, slot: d.slot, storage_path: d.storage_path, mime_type: d.mime_type, size_bytes: d.size_bytes, sha256: d.sha256 });
+      // Same stored file → the reading taken at upload (if any) still applies; the pipeline re-checks its sha256.
+      .insert({ submission_id: sub.id, slot: d.slot, storage_path: d.storage_path, mime_type: d.mime_type, size_bytes: d.size_bytes, sha256: d.sha256, page_count: d.page_count, ai_reading: d.ai_reading ?? null });
     if (error) throw new Error(`Could not carry over ${d.slot}: ${error.message}`);
     carriedOver.push(d.slot);
   }
   for (const file of input.files) await uploadDocument(db, input.ownerProfileId, sub.id, file);
+  for (const u of uploaded) {
+    const { error } = await db.from("documents").insert({ submission_id: sub.id, slot: u.slot, storage_path: u.storage_path, mime_type: u.mime_type, size_bytes: u.size_bytes, sha256: u.sha256, page_count: u.page_count ?? null });
+    if (error) throw new Error(`Could not record ${u.slot}: ${error.message}`);
+  }
 
   await db.from("submissions").update({ submitted_at: new Date().toISOString() }).eq("id", sub.id);
   await db.from("vendors").update({ status: "processing" }).eq("id", input.vendorId);

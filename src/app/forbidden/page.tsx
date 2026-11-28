@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { safeNextPath } from "@/lib/auth/roles";
+import { signOut } from "@/app/actions/auth";
 
 export default async function ForbiddenPage({ searchParams }: PageProps<"/forbidden">) {
   const sp = await searchParams;
@@ -12,7 +13,7 @@ export default async function ForbiddenPage({ searchParams }: PageProps<"/forbid
       <p className="mt-2 text-muted-foreground">Your account’s role doesn’t include this area.</p>
       <div className="mt-6 flex justify-center gap-3">
         {home && <Link href={home} className={buttonVariants()}>Go to your area</Link>}
-        <Link href="/login" className={buttonVariants({ variant: "outline" })}>Sign in as someone else</Link>
+        <form action={signOut}><button type="submit" className={buttonVariants({ variant: "outline" })}>Sign in as someone else</button></form>
       </div>
     </main>
   );

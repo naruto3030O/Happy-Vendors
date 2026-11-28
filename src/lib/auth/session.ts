@@ -1,7 +1,9 @@
 import "server-only";
 
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { SIGNED_OUT_HEADER } from "./session-policy";
 import { createClient } from "@/lib/supabase/server";
 import { isRole, ROLE_HOME, type Role } from "./roles";
 
@@ -35,11 +37,19 @@ export const getCurrentProfile = cache(async (): Promise<CurrentProfile | null> 
 /**
  * Server-side guard for pages, layouts and actions. The proxy already redirects,
  * but every protected area checks again here (defence in depth; RLS is the final layer).
+ * Signed-out visitors go to the right sign-in page ("/" suppliers, "/staff" staff) and come back
+ * to `nextPath` afterwards; if the proxy just ended the session, the reason is shown there.
  */
 export async function requireRole(allowed: readonly Role[], nextPath?: string): Promise<CurrentProfile> {
   const profile = await getCurrentProfile();
   if (!profile) {
-    redirect(nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login");
+    const h = await headers();
+    const reason = h.get(SIGNED_OUT_HEADER);
+    const page = allowed.includes("vendor") ? "/" : "/staff";
+    const q = new URLSearchParams();
+    if (reason) q.set("signed_out", reason);
+    if (nextPath) q.set("next", nextPath);
+    redirect(q.size ? `${page}?${q}` : page);
   }
   if (!allowed.includes(profile.role)) {
     redirect(`/forbidden?home=${encodeURIComponent(ROLE_HOME[profile.role])}`);

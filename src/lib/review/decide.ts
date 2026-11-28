@@ -7,6 +7,7 @@
 import { DEFAULT_CHECKLIST } from "@/lib/config/defaults";
 import { composeVendorMessage } from "@/lib/pipeline/stages/outcome";
 import type { Db, Finding } from "@/lib/pipeline/types";
+import { deliverVendorMessage } from "@/lib/email/vendor-message";
 
 export type HumanDecision = "approved" | "rejected" | "pending";
 
@@ -35,7 +36,7 @@ export async function recordHumanDecision(
   const { data: findings } = await db.from("findings").select("*").eq("run_id", input.runId);
   const form = (sub!.form_data ?? {}) as { contact_name?: string; legal_name?: string };
   const msg = composeVendorMessage((findings ?? []) as Finding[], { vendorStatus: input.decision, dueAt: null }, String(form.contact_name ?? form.legal_name ?? ""));
-  await db.from("messages").insert({ vendor_id: sub!.vendor_id, run_id: input.runId, channel: "portal", subject: msg.subject, body: msg.body, items: msg.items, sent_at: now, delivery_status: "delivered" });
+  await deliverVendorMessage(db, { vendorId: sub!.vendor_id, runId: input.runId, msg, now: input.now });
   await db.from("audit_log").insert({
     actor_id: input.reviewerId,
     actor_role: "reviewer",

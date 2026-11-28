@@ -40,16 +40,9 @@ export type UploadFile = { slot: Slot; fileName: string; bytes: Uint8Array; cont
 
 const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/heif": "heic" };
 
-export async function createSubmission(
-  db: Db,
-  input: { ownerProfileId: string; vendorId?: string; form: SubmissionForm; files: UploadFile[] },
-): Promise<{ vendorId: string; submissionId: string; version: number }> {
-  const f = input.form;
-  const acct = validateAccountNumber(f.bank.account_number);
-  // Malformed numbers are still stored (hashed) so the pipeline can report them; only digits are kept.
-  const accountDigits = f.bank.account_number.replace(/\D/g, "");
-
-  const vendorFields = {
+/** Columns of the vendors row, from the form (IDs sanitised, empty strings → null). */
+export function vendorFieldsFromForm(f: SubmissionForm) {
+  return {
     legal_name: f.legal_name || null,
     trade_name: f.trade_name || null,
     entity_type: f.entity_type || null,
@@ -67,6 +60,29 @@ export async function createSubmission(
     expected_annual_spend_inr: f.expected_annual_spend_inr ?? null,
     category: f.category || null,
   };
+}
+
+/** submissions.form_data: what the vendor typed, except the account number (last 4 only, Assumption 18). */
+export function formDataFromForm(f: SubmissionForm, accountLast4: string | null | undefined) {
+  const { bank, ...rest } = f;
+  return {
+    ...rest,
+    gstin: sanitizeId(f.gstin),
+    pan: sanitizeId(f.pan),
+    bank: { holder_name: bank.holder_name, ifsc: sanitizeId(bank.ifsc), account_last4: accountLast4 || undefined },
+  };
+}
+
+export async function createSubmission(
+  db: Db,
+  input: { ownerProfileId: string; vendorId?: string; form: SubmissionForm; files: UploadFile[] },
+): Promise<{ vendorId: string; submissionId: string; version: number }> {
+  const f = input.form;
+  const acct = validateAccountNumber(f.bank.account_number);
+  // Malformed numbers are still stored (hashed) so the pipeline can report them; only digits are kept.
+  const accountDigits = f.bank.account_number.replace(/\D/g, "");
+
+  const vendorFields = vendorFieldsFromForm(f);
 
   let vendorId = input.vendorId;
   if (vendorId) {
@@ -98,13 +114,7 @@ export async function createSubmission(
 
   const { data: last } = await db.from("submissions").select("version").eq("vendor_id", vendorId).order("version", { ascending: false }).limit(1).maybeSingle();
   const version = (last?.version ?? 0) + 1;
-  const { bank, ...rest } = f;
-  const formData = {
-    ...rest,
-    gstin: sanitizeId(f.gstin),
-    pan: sanitizeId(f.pan),
-    bank: { holder_name: bank.holder_name, ifsc: sanitizeId(bank.ifsc), account_last4: acct.details.last4 ?? accountDigits.slice(-4) },
-  };
+  const formData = formDataFromForm(f, acct.details.last4 ?? accountDigits.slice(-4));
   const { data: sub, error: subErr } = await db
     .from("submissions")
     .insert({ vendor_id: vendorId, version, form_data: formData, source: input.files.length ? "mixed" : "form" })
