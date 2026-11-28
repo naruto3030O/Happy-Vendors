@@ -21,7 +21,10 @@ export type ExtractRequest = {
   jsonSchema: Record<string, unknown>;
   /** Optional extra user-turn text, e.g. the previous validation error on a retry. */
   feedback?: string;
-  signal?: AbortSignal;
+  /** Time limit for ONE model call. A provider with fallback models gives each model its own limit. */
+  timeoutMs?: number;
+  /** Absolute deadline (epoch ms) for the whole request, across fallback models. */
+  deadline?: number;
 };
 
 export type ExtractResponse = {

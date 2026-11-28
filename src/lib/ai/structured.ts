@@ -10,7 +10,9 @@ export type StructuredResult<T> = {
 
 /**
  * Provider-agnostic structured call (CLAUDE.md Section 17):
- *  - timeout per attempt; network/timeout errors → retry with backoff (2 tries)
+ *  - time limit per model call (a slow model falls back to the next one) and one overall
+ *    deadline per document, so a slow provider can't stall a run for minutes
+ *  - network/timeout/capacity errors → retry with backoff (2 tries) while time is left
  *  - invalid JSON or Zod failure → ONE retry that tells the model what was wrong
  *  - still failing → AIUnavailableError (pipeline turns this into "automated check unavailable")
  * AI output is never trusted unless it passes the Zod schema.
@@ -21,14 +23,18 @@ export async function extractStructured<S extends z.ZodType>(
     document: DocumentInput;
     instruction: string;
     schema: S;
+    /** Per model call. */
     timeoutMs?: number;
+    /** Whole document, across retries and fallback models. */
+    totalBudgetMs?: number;
     maxTransportRetries?: number;
   },
 ): Promise<StructuredResult<z.infer<S>>> {
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-2020-12" }) as Record<string, unknown>;
   delete jsonSchema.$schema;
 
-  const timeoutMs = opts.timeoutMs ?? 45_000;
+  const timeoutMs = opts.timeoutMs ?? 55_000;
+  const deadline = Date.now() + (opts.totalBudgetMs ?? 110_000);
   const maxTransportRetries = opts.maxTransportRetries ?? 2;
   let feedback: string | undefined;
   let validationRetries = 0;
@@ -45,7 +51,8 @@ export async function extractStructured<S extends z.ZodType>(
         instruction: opts.instruction,
         jsonSchema,
         feedback,
-        signal: AbortSignal.timeout(timeoutMs),
+        timeoutMs,
+        deadline,
       });
       totalLatency += res.latencyMs;
 
@@ -78,7 +85,10 @@ export async function extractStructured<S extends z.ZodType>(
       // Rate limited (429): wait as long as the provider asks, if that's reasonable; else back off.
       const hinted = retryAfterMs(e);
       if (hinted !== undefined && hinted > MAX_RATE_LIMIT_WAIT_MS) break;
-      await sleep(hinted ?? 800 * 2 ** (transportRetries - 1));
+      const wait = hinted ?? 800 * 2 ** (transportRetries - 1);
+      // No point waiting if the retry couldn't finish before the deadline.
+      if (Date.now() + wait + MIN_USEFUL_ATTEMPT_MS > deadline) break;
+      await sleep(wait);
     }
   }
   throw new AIUnavailableError(
@@ -90,6 +100,7 @@ export async function extractStructured<S extends z.ZodType>(
 class ValidationFailure extends Error {}
 
 const MAX_RATE_LIMIT_WAIT_MS = 45_000;
+const MIN_USEFUL_ATTEMPT_MS = 10_000;
 
 /** Parse "retry in 32.4s" / RetryInfo.retryDelay "32s" from a 429 error. */
 function retryAfterMs(e: unknown): number | undefined {

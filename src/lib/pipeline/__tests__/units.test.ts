@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide } from "../decision";
+import { decide, deriveStatus } from "../decision";
 import { makeFinding, severityFor, vendorMessageFor } from "../findings";
 import { findInjectionText, isEncryptedPdf, sniffMime } from "../files";
 import { lookupIfsc, sameBank } from "../lookups";
@@ -117,5 +117,16 @@ describe("bank lookups", () => {
   it("IFSC lookup reports not_found on a 404 from the live API", async () => {
     const notFound = (async () => new Response("Not Found", { status: 404 })) as unknown as typeof fetch;
     expect(await lookupIfsc("ZZZZ0999999", { fetchImpl: notFound })).toEqual({ status: "not_found", source: "razorpay" });
+  });
+});
+
+describe("stage status from findings", () => {
+  it("review-only stages are warnings, not failures (e.g. automated check unavailable)", () => {
+    expect(deriveStatus({ findings: [f("AI_UNAVAILABLE")] })).toBe("warning");
+    expect(deriveStatus({ findings: [f("AI_UNAVAILABLE"), f("MISSING_DOCUMENT")] })).toBe("failed");
+    expect(deriveStatus({ findings: [{ severity: "blocker" }] })).toBe("failed");
+    expect(deriveStatus({ findings: [f("AUTO_ROTATED")] })).toBe("passed");
+    expect(deriveStatus({ findings: [] })).toBe("passed");
+    expect(deriveStatus({ status: "skipped", findings: [f("AI_UNAVAILABLE")] })).toBe("skipped");
   });
 });

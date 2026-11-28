@@ -10,7 +10,7 @@
  * is stored as needs_review (recommendation "reject" lives in staff-only stage output) until a
  * human confirms — the vendor is never told "rejected" by the machine alone.
  */
-import { SEVERITY_RANK, type Finding, type Severity } from "./types";
+import { SEVERITY_RANK, type Finding, type Severity, type StageStatus } from "./types";
 
 export type Recommendation = "approve" | "reject" | "request_info" | "review";
 export type RunDecision = "approved" | "pending" | "rejected" | "needs_review";
@@ -89,4 +89,17 @@ export function decide(findings: Finding[], autonomy: "assist" | "auto_clean"): 
     counts,
     reasons: ["All checks passed. AI recommends approve; autonomy is assist, so a reviewer confirms."],
   };
+}
+
+/**
+ * Stage colour from its findings: blocker or fixable → failed; review only → warning (a human
+ * looks, nothing is wrong yet, e.g. "automated check unavailable"); info or none → passed.
+ * Note SEVERITY_RANK orders review above fixable, so this can't be a simple ">= fixable".
+ */
+export function deriveStatus(result: { status?: StageStatus; findings?: { severity: Severity }[] }): StageStatus {
+  if (result.status) return result.status;
+  const sev = new Set((result.findings ?? []).map((f) => f.severity));
+  if (sev.has("blocker") || sev.has("fixable")) return "failed";
+  if (sev.has("review")) return "warning";
+  return "passed";
 }

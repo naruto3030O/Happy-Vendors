@@ -24,20 +24,25 @@ export class GeminiProvider implements DocumentAIProvider {
     let capacityError: unknown;
     let lastError: unknown;
     for (const model of this.models) {
+      // Each model gets its own time limit, capped by the request's overall deadline.
+      const left = req.deadline ? req.deadline - Date.now() : Infinity;
+      if (left < MIN_CALL_MS) break;
+      const timeoutMs = Math.min(req.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS, left);
       try {
-        return await this.call(model, req);
+        return await this.call(model, req, timeoutMs);
       } catch (e) {
-        lastError = e;
-        if (isCapacityError(e)) capacityError ??= e;
+        lastError = isTimeout(e) ? new AITimeoutError(`${model} did not answer within ${Math.round(timeoutMs / 1000)} s`) : e;
+        // A slow model is a capacity problem too: try the next model rather than wait again.
+        if (isCapacityError(lastError)) capacityError ??= lastError;
         // Capacity problems, or a fallback model this account cannot use (404): try the next model.
         else if (!(model !== this.model && isModelUnavailable(e))) throw e;
       }
     }
     // Prefer the capacity error so the caller's retry-with-backoff kicks in.
-    throw capacityError ?? lastError;
+    throw capacityError ?? lastError ?? new AITimeoutError("Time limit for this document reached before any model answered");
   }
 
-  private async call(model: string, req: ExtractRequest): Promise<ExtractResponse> {
+  private async call(model: string, req: ExtractRequest, timeoutMs: number): Promise<ExtractResponse> {
     const started = Date.now();
     const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [
       { inlineData: { mimeType: req.document.mimeType, data: Buffer.from(req.document.bytes).toString("base64") } },
@@ -55,7 +60,7 @@ export class GeminiProvider implements DocumentAIProvider {
         temperature: 0,
         // Gemini 3 models take a thinking level; 2.5 models a budget. Keep reasoning short for speed.
         thinkingConfig: model.startsWith("gemini-2.5") ? { thinkingBudget: 512 } : { thinkingLevel: ThinkingLevel.LOW },
-        abortSignal: req.signal,
+        abortSignal: AbortSignal.timeout(timeoutMs),
       },
     });
 
@@ -71,7 +76,26 @@ export class GeminiProvider implements DocumentAIProvider {
   }
 }
 
-function isCapacityError(e: unknown) {
+const DEFAULT_CALL_TIMEOUT_MS = 55_000;
+/** Don't start a model call with less time than this left before the deadline. */
+const MIN_CALL_MS = 5_000;
+
+export class AITimeoutError extends Error {
+  readonly status = 504;
+  constructor(message: string) {
+    super(message);
+    this.name = "AITimeoutError";
+  }
+}
+
+function isTimeout(e: unknown) {
+  const name = (e as { name?: string })?.name;
+  const msg = e instanceof Error ? e.message : String(e);
+  return name === "TimeoutError" || name === "AbortError" || /operation was aborted|timed? ?out/i.test(msg);
+}
+
+export function isCapacityError(e: unknown) {
+  if (e instanceof AITimeoutError) return true;
   const status = (e as { status?: number })?.status;
   const msg = e instanceof Error ? e.message : String(e);
   return status === 429 || status === 503 || /\b(429|503)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|high demand/i.test(msg);

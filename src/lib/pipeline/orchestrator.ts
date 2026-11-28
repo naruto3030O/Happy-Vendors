@@ -12,7 +12,8 @@ import { DEFAULT_RULES } from "@/lib/config/defaults";
 import { getDocumentAI, type DocumentAIProvider } from "@/lib/ai";
 import { makeFinding } from "./findings";
 import { STAGES } from "./stages";
-import { SEVERITY_RANK, type Db, type DocCtx, type Finding, type PipelineContext, type PipelineEvent, type Rules, type Settings, type StageResult, type StageStatus } from "./types";
+import { type Db, type DocCtx, type Finding, type PipelineContext, type PipelineEvent, type Rules, type Settings, type StageResult } from "./types";
+import { deriveStatus } from "./decision";
 
 export type RunOptions = {
   ai?: DocumentAIProvider;
@@ -118,13 +119,6 @@ async function loadContext(db: Db, runId: string, opts: RunOptions): Promise<Pip
   };
 }
 
-function deriveStatus(result: StageResult): StageStatus {
-  if (result.status) return result.status;
-  const worst = (result.findings ?? []).reduce((m, f) => Math.max(m, SEVERITY_RANK[f.severity]), -1);
-  if (worst >= SEVERITY_RANK.fixable) return "failed";
-  if (worst === SEVERITY_RANK.review) return "warning";
-  return "passed";
-}
 
 /** JSON-safe copy of a stage output (drops bytes / functions / internal keys). */
 function toJson(v: unknown): unknown {

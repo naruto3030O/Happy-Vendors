@@ -8,7 +8,7 @@
  *   vendor   → hears ONLY the runs row of their own run (no stages, no findings, not the other run)
  * Temporary rows are deleted afterwards.
  */
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
