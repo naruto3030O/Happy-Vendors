@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Certificate of Incorporation issued by the Ministry of Corporate Affairs for ARORA DISTRIBUTORS PRIVATE LIMITED.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U51100DL2018PTC334455",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U51100DL2018PTC334455"
+      },
+      "company_name": {
+        "value": "ARORA DISTRIBUTORS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that ARORA DISTRIBUTORS PRIVATE LIMITED is incorporated on"
+      },
+      "incorporation_date": {
+        "value": "23 August 2018",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "this 23 August 2018 under the Companies Act, 2013 (18 of 2013) and that the"
+      },
+      "pan": {
+        "value": "AAKCA6153R",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAKCA6153R"
+      },
+      "registered_office": {
+        "value": "B-14, Lajpat Nagar II, New Delhi, Delhi - 110024",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "B-14, Lajpat Nagar II, New Delhi, Delhi - 110024"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:56:23.685Z",
+  "document": "F6/incorporation_certificate.pdf",
+  "input": "text layer"
+}

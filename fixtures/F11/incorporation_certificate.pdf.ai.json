@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly titled 'Certificate of Incorporation' and contains a CIN and company details.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U52100RJ2017PTC058123",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "The Corporate Identity Number of the company is U52100RJ2017PTC058123"
+      },
+      "company_name": {
+        "value": "VERMA ENTERPRISES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that VERMA ENTERPRISES PRIVATE LIMITED is incorporated on"
+      },
+      "incorporation_date": {
+        "value": "14 November 2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "this 14 November 2017 under the Companies Act, 2013 (18 of 2013) and that the"
+      },
+      "pan": {
+        "value": "AAAPV4417K",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "The Permanent Account Number (PAN) of the company is AAAPV4417K"
+      },
+      "registered_office": {
+        "value": "88, MI Road, Jaipur, Rajasthan - 302001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "88, MI Road, Jaipur, Rajasthan - 302001"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:56:26.458Z",
+  "document": "F11/incorporation_certificate.pdf",
+  "input": "text layer"
+}

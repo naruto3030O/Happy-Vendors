@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly identified as a Permanent Account Number Card.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAAPV4417K",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAAPV4417K"
+      },
+      "name": {
+        "value": "VERMA ENTERPRISES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "VERMA ENTERPRISES PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "14/11/2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "14/11/2017"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:56:25.357Z",
+  "document": "F11/pan_card.pdf",
+  "input": "text layer"
+}

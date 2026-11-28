@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Certificate of Incorporation containing a CIN, company name, and incorporation date.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U63090KA2015PTC081234",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U63090KA2015PTC081234"
+      },
+      "company_name": {
+        "value": "BHARAT LOGISTICS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that BHARAT LOGISTICS PRIVATE LIMITED is incorporated on this 9"
+      },
+      "incorporation_date": {
+        "value": "9 February 2015",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "February 2015 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAGCB7311K",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAGCB7311K"
+      },
+      "registered_office": {
+        "value": "No. 42, 3rd Cross, Residency Road, Bengaluru, Karnataka - 560001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "No. 42, 3rd Cross, Residency Road, Bengaluru, Karnataka - 560001"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:55:09.436Z",
+  "document": "F3/incorporation_certificate.pdf",
+  "input": "text layer"
+}

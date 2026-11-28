@@ -171,9 +171,24 @@ export type VendorMessage = { subject: string; body: string; items: { check_code
 export function composeVendorMessage(findings: Finding[], dec: { vendorStatus: string; dueAt: string | null }, vendorName: string): VendorMessage {
   const name = vendorName || "there";
   if (dec.vendorStatus === "pending") {
+    // One item per thing to fix: the same message twice, or two findings on the same field/slot
+    // (e.g. a cheque-bank and an IFSC mismatch), become one item with one "Fix" button.
     const seen = new Set<string>();
+    const target = (f: Finding) => f.evidence?.slot ?? f.field ?? null;
+    const byTarget = new Map<string, Finding>();
+    for (const f of findings) {
+      if (f.severity !== "fixable" || !f.vendor_message) continue;
+      const t = target(f);
+      const prev = t ? byTarget.get(t) : undefined;
+      // Prefer the more specific explanation when two findings point at the same thing.
+      if (t && (!prev || SPECIFICITY.indexOf(f.check_code) > SPECIFICITY.indexOf(prev.check_code))) byTarget.set(t, f);
+    }
     const items = findings
       .filter((f) => f.severity === "fixable" && f.vendor_message)
+      .filter((f) => {
+        const t = target(f);
+        return !t || byTarget.get(t) === f;
+      })
       .filter((f) => (seen.has(f.vendor_message) ? false : (seen.add(f.vendor_message), true)))
       .map((f) => ({ check_code: f.check_code, field: f.field ?? null, slot: f.evidence?.slot ?? (f.check_code === "MISSING_DOCUMENT" ? f.field ?? null : null), message: f.vendor_message }));
     return {
@@ -197,6 +212,9 @@ export function composeVendorMessage(findings: Finding[], dec: { vendorStatus: s
     items: [],
   };
 }
+
+/** When two fixable findings point at the same field, the later code in this list explains it better. */
+const SPECIFICITY = ["FORMAT_INVALID", "IFSC_VS_CHEQUE", "CHEQUE_BANK_VS_IFSC"];
 
 export const notify: StageDef = {
   key: "notify",

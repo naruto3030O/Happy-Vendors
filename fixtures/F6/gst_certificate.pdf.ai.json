@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Form GST REG-06 GST Registration Certificate containing a GSTIN and business details.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "07AAKCA6153R1Z1",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 07AAKCA6153R1Z1"
+      },
+      "legal_name": {
+        "value": "ARORA DISTRIBUTORS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name ARORA DISTRIBUTORS PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "ARORA DISTRIBUTORS",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any ARORA DISTRIBUTORS"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "B-14, Lajpat Nagar II, New Delhi, Delhi - 110024",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "B-14, Lajpat Nagar II, New Delhi, Delhi - 110024"
+      },
+      "registration_date": {
+        "value": "03/09/2018",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 03/09/2018"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:56:21.685Z",
+  "document": "F6/gst_certificate.pdf",
+  "input": "text layer"
+}

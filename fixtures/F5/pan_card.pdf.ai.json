@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly labeled as a Permanent Account Number Card and contains the required PAN, name, and date fields.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AALCM9134D",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AALCM9134D"
+      },
+      "name": {
+        "value": "MEHTA PACKAGING PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "MEHTA PACKAGING PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "18/06/2014",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "18/06/2014"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:55:13.598Z",
+  "document": "F5/pan_card.pdf",
+  "input": "text layer"
+}

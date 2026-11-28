@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Permanent Account Number card displaying a 10-character PAN, company name, and date of incorporation.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAHCG6620P",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAHCG6620P"
+      },
+      "name": {
+        "value": "GANGA FOODS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "GANGA FOODS PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "17/07/2009",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "17/07/2009"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:58:21.436Z",
+  "document": "F8/pan_card.pdf",
+  "input": "text layer"
+}

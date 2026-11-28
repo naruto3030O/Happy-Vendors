@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 0.99,
+    "legible": true,
+    "reason": "This document is a cancelled cheque from ICICI Bank.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "ICICI Bank",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "ICICI Bank"
+      },
+      "branch": {
+        "value": "Nariman Point, Mumbai - 400021",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "Branch: Nariman Point, Mumbai - 400021"
+      },
+      "ifsc": {
+        "value": "ICIC0000004",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "IFSC: ICIC0000004"
+      },
+      "account_number": {
+        "value": "002301556789",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "0 0 2 3 0 1 5 5 6 7 8 9"
+      },
+      "account_holder_name": {
+        "value": "MEHTA PACKAGING PVT LTD",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "For MEHTA PACKAGING PVT LTD"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 0.99,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:56:09.781Z",
+  "document": "F5/resubmit/cancelled_cheque.jpg",
+  "input": "image"
+}

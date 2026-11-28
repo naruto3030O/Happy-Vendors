@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Form GST REG-06 GST Registration Certificate.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "07AAJCN3917Q1ZT",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 07AAJCN3917Q1ZT"
+      },
+      "legal_name": {
+        "value": "NOVA SUPPLIES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name NOVA SUPPLIES PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "NOVA SUPPLIES",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any NOVA SUPPLIES"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "Plot 9, Naraina Industrial Area Phase I, New Delhi, Delhi - 110028",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Business Plot 9, Naraina Industrial Area Phase I, New Delhi, Delhi - 110028"
+      },
+      "registration_date": {
+        "value": "15/04/2019",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 15/04/2019"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:55:11.788Z",
+  "document": "F4/gst_certificate.pdf",
+  "input": "text layer"
+}

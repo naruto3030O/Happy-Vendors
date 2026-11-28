@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 0.99,
+    "legible": true,
+    "reason": "The document is a bank cheque marked as cancelled.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "Axis Bank",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Axis Bank"
+      },
+      "branch": {
+        "value": "Ashram Road, Ahmedabad - 380009",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: Ashram Road, Ahmedabad - 380009"
+      },
+      "ifsc": {
+        "value": "UTIB0000003",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: UTIB0000003"
+      },
+      "account_number": {
+        "value": "917010036547890",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "9 1 7 0 1 0 0 3 6 5 4 7 8 9 0"
+      },
+      "account_holder_name": {
+        "value": "LAKSHMI STEEL PVT LTD",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For LAKSHMI STEEL PVT LTD"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:57:23.906Z",
+  "document": "F12/cancelled_cheque.jpg",
+  "input": "image"
+}

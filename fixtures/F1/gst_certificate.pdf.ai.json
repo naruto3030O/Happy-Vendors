@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Form GST REG-06 GST Registration Certificate.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "07AAKCS4821M1ZY",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 07AAKCS4821M1ZY"
+      },
+      "legal_name": {
+        "value": "SHARMA TRADERS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name SHARMA TRADERS PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "SHARMA TRADERS",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any SHARMA TRADERS"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "14, Block A, Connaught Place, New Delhi, Delhi - 110001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Business 14, Block A, Connaught Place, New Delhi, Delhi - 110001"
+      },
+      "registration_date": {
+        "value": "01/07/2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 01/07/2017"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:54:09.142Z",
+  "document": "F1/gst_certificate.pdf",
+  "input": "text layer"
+}

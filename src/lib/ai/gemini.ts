@@ -89,7 +89,8 @@ export class GeminiProvider implements DocumentAIProvider {
     const doc = req.document;
     const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [
       doc.text !== undefined
-        ? { text: `<document name="${doc.name}" kind="pdf-text-layer">\n${doc.text}\n</document>` }
+        ? // No slot name here: the model must classify the document on its own merits (Assumption 15, E9).
+          { text: `<document kind="pdf-text-layer">\n${doc.text}\n</document>` }
         : { inlineData: { mimeType: doc.mimeType, data: Buffer.from(doc.bytes!).toString("base64") } },
       { text: req.instruction },
     ];

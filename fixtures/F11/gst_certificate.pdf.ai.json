@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Form GST REG-06 Registration Certificate.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "08AAAPV4417K1ZG",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 08AAAPV4417K1ZG"
+      },
+      "legal_name": {
+        "value": "VERMA ENTERPRISES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name VERMA ENTERPRISES PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "VERMA ENTERPRISES",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any VERMA ENTERPRISES"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "88, MI Road, Jaipur, Rajasthan - 302001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "88, MI Road, Jaipur, Rajasthan - 302001"
+      },
+      "registration_date": {
+        "value": "01/12/2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 01/12/2017"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:56:23.931Z",
+  "document": "F11/gst_certificate.pdf",
+  "input": "text layer"
+}

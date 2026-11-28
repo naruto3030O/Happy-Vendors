@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly titled 'Certificate of Incorporation' and contains a CIN and company details.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U51909DL2019PTC351122",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U51909DL2019PTC351122"
+      },
+      "company_name": {
+        "value": "NOVA SUPPLIES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that NOVA SUPPLIES PRIVATE LIMITED is incorporated on this 11"
+      },
+      "incorporation_date": {
+        "value": "11 April 2019",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "April 2019 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAJCN3917Q",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAJCN3917Q"
+      },
+      "registered_office": {
+        "value": "Plot 9, Naraina Industrial Area Phase I, New Delhi, Delhi - 110028",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Plot 9, Naraina Industrial Area Phase I, New Delhi, Delhi - 110028"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:55:13.555Z",
+  "document": "F4/incorporation_certificate.pdf",
+  "input": "text layer"
+}

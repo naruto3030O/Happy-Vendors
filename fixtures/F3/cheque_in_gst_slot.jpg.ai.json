@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a sample cancelled cheque from Kotak Mahindra Bank.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "Kotak Mahindra Bank",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Kotak Mahindra Bank"
+      },
+      "branch": {
+        "value": "80 Feet Road, Koramangala, Bengaluru - 560034",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: 80 Feet Road, Koramangala, Bengaluru - 560034"
+      },
+      "ifsc": {
+        "value": "KKBK0000424",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: KKBK0000424"
+      },
+      "account_number": {
+        "value": "917020045678123",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "9 1 7 0 2 0 0 4 5 6 7 8 1 2 3"
+      },
+      "account_holder_name": {
+        "value": "BHARAT LOGISTICS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For BHARAT LOGISTICS PRIVATE LIMITED"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:57:24.879Z",
+  "document": "F3/cheque_in_gst_slot.jpg",
+  "input": "image"
+}

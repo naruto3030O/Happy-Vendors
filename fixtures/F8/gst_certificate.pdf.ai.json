@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Form GST REG-06 GST Registration Certificate with a clearly printed GSTIN and registration details.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "09AAHCG6620P1Z2",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 09AAHCG6620P1Z2"
+      },
+      "legal_name": {
+        "value": "GANGA FOODS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name GANGA FOODS PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "GANGA FOODS",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any GANGA FOODS"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "22, Ashok Marg, Hazratganj, Lucknow, Uttar Pradesh - 226001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "22, Ashok Marg, Hazratganj, Lucknow, Uttar Pradesh -"
+      },
+      "registration_date": {
+        "value": "01/07/2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 01/07/2017"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:58:21.223Z",
+  "document": "F8/gst_certificate.pdf",
+  "input": "text layer"
+}

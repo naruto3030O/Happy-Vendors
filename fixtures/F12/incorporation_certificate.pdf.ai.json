@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Certificate of Incorporation showing CIN, company name, and registration details.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U27100GJ2018PTC101234",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U27100GJ2018PTC101234"
+      },
+      "company_name": {
+        "value": "LAKSHMI STEEL PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that LAKSHMI STEEL PRIVATE LIMITED is incorporated on this 2"
+      },
+      "incorporation_date": {
+        "value": "2 February 2018",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "February 2018 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAJCL3381B",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAJCL3381B"
+      },
+      "registered_office": {
+        "value": "Plot 31, GIDC Estate, Naroda, Ahmedabad, Gujarat - 382330",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Plot 31, GIDC Estate, Naroda, Ahmedabad, Gujarat - 382330"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:57:22.576Z",
+  "document": "F12/incorporation_certificate.pdf",
+  "input": "text layer"
+}

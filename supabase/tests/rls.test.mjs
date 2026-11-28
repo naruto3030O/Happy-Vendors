@@ -85,6 +85,16 @@ await expect("vendor cannot read findings (internal fraud reasoning)", async () 
   await db.query(`insert into findings (run_id, stage_key, check_code, severity, internal_message) values ($1, 'risk', 'DUP_BANK', 'blocker', 'secret')`, [r]);
   return as("vendor", `select * from findings`);
 }, true, r => r.rows.length === 0);
+await expect("vendor cannot see risk flags on their own vendor (E3 fraud flag)", async () => {
+  const v = (await db.query(`select id from vendors where owner_profile_id = $1 limit 1`, [ids.vendor])).rows[0].id;
+  await db.query(`insert into risk_flags (vendor_id, code, note) values ($1, 'DUPLICATE_BANK_ACCOUNT', 'secret')`, [v]);
+  return as("vendor", `select * from risk_flags`);
+}, true, r => r.rows.length === 0);
+await expect("reviewer can see risk flags", () => as("reviewer", `select * from risk_flags`), true, r => r.rows.length === 1);
+await expect("vendor cannot insert a risk flag", async () => {
+  const v = (await db.query(`select id from vendors limit 1`)).rows[0].id;
+  return as("vendor", `insert into risk_flags (vendor_id, code, note) values ('${v}', 'X', 'y')`);
+}, false);
 await expect("vendor CAN read own run status", () => as("vendor", `select status from runs`), true, r => r.rows.length === 1);
 await expect("vendor cannot edit a submitted submission", () =>
   as("vendor", `update submissions set form_data = '{"x":1}' returning id`), true, r => r.rows.length === 0);

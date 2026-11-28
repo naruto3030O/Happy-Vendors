@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly identified as a Permanent Account Number Card.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAGCB7311K",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAGCB7311K"
+      },
+      "name": {
+        "value": "BHARAT LOGISTICS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "BHARAT LOGISTICS PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "09/02/2015",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "09/02/2015"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:54:13.653Z",
+  "document": "F3/pan_card.pdf",
+  "input": "text layer"
+}

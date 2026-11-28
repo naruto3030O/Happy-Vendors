@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Certificate of Incorporation issued by the Ministry of Corporate Affairs for a private limited company.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U51909DL2016PTC301245",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U51909DL2016PTC301245"
+      },
+      "company_name": {
+        "value": "SHARMA TRADERS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that SHARMA TRADERS PRIVATE LIMITED is incorporated on this"
+      },
+      "incorporation_date": {
+        "value": "12 March 2016",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "12 March 2016 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAKCS4821M",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAKCS4821M"
+      },
+      "registered_office": {
+        "value": "14, Block A, Connaught Place, New Delhi, Delhi - 110001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "14, Block A, Connaught Place, New Delhi, Delhi - 110001"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:54:09.502Z",
+  "document": "F1/incorporation_certificate.pdf",
+  "input": "text layer"
+}

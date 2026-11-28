@@ -31,7 +31,18 @@ export default async function ApplyPage({ searchParams }: PageProps<"/vendor/app
               Fill with {f.id}
             </Link>
           ))}
-          {sample && <span>— then choose the files from <code>fixtures/{sample.id}/</code>.</span>}
+          {sample && (
+            <span>
+              — then choose these files:{" "}
+              {sample.documents.length
+                ? sample.documents.map((d) => (
+                    <code key={d.slot} className="mr-2">
+                      {d.slot}: fixtures/{d.path}
+                    </code>
+                  ))
+                : "none (this case is caught from the form alone)"}
+            </span>
+          )}
         </p>
       </div>
       <ApplyForm key={sample?.id ?? "blank"} defaults={defaults} idempotencyKey={randomUUID()} />

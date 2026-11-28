@@ -14,17 +14,20 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
   const supabase = await createClient();
   const { data: run } = await supabase
     .from("runs")
-    .select("id, status, decision, trigger, config_version, started_at, finished_at, duration_ms, due_at, sla_tier, submissions!inner(version, vendors!inner(legal_name, gstin, status, priority_score))")
+    .select("id, status, decision, trigger, config_version, started_at, finished_at, duration_ms, due_at, sla_tier, submissions!inner(version, vendors!inner(id, legal_name, gstin, status, priority_score))")
     .eq("id", id)
     .maybeSingle();
   if (!run) notFound();
 
-  const [{ data: stages }, { data: findings }] = await Promise.all([
+  const { submissions, ...runRow } = run as typeof run & { submissions: unknown };
+  const sub = submissions as unknown as { version: number; vendors: { id: string; legal_name: string; gstin: string; status: string; priority_score: number } };
+
+  const [{ data: stages }, { data: findings }, { data: flags }] = await Promise.all([
     supabase.from("run_stages").select("order, key, label, status, summary, output, started_at, finished_at").eq("run_id", id).order("order"),
     supabase.from("findings").select("id, stage_key, check_code, severity, field, expected, actual, evidence, internal_message, vendor_message, created_at").eq("run_id", id).order("created_at"),
+    // Staff-only (RLS): open risk flags on this vendor, e.g. E3 "bank account also used by another vendor".
+    supabase.from("risk_flags").select("id, code, note, run_id, created_at").eq("vendor_id", sub.vendors.id).eq("resolved", false).order("created_at", { ascending: false }),
   ]);
-  const { submissions, ...runRow } = run as typeof run & { submissions: unknown };
-  const sub = submissions as unknown as { version: number; vendors: { legal_name: string; gstin: string; status: string; priority_score: number } };
 
   return (
     <div className="grid gap-6">
@@ -37,6 +40,23 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
           <span className="font-mono">{sub.vendors.gstin}</span> · submission v{sub.version} · vendor status {sub.vendors.status.replace("_", " ")} · priority {sub.vendors.priority_score}
         </p>
       </div>
+      {!!flags?.length && (
+        <div role="alert" className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-semibold">⚑ Risk flag{flags.length > 1 ? "s" : ""} on this vendor — re-check before approving or paying</p>
+          <ul className="mt-1 list-disc pl-5">
+            {flags.map((f) => (
+              <li key={f.id}>
+                <span className="font-mono text-xs">{f.code}</span> — {f.note}{" "}
+                {f.run_id && f.run_id !== id ? (
+                  <Link className="underline" href={`/reviewer/runs/${f.run_id}`}>
+                    open the run that raised it
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <LiveRunView
         runId={id}
         initialRun={runRow as RunRow}

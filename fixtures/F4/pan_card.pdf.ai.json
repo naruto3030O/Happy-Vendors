@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly identified as a Permanent Account Number Card with a 10-character PAN.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAJCN3917Q",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAJCN3917Q"
+      },
+      "name": {
+        "value": "NOVA SUPPLIES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "NOVA SUPPLIES PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "11/04/2019",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "11/04/2019"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:55:11.467Z",
+  "document": "F4/pan_card.pdf",
+  "input": "text layer"
+}

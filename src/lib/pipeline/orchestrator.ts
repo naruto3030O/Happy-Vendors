@@ -11,12 +11,15 @@
 import { DEFAULT_RULES } from "@/lib/config/defaults";
 import { getDocumentAI, type DocumentAIProvider } from "@/lib/ai";
 import { makeFinding } from "./findings";
+import { lookupIfsc, type IfscLookup } from "./lookups";
 import { STAGES } from "./stages";
 import { type Db, type DocCtx, type Finding, type PipelineContext, type PipelineEvent, type Rules, type Settings, type StageResult } from "./types";
 import { deriveStatus } from "./decision";
 
 export type RunOptions = {
   ai?: DocumentAIProvider;
+  /** Override the IFSC lookup (tests run offline). Default: Razorpay API with the local fallback list. */
+  ifscLookup?: (ifsc: string) => Promise<IfscLookup>;
   onEvent?: (e: PipelineEvent) => void;
   now?: () => Date;
 };
@@ -116,6 +119,7 @@ async function loadContext(db: Db, runId: string, opts: RunOptions): Promise<Pip
     findings: [],
     outputs: {},
     onEvent: opts.onEvent,
+    ifscLookup: opts.ifscLookup ?? ((code) => lookupIfsc(code)),
   };
 }
 

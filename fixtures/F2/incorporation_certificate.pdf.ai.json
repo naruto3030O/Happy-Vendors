@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly titled 'Certificate of Incorporation' and contains a CIN and company details.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U74999DL2012PTC238761",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "The Corporate Identity Number of the company is U74999DL2012PTC238761"
+      },
+      "company_name": {
+        "value": "RAO ELECTRICALS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that RAO ELECTRICALS PRIVATE LIMITED is incorporated on this 5"
+      },
+      "incorporation_date": {
+        "value": "5 September 2012",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that RAO ELECTRICALS PRIVATE LIMITED is incorporated on this 5 September 2012 under the Companies Act, 2013 (18 of 2013) and that the company"
+      },
+      "pan": {
+        "value": "AAKCR5205L",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "The Permanent Account Number (PAN) of the company is AAKCR5205L"
+      },
+      "registered_office": {
+        "value": "B-22, Okhla Industrial Area Phase II, New Delhi, Delhi - 110020",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "B-22, Okhla Industrial Area Phase II, New Delhi, Delhi - 110020"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:54:12.061Z",
+  "document": "F2/incorporation_certificate.pdf",
+  "input": "text layer"
+}

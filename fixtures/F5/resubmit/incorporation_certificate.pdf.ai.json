@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This document is a Certificate of Incorporation issued by the Registrar of Companies.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U21012MH2014PTC254367",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U21012MH2014PTC254367"
+      },
+      "company_name": {
+        "value": "MEHTA PACKAGING PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that MEHTA PACKAGING PRIVATE LIMITED is incorporated on this"
+      },
+      "incorporation_date": {
+        "value": "18 June 2014",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "18 June 2014 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AALCM9134D",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AALCM9134D"
+      },
+      "registered_office": {
+        "value": "Unit 7, Ballard Estate, Fort, Mumbai, Maharashtra - 400001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Unit 7, Ballard Estate, Fort, Mumbai, Maharashtra - 400001"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:56:08.398Z",
+  "document": "F5/resubmit/incorporation_certificate.pdf",
+  "input": "text layer"
+}

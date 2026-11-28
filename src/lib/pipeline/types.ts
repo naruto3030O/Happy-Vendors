@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DocumentAIProvider, DocumentReading, Extraction } from "@/lib/ai";
+import type { IfscLookup } from "./lookups";
 import type { DEFAULT_RULES } from "@/lib/config/defaults";
 
 export type Severity = "info" | "fixable" | "review" | "blocker";
@@ -134,6 +135,8 @@ export type PipelineContext = {
   outputs: Record<string, unknown>;
   /** Optional hook for CLIs to print progress. */
   onEvent?: (e: PipelineEvent) => void;
+  /** IFSC lookup (Razorpay with offline fallback); tests inject an offline one. */
+  ifscLookup: (ifsc: string) => Promise<IfscLookup>;
 };
 
 export type PipelineEvent =

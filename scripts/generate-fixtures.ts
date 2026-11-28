@@ -1,6 +1,8 @@
 /**
- * Generates the Section 18 test documents into fixtures/<ID>/.
- * Usage: npm run fixtures:generate
+ * Generates the Section 18 test documents into fixtures/ (paths come from fixtures/definitions.ts).
+ * Usage: npm run fixtures:generate            (only files that don't exist yet)
+ *        npm run fixtures:generate -- --force (regenerate everything)
+ *        npm run fixtures:generate -- F3b     (one fixture)
  *
  * Every document is FICTIONAL and carries a "SAMPLE – TEST DATA" mark. No emblems, seals or logos.
  * PDFs are digital (real text layer). Cheques are rendered as phone-photo style JPGs.
@@ -9,7 +11,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import sharp from "sharp";
-import { FIXTURES, type DocVariant, type Fixture, type FixtureDocData } from "../fixtures/definitions";
+import { FIXTURES, allDocuments, printedData, type DocVariant, type Fixture, type FixtureDocData } from "../fixtures/definitions";
 
 const ROOT = path.resolve("fixtures");
 const MARK = "SAMPLE – TEST DATA";
@@ -254,10 +256,11 @@ function chequeSvg(d: FixtureDocData) {
 }
 
 /** Turn a flat cheque into a phone photo: desk background, slight rotation, shadow, uneven light, noise. */
-async function phonePhoto(svg: string, opts: { blur?: boolean }) {
+async function phonePhoto(svg: string, opts: { blur?: boolean; variant?: number }) {
   const cheque = await sharp(Buffer.from(svg)).png().toBuffer();
+  const angle = opts.variant ? 2.4 : -3.2; // a second photo of the same cheque, taken at another angle
   const rotated = await sharp(cheque)
-    .rotate(-3.2, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
   const meta = await sharp(rotated).metadata();
@@ -273,7 +276,7 @@ async function phonePhoto(svg: string, opts: { blur?: boolean }) {
 
   // Deterministic grain (seeded) so regenerating produces identical files.
   const noise = Buffer.alloc(BW * BH * 4);
-  let seed = 1234567;
+  let seed = 1234567 + (opts.variant ?? 0) * 7919;
   for (let i = 0; i < BW * BH; i++) {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     const n = (seed >> 16) & 0xff;
@@ -301,34 +304,50 @@ async function phonePhoto(svg: string, opts: { blur?: boolean }) {
 // ───────────────────────────────────────────────────────────── main
 
 async function render(f: Fixture, v: DocVariant): Promise<Uint8Array | Buffer> {
+  const d = printedData(f, v);
+  const kind = v.kind ?? v.slot;
   if (v.format === "photo_jpg") {
-    if (v.slot !== "cancelled_cheque") throw new Error(`photo_jpg only implemented for cheques (${f.id} ${v.file})`);
-    return phonePhoto(chequeSvg(f.docs), { blur: v.blur });
+    if (kind !== "cancelled_cheque") throw new Error(`photo_jpg only implemented for cheques (${f.id} ${v.path})`);
+    return phonePhoto(chequeSvg(d), { blur: v.blur, variant: v.photoVariant });
   }
-  switch (v.slot) {
+  switch (kind) {
     case "gst_certificate":
-      return gstCertificate(f.docs, v);
+      return gstCertificate(d, v);
     case "pan_card":
-      return panCard(f.docs);
+      return panCard(d);
     case "incorporation_certificate":
-      return incorporationCertificate(f.docs);
+      return incorporationCertificate(d);
     case "cancelled_cheque":
       throw new Error("Cheques are rendered as photos");
   }
 }
 
+async function exists(p: string) {
+  return fs.access(p).then(
+    () => true,
+    () => false,
+  );
+}
+
 async function main() {
-  const only = process.argv[2]?.toUpperCase();
+  const args = process.argv.slice(2);
+  const force = args.includes("--force");
+  const only = args.find((a) => !a.startsWith("--"))?.toUpperCase();
+  const done = new Set<string>();
   for (const f of FIXTURES) {
-    if (only && f.id !== only) continue;
-    for (const v of f.documents) {
-      const out = path.join(ROOT, f.id, v.file);
+    if (only && f.id.toUpperCase() !== only) continue;
+    for (const v of allDocuments(f)) {
+      if (done.has(v.path)) continue; // shared by several fixtures of the same company
+      done.add(v.path);
+      const out = path.join(ROOT, v.path);
+      if (!force && (await exists(out))) continue;
       await fs.mkdir(path.dirname(out), { recursive: true });
       const bytes = await render(f, v);
       await fs.writeFile(out, bytes);
       console.log(`✓ ${path.relative(process.cwd(), out)}  (${Math.round(bytes.length / 1024)} KB)`);
     }
   }
+  console.log(`${done.size} document(s) defined.`);
 }
 
 main().catch((e) => {

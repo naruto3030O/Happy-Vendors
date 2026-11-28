@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a bank cheque marked with the word CANCELLED.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "HDFC Bank",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "HDFC Bank"
+      },
+      "branch": {
+        "value": "Ashok Marg, C-Scheme, Jaipur - 302001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: Ashok Marg, C-Scheme, Jaipur - 302001"
+      },
+      "ifsc": {
+        "value": "HDFC0000054",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: HDFC0000054"
+      },
+      "account_number": {
+        "value": "50100445566778",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "A/c No. 5 0 1 0 0 4 4 5 5 6 6 7 7 8"
+      },
+      "account_holder_name": {
+        "value": "VERMA ENTERPRISES PVT LTD",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For VERMA ENTERPRISES PVT LTD"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:56:27.191Z",
+  "document": "F11/cancelled_cheque.jpg",
+  "input": "image"
+}

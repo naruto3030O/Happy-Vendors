@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly identified as a Permanent Account Number Card.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAKCK7742H",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAKCK7742H"
+      },
+      "name": {
+        "value": "KAVERI TEXTILES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "KAVERI TEXTILES PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "22/01/2013",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "22/01/2013"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:57:24.360Z",
+  "document": "F9/pan_card.pdf",
+  "input": "text layer"
+}

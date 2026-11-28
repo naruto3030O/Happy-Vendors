@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a bank cheque with the word CANCELLED printed across it.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "Axis Bank",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Axis Bank"
+      },
+      "branch": {
+        "value": "82 Dr Radhakrishnan Salai, Mylapore, Chennai - 600004",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: 82 Dr Radhakrishnan Salai, Mylapore, Chennai - 600004"
+      },
+      "ifsc": {
+        "value": "UTIB0000006",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: UTIB0000006"
+      },
+      "account_number": {
+        "value": "120001234567",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "A/c No. 1 2 0 0 0 1 2 3 4 5 6 7"
+      },
+      "account_holder_name": {
+        "value": "KAVERI TEXTILES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For KAVERI TEXTILES PRIVATE LIMITED"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:57:27.759Z",
+  "document": "F9/cancelled_cheque.jpg",
+  "input": "image"
+}

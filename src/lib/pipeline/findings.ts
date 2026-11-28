@@ -37,9 +37,9 @@ export const FIELD_LABELS: Record<string, string> = {
   "bank.ifsc": "IFSC",
 };
 
-const GENERIC_BANK = "We couldn't verify your bank details. Our team will contact you.";
-const GENERIC_TAX = "We couldn't verify your tax details. Our team will contact you.";
-const GENERIC = "We couldn't verify some of your details. Our team will contact you.";
+export const GENERIC_BANK = "We couldn't verify your bank details. Our team will contact you.";
+export const GENERIC_TAX = "We couldn't verify your tax details. Our team will contact you.";
+export const GENERIC = "We couldn't verify some of your details. Our team will contact you.";
 const UNDER_REVIEW = ""; // review-only findings: nothing for the vendor to do yet
 
 type Vars = { field?: string; slot?: string; detected?: string; detail?: string };
@@ -82,7 +82,7 @@ const TEMPLATES: Record<string, (v: Vars) => string> = {
 };
 
 /** Codes whose vendor message must stay generic whatever their configured severity. */
-const FRAUD_CODES = new Set([
+export const FRAUD_CODES = new Set([
   "PAN_GSTIN_MISMATCH",
   "BANK_NAME_FAIL",
   "BANK_NAME_REVIEW",

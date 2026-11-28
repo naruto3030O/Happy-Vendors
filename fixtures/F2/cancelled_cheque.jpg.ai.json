@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a bank cheque marked as CANCELLED.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "State Bank of India",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "State Bank of India"
+      },
+      "branch": {
+        "value": "Hajiganj, Patna, Bihar - 800008",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: Hajiganj, Patna, Bihar - 800008"
+      },
+      "ifsc": {
+        "value": "SBIN0001234",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: SBIN0001234"
+      },
+      "account_number": {
+        "value": "39012345678",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "A/c No. 3 9 0 1 2 3 4 5 6 7 8"
+      },
+      "account_holder_name": {
+        "value": "RAO ELECTRICALS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For RAO ELECTRICALS PRIVATE LIMITED"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:54:13.549Z",
+  "document": "F2/cancelled_cheque.jpg",
+  "input": "image"
+}

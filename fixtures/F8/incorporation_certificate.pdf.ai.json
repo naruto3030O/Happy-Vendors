@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Certificate of Incorporation for GANGA FOODS PRIVATE LIMITED.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U15400UP2009PTC038812",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "U15400UP2009PTC038812"
+      },
+      "company_name": {
+        "value": "GANGA FOODS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that GANGA FOODS PRIVATE LIMITED is incorporated on this 17"
+      },
+      "incorporation_date": {
+        "value": "17 July 2009",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "July 2009 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAHCG6620P",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAHCG6620P"
+      },
+      "registered_office": {
+        "value": "22, Ashok Marg, Hazratganj, Lucknow, Uttar Pradesh - 226001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "22, Ashok Marg, Hazratganj, Lucknow, Uttar Pradesh - 226001"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:58:23.424Z",
+  "document": "F8/incorporation_certificate.pdf",
+  "input": "text layer"
+}

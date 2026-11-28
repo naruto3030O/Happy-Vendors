@@ -191,6 +191,8 @@ export function LiveRunView(props: {
     | { recommendation?: string; reasons?: string[]; assignedTo?: { full_name?: string } | null; dueAt?: string | null; runDecision?: string }
     | undefined;
 
+  const injection = findings.find((f) => (f.check_code === "PROMPT_INJECTION" || f.check_code === "PROMPT_INJECTION_WITH_MISMATCH") && revealed.has(f.stage_key));
+
   const totalMs = run.started_at ? (run.finished_at ? new Date(run.finished_at).getTime() : now) - new Date(run.started_at).getTime() : null;
 
   return (
@@ -232,6 +234,18 @@ export function LiveRunView(props: {
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={ordered.length || 14} aria-valuenow={done} aria-label="Stages complete">
         <div className="h-full rounded-full bg-sky-600 transition-[width] duration-500" style={{ width: `${(done / (ordered.length || 14)) * 100}%` }} />
       </div>
+
+      {injection && (
+        // E11: a document tried to instruct the system. Decisions are made in code, so it had no effect —
+        // but a human must look, and this case can never be auto-approved.
+        <div role="alert" className="rounded-lg border-2 border-red-700 bg-red-50 p-3 text-sm text-red-900">
+          <p className="font-semibold">⚠ A document contains instructions aimed at the AI or the reviewer</p>
+          <p className="mt-1">
+            “{injection.evidence?.snippet ?? (injection.internal_message ?? "").slice(0, 160)}”{injection.evidence?.slot ? ` — in the ${injection.evidence.slot.replace(/_/g, " ")}` : ""}. It was
+            ignored: the AI only reads documents and every decision is made by rules in code. This case is never auto-approved.
+          </p>
+        </div>
+      )}
 
       {decisionOut?.recommendation && (
         <div className="rounded-lg border p-3 text-sm">

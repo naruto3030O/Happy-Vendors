@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a cancelled bank cheque showing bank details, account number, IFSC, and a CANCELLED stamp.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "HDFC Bank",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "HDFC Bank"
+      },
+      "branch": {
+        "value": "No. 7-A West Veli Street, Madurai - 625001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: No. 7-A West Veli Street, Madurai - 625001"
+      },
+      "ifsc": {
+        "value": "HDFC0000123",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: HDFC0000123"
+      },
+      "account_number": {
+        "value": "50100123454821",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5 0 1 0 0 1 2 3 4 5 4 8 2 1"
+      },
+      "account_holder_name": {
+        "value": "SHARMA TRADERS PVT LTD",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For SHARMA TRADERS PVT LTD"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:54:09.023Z",
+  "document": "F1/cancelled_cheque.jpg",
+  "input": "image"
+}

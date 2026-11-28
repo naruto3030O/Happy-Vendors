@@ -39,8 +39,8 @@ async function main() {
   const docs = (["gst_certificate", "pan_card", "cancelled_cheque", "incorporation_certificate"] as const).filter((d) => !only || d === only);
   const prepared = await Promise.all(
     docs.map(async (slot) => {
-      const file = fx.documents.find((d) => d.slot === slot && !d.file.startsWith("resubmit/"))!.file;
-      const bytes = new Uint8Array(await fs.readFile(`fixtures/${fx.id}/${file}`));
+      const file = fx.documents.find((d) => d.slot === slot)!.path;
+      const bytes = new Uint8Array(await fs.readFile(`fixtures/${file}`));
       if (file.endsWith(".pdf")) {
         if (input === "text") return { slot, doc: { text: (await inspectPdf(bytes)).text, mimeType: "application/pdf", name: slot }, size: "text" };
         return { slot, doc: { bytes, mimeType: "application/pdf", name: slot }, size: `${Math.round(bytes.length / 1024)} KB pdf` };

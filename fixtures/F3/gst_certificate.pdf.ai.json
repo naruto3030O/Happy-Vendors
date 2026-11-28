@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Form GST REG-06 Registration Certificate.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "29AAGCB7311K1ZI",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 29AAGCB7311K1ZI"
+      },
+      "legal_name": {
+        "value": "BHARAT LOGISTICS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name BHARAT LOGISTICS PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "BHARAT LOGISTICS",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any BHARAT LOGISTICS"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "No. 42, 3rd Cross, Residency Road, Bengaluru, Karnataka - 560001",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "No. 42, 3rd Cross, Residency Road, Bengaluru, Karnataka - 560001"
+      },
+      "registration_date": {
+        "value": "01/07/2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 01/07/2017"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:54:12.184Z",
+  "document": "F3/gst_certificate.pdf",
+  "input": "text layer"
+}

@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "cancelled_cheque",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a cancelled cheque from HDFC Bank.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": {
+      "bank_name": {
+        "value": "HDFC Bank",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "HDFC Bank"
+      },
+      "branch": {
+        "value": "Linking Road, Khar West, Mumbai - 400052",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Branch: Linking Road, Khar West, Mumbai - 400052"
+      },
+      "ifsc": {
+        "value": "HDFC0000002",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "IFSC: HDFC0000002"
+      },
+      "account_number": {
+        "value": "50200098765432",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5 0 2 0 0 0 9 8 7 6 5 4 3 2"
+      },
+      "account_holder_name": {
+        "value": "ARORA DISTRIBUTORS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "For ARORA DISTRIBUTORS PRIVATE LIMITED"
+      },
+      "is_cancelled": {
+        "value": "yes",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "CANCELLED"
+      }
+    },
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:56:24.892Z",
+  "document": "F6/cancelled_cheque.jpg",
+  "input": "image"
+}

@@ -112,22 +112,25 @@ export async function createSubmission(
     .single();
   if (subErr) throw new Error(`Could not create submission: ${subErr.message}`);
 
-  for (const file of input.files) {
-    const ext = EXT[file.contentType] ?? file.fileName.split(".").pop()?.toLowerCase() ?? "bin";
-    const path = `${input.ownerProfileId}/${sub.id}/${file.slot}.${ext}`;
-    const { error: upErr } = await db.storage.from(BUCKET).upload(path, file.bytes, { contentType: file.contentType || "application/octet-stream", upsert: true });
-    if (upErr) throw new Error(`Upload failed for ${file.slot}: ${upErr.message}`);
-    const { error: docErr } = await db.from("documents").insert({
-      submission_id: sub.id,
-      slot: file.slot,
-      storage_path: path,
-      mime_type: file.contentType || null,
-      size_bytes: file.bytes.length,
-    });
-    if (docErr) throw new Error(`Could not record document ${file.slot}: ${docErr.message}`);
-  }
+  for (const file of input.files) await uploadDocument(db, input.ownerProfileId, sub.id, file);
 
   await db.from("submissions").update({ submitted_at: new Date().toISOString() }).eq("id", sub.id);
   await db.from("vendors").update({ status: "processing" }).eq("id", vendorId);
   return { vendorId: vendorId!, submissionId: sub.id, version };
+}
+
+/** Store one uploaded file in the private bucket and record it. Path: <owner>/<submission>/<slot>.<ext> (Assumption 14). */
+export async function uploadDocument(db: Db, ownerProfileId: string, submissionId: string, file: UploadFile) {
+  const ext = EXT[file.contentType] ?? file.fileName.split(".").pop()?.toLowerCase() ?? "bin";
+  const path = `${ownerProfileId}/${submissionId}/${file.slot}.${ext}`;
+  const { error: upErr } = await db.storage.from(BUCKET).upload(path, file.bytes, { contentType: file.contentType || "application/octet-stream", upsert: true });
+  if (upErr) throw new Error(`Upload failed for ${file.slot}: ${upErr.message}`);
+  const { error: docErr } = await db.from("documents").insert({
+    submission_id: submissionId,
+    slot: file.slot,
+    storage_path: path,
+    mime_type: file.contentType || null,
+    size_bytes: file.bytes.length,
+  });
+  if (docErr) throw new Error(`Could not record document ${file.slot}: ${docErr.message}`);
 }

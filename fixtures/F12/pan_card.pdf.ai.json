@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a company PAN card displaying PAN, company name, and date of incorporation.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAJCL3381B",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAJCL3381B"
+      },
+      "name": {
+        "value": "LAKSHMI STEEL PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "LAKSHMI STEEL PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "02/02/2018",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "02/02/2018"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:57:21.264Z",
+  "document": "F12/pan_card.pdf",
+  "input": "text layer"
+}

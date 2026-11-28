@@ -1,0 +1,36 @@
+{
+  "reading": {
+    "detected_type": "pan_card",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is explicitly labeled as a Permanent Account Number Card and contains the required PAN, name, and date fields.",
+    "gst_certificate": null,
+    "pan_card": {
+      "pan": {
+        "value": "AAKCR5205L",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "AAKCR5205L"
+      },
+      "name": {
+        "value": "RAO ELECTRICALS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "RAO ELECTRICALS PRIVATE LIMITED"
+      },
+      "date": {
+        "value": "05/09/2012",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "05/09/2012"
+      }
+    },
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:54:12.159Z",
+  "document": "F2/pan_card.pdf",
+  "input": "text layer"
+}

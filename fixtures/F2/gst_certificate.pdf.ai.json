@@ -1,0 +1,54 @@
+{
+  "reading": {
+    "detected_type": "gst_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "This is a Form GST REG-06 GST Registration Certificate.",
+    "gst_certificate": {
+      "gstin": {
+        "value": "07AAKCR5502L1Z5",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Registration Number: 07AAKCR5502L1Z5"
+      },
+      "legal_name": {
+        "value": "RAO ELECTRICALS PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "1. Legal Name RAO ELECTRICALS PRIVATE LIMITED"
+      },
+      "trade_name": {
+        "value": "RAO ELECTRICALS",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "2. Trade Name, if any RAO ELECTRICALS"
+      },
+      "constitution": {
+        "value": "Private Limited Company",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "3. Constitution of Business Private Limited Company"
+      },
+      "address": {
+        "value": "B-22, Okhla Industrial Area Phase II, New Delhi, Delhi - 110020",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "Business B-22, Okhla Industrial Area Phase II, New Delhi, Delhi -"
+      },
+      "registration_date": {
+        "value": "01/07/2017",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "5. Date of Liability 01/07/2017"
+      }
+    },
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": null,
+    "suspicious_text": []
+  },
+  "model": "gemini-3.5-flash-lite",
+  "recordedAt": "2026-11-28T15:54:09.947Z",
+  "document": "F2/gst_certificate.pdf",
+  "input": "text layer"
+}

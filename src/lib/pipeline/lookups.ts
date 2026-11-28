@@ -20,6 +20,14 @@ export const IFSC_FALLBACK: Record<string, Omit<IfscInfo, "source">> = {
   SBIN0001234: { ifsc: "SBIN0001234", bank: "State Bank of India", branch: "HAJIGANJ", city: "PATNA" },
   ICIC0000004: { ifsc: "ICIC0000004", bank: "ICICI Bank", branch: "MUMBAINARIMAN POINT", city: "GREATER BOMBAY" },
   UTIB0000006: { ifsc: "UTIB0000006", bank: "Axis Bank", branch: "CHENNAI", city: "CHENNAI" },
+  // Phase 5 fixtures (checked against Razorpay 2026-11-28)
+  KKBK0000424: { ifsc: "KKBK0000424", bank: "Kotak Mahindra Bank", branch: "KORAMANGALA", city: "BANGALORE URBAN" },
+  HDFC0000053: { ifsc: "HDFC0000053", bank: "HDFC Bank", branch: "BANGALORE - KORAMANGALAM", city: "BANGALORE URBAN" },
+  HDFC0000002: { ifsc: "HDFC0000002", bank: "HDFC Bank", branch: "MUMBAI - KHAR WEST", city: "GREATER MUMBAI" },
+  HDFC0000054: { ifsc: "HDFC0000054", bank: "HDFC Bank", branch: "ASHOK MARG C SCHEME", city: "JAIPUR" },
+  SBIN0000125: { ifsc: "SBIN0000125", bank: "State Bank of India", branch: "LUCKNOW MAIN BR.", city: "LUCKNOW" },
+  UTIB0000003: { ifsc: "UTIB0000003", bank: "Axis Bank", branch: "AHMEDABAD BRANCH", city: "AHMEDABAD" },
+  UTIB0000009: { ifsc: "UTIB0000009", bank: "Axis Bank", branch: "BANGALORE", city: "BANGALORE URBAN" },
 };
 
 export async function lookupIfsc(ifsc: string, opts: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}): Promise<IfscLookup> {

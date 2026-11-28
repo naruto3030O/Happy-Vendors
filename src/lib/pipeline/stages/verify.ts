@@ -4,7 +4,7 @@
 import { checkBusinessEmail, matchNames, nameSimilarity, normalizeCompanyName, sanitizeId } from "@/lib/validators";
 import { makeFinding } from "../findings";
 import { findInjectionText } from "../files";
-import { lookupGstRegistry, lookupIfsc, sameBank } from "../lookups";
+import { lookupGstRegistry, sameBank } from "../lookups";
 import type { Finding, PipelineContext, StageDef } from "../types";
 import { confident, emailDomain, evidenceOf, field, plural } from "./util";
 
@@ -66,7 +66,7 @@ export const registry: StageDef = {
 
     const ifsc = ctx.bank?.ifsc ?? ctx.form.bank?.ifsc;
     if (ifsc && formatOk(ctx, "bank.ifsc")) {
-      const r = await lookupIfsc(ifsc);
+      const r = await ctx.ifscLookup(ifsc);
       out.ifsc = r;
       if (r.status === "not_found") {
         findings.push(makeFinding(ctx.rules, "registry", "IFSC_NOT_FOUND", { internal: `IFSC ${ifsc} not found (Razorpay IFSC API).`, field: "bank.ifsc", actual: ifsc }));
@@ -173,6 +173,22 @@ export async function loadPartners(ctx: PipelineContext): Promise<Partner[]> {
   return (data ?? []) as Partner[];
 }
 
+/**
+ * E3: the same bank account on two different vendors → a staff-only risk flag on BOTH of them, so a
+ * reviewer also re-checks the vendor that was already approved. Vendors can't read risk_flags (RLS).
+ */
+async function flagSharedAccount(ctx: PipelineContext, others: { id: string; legal_name: string; status: string }[], code: string) {
+  const last4 = ctx.bank?.account_last4 ?? "????";
+  const me = ctx.vendor.legal_name ?? "this vendor";
+  const rows = others.flatMap((o) => [
+    { vendor_id: ctx.vendor.id, related_vendor_id: o.id, run_id: ctx.runId, code, note: `Bank account ending ${last4} is also on ${o.legal_name} (${o.status}).` },
+    { vendor_id: o.id, related_vendor_id: ctx.vendor.id, run_id: ctx.runId, code, note: `A new application from ${me} uses this vendor's bank account (ending ${last4}). Re-check before the next payment.` },
+  ]);
+  const { error } = await ctx.db.from("risk_flags").insert(rows);
+  // The finding still routes the case to a human if the flag table is missing (migration 0400 not applied).
+  if (error) console.warn(`risk_flags insert failed: ${error.message}`);
+}
+
 export const risk: StageDef = {
   key: "risk",
   label: "Risk & fraud signals",
@@ -194,6 +210,7 @@ export const risk: StageDef = {
       const approved = others.filter((v) => v.status === "approved");
       const active = others.filter((v) => !["approved", "rejected", "draft"].includes(v.status));
       signals.push({ signal: "Bank account used by another vendor", result: others.length ? `${others.length} other vendor(s)` : "no" });
+      if (others.length) await flagSharedAccount(ctx, others, approved.length ? "DUPLICATE_BANK_ACCOUNT" : "DUPLICATE_BANK_ACCOUNT_IN_PROGRESS");
       if (approved.length) {
         findings.push(
           makeFinding(ctx.rules, "risk", "DUPLICATE_BANK_ACCOUNT", {

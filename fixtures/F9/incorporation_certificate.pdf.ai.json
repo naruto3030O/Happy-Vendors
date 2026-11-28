@@ -1,0 +1,48 @@
+{
+  "reading": {
+    "detected_type": "incorporation_certificate",
+    "confidence": 1,
+    "legible": true,
+    "reason": "The document is a Certificate of Incorporation issued by the Ministry of Corporate Affairs.",
+    "gst_certificate": null,
+    "pan_card": null,
+    "cancelled_cheque": null,
+    "incorporation_certificate": {
+      "cin_or_llpin": {
+        "value": "U17299TN2013PTC091634",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "The Corporate Identity Number of the company is U17299TN2013PTC091634"
+      },
+      "company_name": {
+        "value": "KAVERI TEXTILES PRIVATE LIMITED",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "I hereby certify that KAVERI TEXTILES PRIVATE LIMITED is incorporated on this 22"
+      },
+      "incorporation_date": {
+        "value": "22 January 2013",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "January 2013 under the Companies Act, 2013 (18 of 2013) and that the company is"
+      },
+      "pan": {
+        "value": "AAKCK7742H",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "The Permanent Account Number (PAN) of the company is AAKCK7742H"
+      },
+      "registered_office": {
+        "value": "45, Anna Salai, Teynampet, Chennai, Tamil Nadu - 600018",
+        "confidence": 1,
+        "page": 1,
+        "snippet": "45, Anna Salai, Teynampet, Chennai, Tamil Nadu - 600018"
+      }
+    },
+    "suspicious_text": []
+  },
+  "model": "gemini-3.1-flash-lite",
+  "recordedAt": "2026-11-28T15:57:26.991Z",
+  "document": "F9/incorporation_certificate.pdf",
+  "input": "text layer"
+}
