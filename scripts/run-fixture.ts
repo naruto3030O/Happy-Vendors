@@ -1,25 +1,25 @@
 /**
- * Run a Section 18 fixture end to end without the UI.
- *   npm run run:fixture F1            (resets any earlier copy of this fixture vendor first)
- *   npm run run:fixture F1 -- --keep  (keep earlier copies — e.g. to test duplicate detection later)
- *   npm run run:fixture F1 -- --reset-only  (just remove earlier copies, e.g. before testing in the browser)
+ * Run Section 18 fixtures end to end on the live database, without the UI.
+ *   npm run run:fixture F1                 one fixture, real AI, every stage printed live
+ *   npm run run:fixture all                every fixture in order, then a PASS/FAIL table
+ *   npm run run:fixture F4 -- --ai=recorded   replay the recorded AI reading (no API requests)
+ *   npm run run:fixture F3b -- --reset-only   just remove earlier copies (e.g. before a browser test)
  *
- * Uses the service role (local dev only). Owner = the seeded demo vendor account.
- * Exit code 0 when the decision/recommendation match the fixture's expectation.
+ * Earlier copies of the same fixture — and of other fixtures for the same company (e.g. the Bharat
+ * Logistics variants) — are removed first, so duplicate detection (E12) doesn't fire between them.
+ * Fixtures that need an approved F1 (E3, E12) approve it first (recorded AI, if it isn't there).
+ * AI requests are paced by the provider's per-model limiter (free tier: 5/min per model). If the daily
+ * free-tier quota runs out mid-way, the remaining AI fixtures are reported as SKIP, not FAIL.
  */
-import fs from "node:fs/promises";
-import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { getFixture, initialDocuments } from "../fixtures/definitions";
+import { FIXTURES, getFixture, groupOf, type Fixture } from "../fixtures/definitions";
+import { resetFixtures, runFixture, type AiMode, type FixtureOutcome, type RunnerOptions } from "../fixtures/runner";
 import { seedReferenceData } from "../fixtures/seed-reference";
-import { createRun, runPipeline } from "../src/lib/pipeline/orchestrator";
 import type { PipelineEvent } from "../src/lib/pipeline/types";
-import { createSubmission, type Slot } from "../src/lib/submissions/service";
 
 const C = { reset: "\x1b[0m", dim: "\x1b[2m", bold: "\x1b[1m", green: "\x1b[32m", yellow: "\x1b[33m", red: "\x1b[31m", cyan: "\x1b[36m", grey: "\x1b[90m" };
 const ICON: Record<string, string> = { passed: `${C.green}✔${C.reset}`, warning: `${C.yellow}▲${C.reset}`, failed: `${C.red}✖${C.reset}`, skipped: `${C.grey}–${C.reset}` };
 const SEV: Record<string, string> = { info: C.grey, fixable: C.yellow, review: C.cyan, blocker: C.red };
-const MIME: Record<string, string> = { ".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 
 function need(name: string) {
   const v = process.env[name];
@@ -30,91 +30,124 @@ function need(name: string) {
   return v;
 }
 
+const printStages = (e: PipelineEvent) => {
+  if (e.type !== "stage_end") return;
+  console.log(`${String(e.order).padStart(2)}. ${ICON[e.status] ?? e.status} ${e.label.padEnd(26)} ${C.dim}${String(e.durationMs).padStart(6)} ms${C.reset}  ${e.summary}`);
+  for (const f of e.findings) console.log(`      ${SEV[f.severity]}${f.severity.toUpperCase().padEnd(7)}${C.reset} ${f.check_code}: ${f.internal_message.slice(0, 160)}`);
+};
+
+type Verdict = "PASS" | "FAIL" | "SKIP";
+function verdict(o: FixtureOutcome): Verdict {
+  if (o.ok) return "PASS";
+  return o.steps.some((s) => s.check.aiUnavailable) ? "SKIP" : "FAIL";
+}
+
+async function printDetail(o: FixtureOutcome, db: RunnerOptions["db"]) {
+  for (const s of o.steps) {
+    const a = s.check.actual;
+    console.log(`\n${C.bold}${s.step === "resubmit" ? "After resubmission" : "Decision"}:${C.reset} ${a.decision}   ${C.bold}AI recommendation:${C.reset} ${a.recommendation}   ${C.dim}(${(s.durationMs / 1000).toFixed(1)} s)${C.reset}`);
+    if (s.note) console.log(`  ${C.dim}${s.note}${C.reset}`);
+    const { data: d } = await db.from("run_stages").select("output").eq("run_id", s.runId).eq("key", "decision").single();
+    const out = (d?.output ?? {}) as { reasons?: string[]; assignedTo?: { full_name?: string } | null; dueAt?: string | null };
+    for (const r of out.reasons ?? []) console.log(`  ${C.dim}${r}${C.reset}`);
+    if (out.assignedTo) console.log(`  ${C.dim}Assigned to ${out.assignedTo.full_name}, due ${out.dueAt}${C.reset}`);
+    if (a.portalSubject) {
+      console.log(`${C.bold}Vendor sees:${C.reset} ${a.portalSubject}`);
+      if (a.fixItems.length) a.fixItems.forEach((i, n) => console.log(`  ${n + 1}. ${i}`));
+      else console.log(`  ${C.dim}${(a.portalBody ?? "").replace(/\n/g, "\n  ")}${C.reset}`);
+    }
+    console.log(`${C.dim}Open (reviewer/admin): http://localhost:3000/reviewer/runs/${s.runId}${C.reset}`);
+  }
+  const v = verdict(o);
+  const exp = (f: Fixture) => `${f.expect.decision}/${f.expect.recommendation}${f.resubmit ? ` → ${f.resubmit.expect.decision}/${f.resubmit.expect.recommendation}` : ""}`;
+  console.log(`\n${v === "PASS" ? C.green : v === "SKIP" ? C.yellow : C.red}${C.bold}${v}${C.reset} — expected ${exp(o.fixture)}`);
+  for (const s of o.steps) for (const p of s.check.problems) console.log(`  ${C.red}• [${s.step}] ${p}${C.reset}`);
+  if (v === "SKIP") console.log(`  ${C.yellow}The AI was unavailable (free-tier quota?). Try again later, or use --ai=recorded.${C.reset}`);
+  if (o.steps.some((s) => s.check.problems.some((p) => p.includes("risk flag")))) console.log(`  ${C.yellow}Hint: apply supabase/migrations/20261128000400_risk_flags.sql${C.reset}`);
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  const id = args.find((a) => !a.startsWith("--"));
-  if (!id) {
-    console.error("Usage: npm run run:fixture F1");
+  const target = args.find((a) => !a.startsWith("--"));
+  if (!target) {
+    console.error(`Usage: npm run run:fixture <${FIXTURES.map((f) => f.id).join("|")}|all> [-- --ai=recorded] [-- --reset-only]`);
     process.exit(1);
   }
-  const keep = args.includes("--keep");
-  const resetOnly = args.includes("--reset-only");
-  const fx = getFixture(id);
+  const ai: AiMode = args.includes("--ai=recorded") ? "recorded" : "real";
   const db = createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  need("GEMINI_API_KEY");
   need("BANK_ENCRYPTION_KEY");
-
-  console.log(`\n${C.bold}Fixture ${fx.id}${C.reset} — ${fx.title}`);
-  if (fx.wiredInPhase > 3) console.log(`${C.yellow}Note: ${fx.id} is fully wired in Phase ${fx.wiredInPhase}; running it anyway.${C.reset}`);
-
+  if (ai === "real") need("GEMINI_API_KEY");
   await seedReferenceData(db);
 
   const vendorEmail = process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test";
   const { data: owner } = await db.from("profiles").select("id").eq("email", vendorEmail).maybeSingle();
-  if (!owner) throw new Error(`Seeded vendor ${vendorEmail} not found — run "npm run seed" first.`);
+  const { data: reviewer } = await db.from("profiles").select("id").eq("role", "reviewer").limit(1).maybeSingle();
+  if (!owner || !reviewer) throw new Error(`Seeded accounts not found — run "npm run seed" (or "npm run demo:reset") first.`);
+  const base: RunnerOptions = { db, ownerId: owner.id, reviewerId: reviewer.id, ai, log: (l) => console.log(`${C.dim}${l}${C.reset}`) };
 
-  if (!keep) {
-    // Remove earlier copies of THIS fixture (same owner + GSTIN) so duplicate checks don't fire.
-    const { data: old } = await db.from("vendors").select("id").eq("owner_profile_id", owner.id).eq("gstin", fx.form.gstin);
-    for (const v of old ?? []) {
-      const { data: subs } = await db.from("submissions").select("id").eq("vendor_id", v.id);
-      for (const s of subs ?? []) {
-        const prefix = `${owner.id}/${s.id}`;
-        const { data: objs } = await db.storage.from("vendor-documents").list(prefix);
-        if (objs?.length) await db.storage.from("vendor-documents").remove(objs.map((o) => `${prefix}/${o.name}`));
-      }
-      await db.from("vendors").delete().eq("id", v.id);
+  if (args.includes("--reset-only")) {
+    const fx = getFixture(target);
+    const n = await resetFixtures(db, groupOf(fx).map((x) => x.id));
+    console.log(`Removed ${n} earlier fixture vendor(s). ${vendorEmail} can now submit ${fx.id} from the browser.`);
+    return;
+  }
+
+  if (target.toLowerCase() !== "all") {
+    const fx = getFixture(target);
+    console.log(`\n${C.bold}Fixture ${fx.id}${C.reset}${fx.edgeCase ? ` (${fx.edgeCase})` : ""} — ${fx.title}   ${C.dim}AI: ${ai}${fx.ai === "down" ? " (simulated outage)" : ""}${C.reset}\n`);
+    const out = await runFixture(fx, { ...base, onEvent: printStages });
+    await printDetail(out, db);
+    process.exitCode = verdict(out) === "FAIL" ? 2 : 0;
+    return;
+  }
+
+  // ── all
+  console.log(`\n${C.bold}Running all ${FIXTURES.length} fixtures${C.reset} ${C.dim}(AI: ${ai}; requests paced per model)${C.reset}\n`);
+  const t0 = Date.now();
+  const outcomes: FixtureOutcome[] = [];
+  for (const fx of FIXTURES) {
+    process.stdout.write(`${C.dim}${fx.id.padEnd(4)} ${fx.title.slice(0, 70)}…${C.reset}`);
+    let out: FixtureOutcome;
+    try {
+      out = await runFixture(fx, { ...base, log: undefined });
+    } catch (e) {
+      console.log(` ${C.red}ERROR ${e instanceof Error ? e.message : e}${C.reset}`);
+      continue;
     }
-    if (old?.length) console.log(`${C.dim}Reset: removed ${old.length} earlier copy(ies) of ${fx.id}.${C.reset}`);
-  }
-  if (resetOnly) {
-    console.log(`Reset done. ${vendorEmail} can now submit ${fx.id} from the browser.`);
-    process.exit(0);
+    outcomes.push(out);
+    const v = verdict(out);
+    console.log(` ${v === "PASS" ? C.green : v === "SKIP" ? C.yellow : C.red}${v}${C.reset} ${C.dim}${out.steps.map((s) => `${(s.durationMs / 1000).toFixed(1)} s`).join(" + ")}${C.reset}`);
   }
 
-  const files = await Promise.all(
-    initialDocuments(fx).map(async (d) => {
-      const p = path.join("fixtures", fx.id, d.file);
-      return { slot: d.slot as Slot, fileName: path.basename(p), bytes: new Uint8Array(await fs.readFile(p)), contentType: MIME[path.extname(p)] ?? "application/octet-stream" };
+  const rows = outcomes.flatMap((o) =>
+    o.steps.map((s, i) => {
+      const e = i === 0 ? o.fixture.expect : o.fixture.resubmit!.expect;
+      return {
+        fixture: i === 0 ? o.fixture.id : `  ↳ resubmit`,
+        edge: i === 0 ? (o.fixture.edgeCase ?? "") : "",
+        expected: `${e.decision} / ${e.recommendation}`,
+        actual: `${s.check.actual.decision} / ${s.check.actual.recommendation}`,
+        time: `${(s.durationMs / 1000).toFixed(1)} s`,
+        result: s.check.ok ? "PASS" : s.check.aiUnavailable ? "SKIP" : "FAIL",
+        why: s.check.problems.join("; "),
+      };
     }),
   );
-  console.log(`${C.dim}Submitting ${fx.form.legal_name} with ${files.length} documents: ${files.map((f) => f.slot).join(", ")}${C.reset}`);
-  const { submissionId, vendorId } = await createSubmission(db, { ownerProfileId: owner.id, form: fx.form, files });
-  const { runId } = await createRun(db, { submissionId, trigger: "submit", idempotencyKey: `fixture-${fx.id}-${Date.now()}` });
-  console.log(`${C.dim}Run ${runId}${C.reset}\n`);
-
-  const onEvent = (e: PipelineEvent) => {
-    if (e.type === "stage_end") {
-      const n = String(e.order).padStart(2);
-      console.log(`${n}. ${ICON[e.status] ?? e.status} ${e.label.padEnd(26)} ${C.dim}${String(e.durationMs).padStart(6)} ms${C.reset}  ${e.summary}`);
-      for (const f of e.findings) {
-        console.log(`      ${SEV[f.severity]}${f.severity.toUpperCase().padEnd(7)}${C.reset} ${f.check_code}: ${f.internal_message.slice(0, 160)}`);
-      }
-    }
-  };
-  const result = await runPipeline(db, runId, { onEvent });
-
-  const { data: msg } = await db.from("messages").select("subject, body").eq("run_id", runId).eq("channel", "portal").maybeSingle();
-  const decisionStage = await db.from("run_stages").select("output").eq("run_id", runId).eq("key", "decision").single();
-  const out = (decisionStage.data?.output ?? {}) as { recommendation?: string; reasons?: string[]; assignedTo?: { full_name?: string } | null; dueAt?: string | null };
-
-  console.log(`\n${C.bold}Decision:${C.reset} ${result.decision}   ${C.bold}AI recommendation:${C.reset} ${result.recommendation}   ${C.dim}(${(result.durationMs / 1000).toFixed(1)} s)${C.reset}`);
-  for (const r of out.reasons ?? []) console.log(`  ${C.dim}${r}${C.reset}`);
-  if (out.assignedTo) console.log(`  ${C.dim}Assigned to ${out.assignedTo.full_name}, due ${out.dueAt}${C.reset}`);
-  if (msg) console.log(`\n${C.bold}Vendor sees:${C.reset} ${msg.subject}\n  ${C.dim}${msg.body.replace(/\n/g, "\n  ")}${C.reset}`);
-  console.log(`\nOpen in the app (as reviewer/admin): http://localhost:3000/reviewer/runs/${runId}`);
-  console.log(`${C.dim}vendor ${vendorId} · submission ${submissionId}${C.reset}`);
-
-  const ok = result.decision === fx.expectedDecision && (!fx.expectedRecommendation || result.recommendation === fx.expectedRecommendation);
-  console.log(
-    ok
-      ? `\n${C.green}${C.bold}PASS${C.reset} — expected ${fx.expectedDecision}${fx.expectedRecommendation ? ` / ${fx.expectedRecommendation}` : ""}`
-      : `\n${C.red}${C.bold}FAIL${C.reset} — expected ${fx.expectedDecision}${fx.expectedRecommendation ? ` / ${fx.expectedRecommendation}` : ""}, got ${result.decision} / ${result.recommendation}`,
-  );
-  process.exit(ok ? 0 : 2);
+  const w = { fixture: 12, edge: 9, expected: 28, actual: 28, time: 8 };
+  console.log(`\n${C.bold}${"fixture".padEnd(w.fixture)} ${"edge".padEnd(w.edge)} ${"expected".padEnd(w.expected)} ${"actual".padEnd(w.actual)} ${"time".padEnd(w.time)} result${C.reset}`);
+  for (const r of rows) {
+    const col = r.result === "PASS" ? C.green : r.result === "SKIP" ? C.yellow : C.red;
+    console.log(`${r.fixture.padEnd(w.fixture)} ${r.edge.padEnd(w.edge)} ${r.expected.padEnd(w.expected)} ${r.actual.padEnd(w.actual)} ${r.time.padEnd(w.time)} ${col}${r.result}${C.reset}${r.why ? `  ${C.dim}${r.why.slice(0, 140)}${C.reset}` : ""}`);
+  }
+  const n = (v: string) => rows.filter((r) => r.result === v).length;
+  console.log(`\n${n("PASS")} passed, ${n("FAIL")} failed, ${n("SKIP")} skipped (AI unavailable) · ${((Date.now() - t0) / 1000).toFixed(0)} s total`);
+  if (n("SKIP")) console.log(`${C.yellow}Skipped runs hit the AI quota. Re-run later, or use --ai=recorded to check the rules without the AI.${C.reset}`);
+  process.exitCode = n("FAIL") ? 2 : 0;
 }
 
-main().catch((e) => {
-  console.error(`\n✗ ${e instanceof Error ? e.message : e}`);
-  process.exit(1);
-});
+main()
+  .catch((e) => {
+    console.error(`\n✗ ${e instanceof Error ? e.message : e}`);
+    process.exitCode = 1;
+  })
+  .finally(() => setTimeout(() => process.exit(process.exitCode ?? 0), 100));
