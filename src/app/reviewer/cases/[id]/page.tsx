@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireRole } from "@/lib/auth/session";
+import { getAppSettings } from "@/lib/config/settings-cache";
+import { currentSettings } from "@/lib/config/versions";
+import { BUCKET } from "@/lib/pipeline/stages/util";
+import { openCases } from "@/lib/review/assign";
+import { activeChecklist, applicableItems, loadTicks } from "@/lib/review/case";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { SlaCountdown } from "@/components/review/sla-countdown";
+import { CaseWorkspace, type CaseData } from "./case-workspace";
+
+export const metadata: Metadata = { title: "Case · Happy Vendors" };
+export const maxDuration = 60;
+
+/**
+ * Case view (Section 14): documents on one side with what the AI read from each (value, confidence,
+ * page, source snippet), fields + findings + checklist + decision on the other.
+ * Reads through the reviewer's own session (RLS: staff); documents via 5-minute signed URLs.
+ */
+export default async function CasePage({ params }: PageProps<"/reviewer/cases/[id]">) {
+  const me = await requireRole(["reviewer", "admin"], "/reviewer");
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data: run } = await supabase.from("runs").select("id, submission_id, status, decision, trigger, created_at, entered_review_at, due_at, sla_tier, assigned_to, config_version").eq("id", id).maybeSingle();
+  if (!run) notFound();
+  const { data: sub } = await supabase.from("submissions").select("id, vendor_id, version, form_data, submitted_at").eq("id", run.submission_id).single();
+  const vendorId = sub!.vendor_id as string;
+
+  const [{ data: vendor }, { data: bank }, { data: docs }, { data: stages }, { data: findings }, { data: flags }, { data: reviews }, { data: staff }, { data: latestSub }] = await Promise.all([
+    supabase.from("vendors").select("id, legal_name, trade_name, entity_type, gstin, pan, cin_or_llpin, address_line, city, state, pincode, contact_name, contact_email, contact_phone, status, owner_profile_id, priority_score, priority_reasons, is_strategic").eq("id", vendorId).single(),
+    supabase.from("bank_accounts").select("holder_name, ifsc, account_last4").eq("vendor_id", vendorId).maybeSingle(),
+    supabase.from("documents").select("id, slot, storage_path, mime_type, page_count, detected_type, extracted, extraction_confidence, blur_score, legible").eq("submission_id", run.submission_id).order("created_at"),
+    supabase.from("run_stages").select("key, label, status, summary, output").eq("run_id", id).order("order"),
+    supabase.from("findings").select("id, stage_key, check_code, severity, field, expected, actual, evidence, internal_message, vendor_message").eq("run_id", id).order("created_at"),
+    supabase.from("risk_flags").select("id, code, note, run_id").eq("vendor_id", vendorId).eq("resolved", false),
+    supabase.from("reviews").select("reviewer_id, decision, reason, overrode_ai, created_at").eq("run_id", id).order("created_at"),
+    supabase.from("profiles").select("id, full_name, role, is_out_of_office").in("role", ["reviewer", "admin"]),
+    supabase.from("submissions").select("id").eq("vendor_id", vendorId).order("version", { ascending: false }).limit(1).single(),
+  ]);
+  if (!vendor) notFound();
+
+  // Signed URLs (5 minutes) for the private bucket.
+  const admin = createAdminClient();
+  const urls = await Promise.all((docs ?? []).map((d) => admin.storage.from(BUCKET).createSignedUrl(d.storage_path, 300)));
+  const [checklist, ticks, isOpen, settings, live] = await Promise.all([activeChecklist(supabase), loadTicks(supabase, id), openCases(supabase), currentSettings(supabase), getAppSettings()]);
+  const stageOut = (k: string) => (stages ?? []).find((s) => s.key === k)?.output as Record<string, unknown> | undefined;
+  const decision = stageOut("decision") as { recommendation?: string; reasons?: string[]; counts?: Record<string, number> } | undefined;
+  const name = (pid: string | null) => (staff ?? []).find((s) => s.id === pid)?.full_name ?? (pid ? "—" : "Unassigned");
+
+  const data: CaseData = {
+    runId: id,
+    me: { id: me.id, role: me.role as "reviewer" | "admin", name: me.fullName ?? me.email ?? "Reviewer" },
+    isOpen: isOpen.some((c) => c.runId === id),
+    isLatest: latestSub?.id === run.submission_id,
+    ownsVendor: vendor.owner_profile_id === me.id,
+    vendor: { id: vendor.id, status: vendor.status, entityType: vendor.entity_type, legalName: vendor.legal_name ?? "—" },
+    form: (sub!.form_data ?? {}) as Record<string, unknown>,
+    bank: bank ?? null,
+    recommendation: decision?.recommendation ?? null,
+    reasons: decision?.reasons ?? [],
+    documents: (docs ?? []).map((d, i) => ({
+      id: d.id,
+      slot: d.slot,
+      mime: d.mime_type,
+      url: urls[i].data?.signedUrl ?? null,
+      pages: d.page_count,
+      detectedType: d.detected_type,
+      confidence: d.extraction_confidence,
+      fields: ((d.extracted as { fields?: Record<string, { value: string | null; confidence: number; page: number | null; snippet: string | null }> } | null)?.fields) ?? {},
+      suspicious: ((d.extracted as { suspicious_text?: string[] } | null)?.suspicious_text) ?? [],
+      blurScore: d.blur_score,
+    })),
+    findings: (findings ?? []) as CaseData["findings"],
+    bankMatch: (stageOut("bank_match") as CaseData["bankMatch"]) ?? null,
+    registry: (stageOut("registry") as Record<string, unknown>) ?? null,
+    checklist: applicableItems(checklist.items, vendor.entity_type),
+    checklistVersion: checklist.version,
+    ticks,
+    flags: flags ?? [],
+    reviews: (reviews ?? []).map((r) => ({ ...r, reviewer: name(r.reviewer_id) })),
+    staff: (staff ?? []).filter((s) => s.id !== vendor.owner_profile_id).map((s) => ({ id: s.id, name: `${s.full_name ?? "—"}${s.is_out_of_office ? " (away)" : ""}`, role: s.role })),
+    assignedTo: run.assigned_to,
+    stepUp: settings.session_policy.step_up_before_decision,
+    demoMode: live.demo_mode,
+    runStatus: run.status,
+  };
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+        <div>
+          <Link href="/reviewer" className="text-sm underline">← Queue</Link>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{vendor.legal_name}</h1>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-mono">{vendor.gstin}</span> · v{sub!.version} · {vendor.status.replace("_", " ")} · priority {vendor.priority_score} · {run.sla_tier ?? "standard"} · owner: {name(run.assigned_to)} · rules v{run.config_version ?? "?"}
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-4 text-sm">
+          <span>SLA: <SlaCountdown enteredAt={run.entered_review_at} dueAt={run.due_at} /></span>
+          <Link href={`/reviewer/runs/${id}`} className="underline">Live run view</Link>
+          <Link href={`/reviewer/runs/${id}?replay=1`} className="underline">Replay</Link>
+        </div>
+      </div>
+      <CaseWorkspace data={data} />
+    </div>
+  );
+}

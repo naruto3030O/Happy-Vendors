@@ -7,6 +7,7 @@ import {
   openReviewCases,
   pendingAgeing,
   reviewDecisions,
+  slaCompliance,
   runsOverTime,
   timeToDecision,
   topFailingChecks,
@@ -63,6 +64,7 @@ export async function loadDashboard(opts: { days?: number; chartDays?: number } 
     timeToDecision: timeToDecision(runs, reviews),
     topChecks: topFailingChecks(findings, completed),
     pending: pendingAgeing(runs, now),
+    sla: slaCompliance(runs, reviews),
     openCases,
     workload: workloadByReviewer(openCases).map((w) => ({
       ...w,

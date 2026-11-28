@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { loadDashboard } from "@/lib/dashboard/load";
+import { formatDuration } from "@/lib/dashboard/metrics";
+import { SlaSweepButton } from "./sla-sweep-button";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { RunHistoryTable } from "@/components/run-history-table";
 import {
@@ -68,11 +70,16 @@ export default async function AdminDashboard() {
         <Panel title="Pending ageing (waiting on vendor)">
           <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
         </Panel>
-        <Panel title="Reviewer workload">
+        <Panel title="Reviewer workload and SLA" action={<SlaSweepButton />}>
           <div className="mb-3 grid grid-cols-2 gap-3">
             <Stat label="Open human cases" value={d.openCases.length} />
-            <Stat label="SLA breached" value={breached} hint={breached ? "Reassign from the queue (Phase 7)" : "All within SLA"} />
+            <Stat label="SLA breached (open)" value={breached} hint={breached ? "Open the case to reassign" : "All within SLA"} />
+            <Stat label="Decided on time" value={d.sla.pct === null ? "—" : `${d.sla.pct} %`} hint={`${d.sla.onTime} of ${d.sla.decided} human decisions`} />
+            <Stat label="Avg. time in human review" value={formatDuration(d.sla.avgInReviewMs)} />
           </div>
+          {d.sla.lateByReviewer.length > 0 && (
+            <p className="mb-2 text-xs text-muted-foreground">Late decisions: {d.sla.lateByReviewer.map((l) => `${names[l.assignedTo ?? ""] ?? "Unassigned"} ${l.late}`).join(", ")}</p>
+          )}
           <ul className="grid gap-1 text-sm">
             {d.workload.map((w) => (
               <li key={w.assignedTo ?? "none"} className="flex justify-between border-t pt-1">

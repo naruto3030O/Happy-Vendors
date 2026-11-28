@@ -32,9 +32,10 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
   return (
     <div className="grid gap-6">
       <div>
-        <Link href="/reviewer/runs" className="text-sm underline">
-          ← Run history
-        </Link>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <Link href="/reviewer/runs" className="underline">← Run history</Link>
+          <Link href={`/reviewer/cases/${id}`} className="font-medium underline">Open the case (documents, checklist, decision) →</Link>
+        </div>
         <h1 className="mt-2 text-2xl font-semibold">{sub.vendors.legal_name}</h1>
         <p className="text-sm text-muted-foreground">
           <span className="font-mono">{sub.vendors.gstin}</span> · submission v{sub.version} · vendor status {sub.vendors.status.replace("_", " ")} · priority {sub.vendors.priority_score}

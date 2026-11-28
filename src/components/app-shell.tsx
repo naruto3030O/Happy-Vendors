@@ -6,6 +6,7 @@ import { signOut } from "@/app/actions/auth";
 import type { CurrentProfile } from "@/lib/auth/session";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { IdleTimer } from "@/components/idle-timer";
+import { createClient } from "@/lib/supabase/server";
 
 type NavItem = { href: string; label: string };
 
@@ -15,18 +16,33 @@ const NAV: Record<CurrentProfile["role"], NavItem[]> = {
     { href: "/vendor/apply", label: "Application form" },
   ],
   reviewer: [
-    { href: "/reviewer", label: "Review queue" },
+    { href: "/reviewer", label: "Queue" },
     { href: "/reviewer/runs", label: "Runs" },
+    { href: "/reviewer/notifications", label: "Notifications" },
   ],
   admin: [
-    { href: "/admin", label: "Admin console" },
-    { href: "/reviewer", label: "Review queue" },
+    { href: "/admin", label: "Dashboard" },
+    { href: "/reviewer", label: "Queue" },
     { href: "/reviewer/runs", label: "Runs" },
+    { href: "/admin/rules", label: "Rules" },
+    { href: "/admin/checklist", label: "Checklist" },
+    { href: "/admin/security", label: "Security" },
+    { href: "/admin/autonomy", label: "Autonomy & SLA" },
+    { href: "/admin/partners", label: "Partners" },
+    { href: "/admin/users", label: "Users" },
+    { href: "/admin/audit", label: "Audit log" },
+    { href: "/reviewer/notifications", label: "Notifications" },
   ],
 };
 
 export async function AppShell({ profile, children }: { profile: CurrentProfile; children: ReactNode }) {
   const { session_policy } = await getAppSettings();
+  let unread = 0;
+  if (profile.role !== "vendor") {
+    const supabase = await createClient(); // RLS: your own notifications
+    const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", profile.id).is("read_at", null);
+    unread = count ?? 0;
+  }
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b bg-background">
@@ -36,6 +52,7 @@ export async function AppShell({ profile, children }: { profile: CurrentProfile;
             {NAV[profile.role].map((item) => (
               <Link key={item.href} href={item.href} className="text-muted-foreground hover:text-foreground">
                 {item.label}
+                {item.href === "/reviewer/notifications" && unread > 0 && <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{unread}<span className="sr-only"> unread</span></span>}
               </Link>
             ))}
           </nav>

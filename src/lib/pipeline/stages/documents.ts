@@ -3,7 +3,7 @@
  * The AI is used ONLY in classify/extract (one combined read per document) and only to read.
  */
 import { PDFDocument } from "pdf-lib";
-import { KEY_FIELDS, isExtractable, readDocument, storedReadingFor } from "@/lib/ai";
+import { KEY_FIELDS, isExtractable, readDocument, storedReadingFor, type StoredReading } from "@/lib/ai";
 import { makeFinding } from "../findings";
 import { inspectImage, inspectPdf, isEncryptedPdf, sha256Hex, sniffMime } from "../files";
 import type { Finding, StageDef } from "../types";
@@ -237,6 +237,12 @@ export const classify: StageDef = {
           d.extraction = r.extraction;
           d.aiModel = `${r.meta.model} · ${r.meta.latencyMs} ms · ${plural(r.meta.attempts, "attempt")} · ${d.aiText !== undefined ? "text layer" : "image"}`;
           d.aiFallbacks = r.meta.fallbacks;
+          // Keep the reading with the exact bytes it came from: a re-run of this case reuses it
+          // (no second AI call for the same file); a changed file has a different sha256 and is read again.
+          if (d.sha256) {
+            const stored: StoredReading = { sha256: d.sha256, reading: r.reading, model: r.meta.model, latencyMs: r.meta.latencyMs, readAt: ctx.now().toISOString(), input: d.aiText !== undefined ? "text layer" : "image" };
+            await ctx.db.from("documents").update({ ai_reading: stored }).eq("id", d.row.id);
+          }
         } catch (e) {
           d.aiError = e instanceof Error ? e.message : String(e);
         }

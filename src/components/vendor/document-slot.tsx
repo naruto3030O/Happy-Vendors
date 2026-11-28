@@ -152,7 +152,7 @@ export function DocumentSlotCard({
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" onClick={() => { setPhase({ kind: "idle" }); camRef.current?.click(); }}>Retake photo</Button>
               <Button type="button" size="sm" variant="outline" onClick={() => { setPhase({ kind: "idle" }); fileRef.current?.click(); }}>Choose another file</Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => void upload(phase.prepared)}>Use it anyway</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => void upload(phase.prepared)}>Use this photo anyway</Button>
             </div>
           </div>
         )}

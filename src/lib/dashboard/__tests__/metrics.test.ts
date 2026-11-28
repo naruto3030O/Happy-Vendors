@@ -187,3 +187,20 @@ describe("formatDuration", () => {
     expect(formatDuration(null)).toBe("—");
   });
 });
+
+describe("SLA compliance (Section 7.1)", () => {
+  it("on-time share, late decisions per reviewer and average time in human review", async () => {
+    const { slaCompliance } = await import("../metrics");
+    const run = (id: string, entered: string, due: string, who: string) =>
+      ({ id, status: "completed", decision: "needs_review", trigger: "submit", created_at: entered, started_at: entered, finished_at: entered, duration_ms: 1, entered_review_at: entered, due_at: due, sla_tier: "standard", assigned_to: who, vendor: { id, legal_name: id, gstin: "", status: "approved", priority_score: 0, is_strategic: false } }) as never;
+    const runs = [run("a", "2026-11-28T00:00:00Z", "2026-11-28T10:00:00Z", "priya"), run("b", "2026-11-28T00:00:00Z", "2026-11-28T10:00:00Z", "priya"), run("c", "2026-11-28T00:00:00Z", "2026-11-28T10:00:00Z", "ravi")];
+    const reviews = new Map([
+      ["a", { run_id: "a", decision: "approved" as const, created_at: "2026-11-28T02:00:00Z" }],
+      ["b", { run_id: "b", decision: "rejected" as const, created_at: "2026-11-28T12:00:00Z" }],
+    ]);
+    const s = slaCompliance(runs, reviews);
+    expect([s.decided, s.onTime, s.pct]).toEqual([2, 1, 50]);
+    expect(s.avgInReviewMs).toBe(7 * 3_600_000);
+    expect(s.lateByReviewer).toEqual([{ assignedTo: "priya", late: 1 }]);
+  });
+});

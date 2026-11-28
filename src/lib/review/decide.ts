@@ -13,7 +13,16 @@ export type HumanDecision = "approved" | "rejected" | "pending";
 
 export async function recordHumanDecision(
   db: Db,
-  input: { runId: string; reviewerId: string; decision: HumanDecision; reason: string; now?: Date },
+  input: {
+    runId: string;
+    reviewerId: string;
+    reviewerRole?: "reviewer" | "admin";
+    decision: HumanDecision;
+    reason: string;
+    /** The ticks the reviewer actually made; omitted only by demo:reset (seeding F1 as approved). */
+    checklist?: Record<string, { checked: boolean; by: string; at: string }>;
+    now?: Date;
+  },
 ): Promise<{ reviewId: string; overrodeAi: boolean }> {
   const now = (input.now ?? new Date()).toISOString();
   const { data: run } = await db.from("runs").select("id, submission_id, decision").eq("id", input.runId).single();
@@ -24,7 +33,7 @@ export async function recordHumanDecision(
   const expected = { approve: "approved", reject: "rejected", request_info: "pending" }[recommendation ?? ""];
   const overrodeAi = !!expected && expected !== input.decision;
 
-  const checklist = Object.fromEntries(DEFAULT_CHECKLIST.map((i) => [i.key, { checked: true, by: input.reviewerId, at: now }]));
+  const checklist = input.checklist ?? Object.fromEntries(DEFAULT_CHECKLIST.map((i) => [i.key, { checked: true, by: input.reviewerId, at: now }]));
   const { data: review, error } = await db
     .from("reviews")
     .insert({ run_id: input.runId, reviewer_id: input.reviewerId, checklist, decision: input.decision, reason: input.reason, overrode_ai: overrodeAi, created_at: now })
@@ -39,7 +48,7 @@ export async function recordHumanDecision(
   await deliverVendorMessage(db, { vendorId: sub!.vendor_id, runId: input.runId, msg, now: input.now });
   await db.from("audit_log").insert({
     actor_id: input.reviewerId,
-    actor_role: "reviewer",
+    actor_role: input.reviewerRole ?? "reviewer",
     action: `review.${input.decision}`,
     entity: "run",
     entity_id: input.runId,

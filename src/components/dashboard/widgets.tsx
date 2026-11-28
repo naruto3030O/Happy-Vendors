@@ -331,7 +331,7 @@ export function OpenCasesTable({ cases, names, now, empty = "Nothing waiting for
             return (
               <tr key={c.runId} className="border-t">
                 <td className="py-1.5 pr-2">
-                  <Link href={`/reviewer/runs/${c.runId}`} className="underline-offset-2 hover:underline">
+                  <Link href={`/reviewer/cases/${c.runId}`} className="underline-offset-2 hover:underline">
                     {c.legalName}
                   </Link>
                 </td>

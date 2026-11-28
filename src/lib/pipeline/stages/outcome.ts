@@ -4,6 +4,8 @@
 import { sanitizeId, yearsInBusinessFromCin } from "@/lib/validators";
 import { decide, type DecisionResult } from "../decision";
 import { deliverVendorMessage } from "@/lib/email/vendor-message";
+import { pickReviewer } from "@/lib/review/assign";
+import { istDeadline, notifyStaff } from "@/lib/review/notify";
 import type { Finding, PipelineContext, StageDef } from "../types";
 import { emailDomain } from "./util";
 import { loadPartners } from "./verify";
@@ -86,30 +88,6 @@ export const priority: StageDef = {
 
 // ───────────────────────────────────────────────────────────── 13. decision
 
-/** Active reviewer with the fewest open cases (skip out-of-office; never the vendor's own account). */
-async function pickReviewer(ctx: PipelineContext): Promise<{ id: string; full_name: string | null } | null> {
-  const { data: staff } = await ctx.db
-    .from("profiles")
-    .select("id, full_name, role, is_out_of_office")
-    .in("role", ["reviewer", "admin"])
-    .eq("is_out_of_office", false);
-  const candidates = (staff ?? []).filter((s) => s.id !== ctx.vendor.owner_profile_id);
-  const pool = candidates.some((s) => s.role === "reviewer") ? candidates.filter((s) => s.role === "reviewer") : candidates;
-  if (!pool.length) return null;
-  const loads = await Promise.all(
-    pool.map(async (s) => {
-      const { count } = await ctx.db
-        .from("runs")
-        .select("id", { count: "exact", head: true })
-        .eq("assigned_to", s.id)
-        .eq("decision", "needs_review");
-      return { s, open: count ?? 0 };
-    }),
-  );
-  loads.sort((a, b) => a.open - b.open || String(a.s.full_name).localeCompare(String(b.s.full_name)));
-  return { id: loads[0].s.id, full_name: loads[0].s.full_name };
-}
-
 export const decision: StageDef = {
   key: "decision",
   label: "Decision",
@@ -123,7 +101,8 @@ export const decision: StageDef = {
     let dueAt: Date | null = null;
 
     if (d.needsHuman) {
-      assignee = await pickReviewer(ctx);
+      // Least-loaded active reviewer by OPEN cases; never the vendor's own account (Section 7.1, 13).
+      assignee = await pickReviewer(ctx.db, { exclude: [ctx.vendor.owner_profile_id] });
       dueAt = new Date(now.getTime() + ctx.settings.sla_hours[tier] * 3_600_000);
       Object.assign(runUpdate, {
         entered_review_at: now.toISOString(),
@@ -134,6 +113,21 @@ export const decision: StageDef = {
     }
     await ctx.db.from("runs").update(runUpdate).eq("id", ctx.runId);
     await ctx.db.from("vendors").update({ status: d.vendorStatus }).eq("id", ctx.vendor.id);
+    if (assignee) {
+      const name = String(ctx.vendor.legal_name ?? ctx.form.legal_name ?? "A vendor");
+      await notifyStaff(
+        ctx.db,
+        {
+          recipientId: assignee.id,
+          runId: ctx.runId,
+          type: "assigned",
+          title: `Action required: ${name} needs your review — due by ${istDeadline(dueAt!.toISOString())}`,
+          body: `${name} is waiting for your review (${d.recommendation === "reject" ? "AI recommends reject — your confirmation is needed before the vendor is told" : d.recommendation === "approve" ? "AI recommends approve" : "needs a human decision"}). Due by ${istDeadline(dueAt!.toISOString())}.`,
+          link: `/reviewer/cases/${ctx.runId}`,
+        },
+        now,
+      );
+    }
 
     const label: Record<string, string> = {
       approve: "AI recommends APPROVE",

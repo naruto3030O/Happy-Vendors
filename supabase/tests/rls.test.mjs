@@ -127,6 +127,20 @@ await expect("vendor cannot write the stored AI reading of their own document", 
   await db.query(`update vendors set status = 'draft' where owner_profile_id = $1`, [ids.vendor]);
   return as("vendor", `insert into documents (submission_id, slot, storage_path, ai_reading) values ($1, 'gst_certificate', 'x', '{"forged":true}') returning ai_reading`, [s]);
 }, true, r => r.rows.length === 1 && r.rows[0].ai_reading === null);
+await expect("vendor cannot see review progress (checklist ticks)", async () => {
+  const r = (await db.query(`select id from runs limit 1`)).rows[0].id;
+  await db.query(`insert into review_progress (run_id, checklist) values ($1, '{"x":{"checked":true}}')`, [r]);
+  return as("vendor", `select * from review_progress`);
+}, true, r => r.rows.length === 0);
+await expect("reviewer can tick the checklist", () => as("reviewer", `update review_progress set checklist = '{}' returning run_id`), true, r => r.rows.length === 1);
+await expect("reviewer cannot write settings history", () =>
+  as("reviewer", `insert into config_versions (kind, version, data) values ('settings', 1, '{}')`), false);
+await expect("admin can write settings history", () =>
+  as("admin", `insert into config_versions (kind, version, data) values ('settings', 1, '{}') returning version`), true);
+await expect("daily digest at most once per reviewer per day", async () => {
+  await db.query(`insert into notifications (recipient_id, type, channel, digest_date) values ($1, 'daily_digest', 'email', '2026-11-29')`, [ids.reviewer]);
+  return db.query(`insert into notifications (recipient_id, type, channel, digest_date) values ($1, 'daily_digest', 'email', '2026-11-29')`, [ids.reviewer]);
+}, false);
 await expect("every published table has RLS enabled", () =>
   db.query(`select c.relname from pg_publication_tables p join pg_class c on c.relname = p.tablename and c.relnamespace = 'public'::regnamespace
             where p.pubname = 'supabase_realtime' and not c.relrowsecurity`),

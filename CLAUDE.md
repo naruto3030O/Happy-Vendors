@@ -619,6 +619,36 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - IFSC → bank + branch through the same Razorpay lookup as the pipeline.
     - PIN code → city/state through the public India Post API, with an offline table of the fixture PIN codes.
     - A miss only means no autofill.
+42. **Open case.** The latest run of a vendor whose status is `needs_review` and that has entered review.
+    - The queue, assignment load, the SLA job and decisions all use this one definition (`openCases`).
+    - `runs.decision` keeps the engine's result. The human decision lives in `reviews` and in the vendor's status.
+43. **Assignment.**
+    - Cases go to the active reviewer with the fewest *open* cases. Admins get them only when no reviewer is available. Never the vendor's own account.
+    - "Out of office" moves that reviewer's open cases at once, and the SLA job also picks up anything unassigned.
+    - Only an admin can reassign by hand.
+44. **SLA ladder.**
+    - Based on the share of the window elapsed: ≥ 50 % reminder to the owner, ≥ 80 % urgent to the owner, ≥ 100 % escalation to every admin, plus a `sla.breached` audit entry.
+    - Only the highest level reached is sent. Lower levels it jumped over are stored as "superseded", so a late 50 % reminder can't arrive after "urgent".
+    - Duplicates are impossible: the database is unique on (run, recipient, type), and on (recipient, IST day) for the 09:30 IST digest.
+    - Urgent and escalation can't be muted.
+    - `/api/cron/sla` is protected by `CRON_SECRET`; `vercel.json` schedules it every 15 minutes.
+    - Vercel's Hobby plan only runs daily crons, so a free deployment needs Supabase pg_cron or an external pinger calling the URL.
+45. **Decisions.**
+    - Approve needs every required checklist item that applies to the vendor's business type. Ticks are saved one by one in `review_progress`.
+    - A reason is required when overriding the AI and for every rejection.
+    - Approving against an AI "reject" (a blocker) needs an admin. Nobody reviews a vendor they own.
+    - Step-up: with it enabled, the password is re-checked on a throwaway session revoked at once (`scope: local`), so the browser session is untouched. Failures are audited.
+    - "Request info" adds staff-written `REVIEWER_REQUEST` fixable findings for the picked fields or slots. The vendor's fix list and `fixScope` use them like any other fixable finding.
+46. **Re-run.**
+    - A re-run (whole run, `manual_rerun`) reuses the stored AI reading of every document whose bytes are unchanged; the classify stage now stores its reading too. So re-running is cheap, and every deterministic stage is repeated.
+    - Documents whose reading failed (E13) are read again. "Re-read with AI" clears the stored readings first.
+    - A separate "re-run one stage" was not built: given stored readings, re-running one stage gives the same result as re-running all of them.
+47. **Configuration versions.**
+    - Rules and checklist: a new row per save, one active. Settings (security, autonomy, SLA, demo mode) and strategic partners: live tables plus a full snapshot per save in `config_versions`. The first save records the previous state as v1.
+    - "Restore" saves an old version as a new one.
+    - Every editor shows a diff before saving and validates with the same Zod schema on the server.
+    - User role changes go through `app_metadata` and are audited. The last admin can't be demoted.
+48. **Someone else is reviewing:** Supabase Realtime presence on channel `case-<run id>`. No table.
 
 ---
 
@@ -747,6 +777,53 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
   - email retries and skips
   - session policy and banners
 
-### ⏭ Next — Phase 7: Reviewer + admin
+### ✅ Phase 7 — Reviewer + admin (done 2026-11-29)
 
-Priority queue, auto-assignment, SLA deadlines and the 15-minute cron with reminder/escalation emails (E15), case view with checklist enforcement and step-up auth, settings pages with versioning (rules, checklist, security, autonomy, strategic partners), audit log viewer.
+- **Before Phase 7 (demo fixes):**
+  - The blurry-photo prompt offers "Use this photo anyway".
+  - E9 is proven through the real wizard path (test): the cheque in the GST slot is flagged at upload, still submittable, and comes back as a fix item, with zero extra AI calls.
+- **Queue** `/reviewer`:
+  - Open cases by live priority (pipeline score with waiting-time points recomputed now). Each row can expand to show why it is prioritised.
+  - Shows the AI recommendation, tier, owner and a live SLA countdown; breached rows are highlighted.
+  - Filters: all / mine / unassigned, tier, at risk / breached, waiting > 24 h / 48 h.
+- **Case view** `/reviewer/cases/[id]` (Assumptions 42–48):
+  - Documents in tabs through 5-minute signed URLs (PDF or photo), each with what the AI read: value, confidence, page, and the source snippet with the value highlighted. Text that tries to instruct the AI is listed.
+  - "Typed vs documents" table with ✔/✖ per value, and the name-match score with raw and normalised names.
+  - Findings with expected vs actual, evidence, and what the vendor sees.
+  - Checklist from the admin config, filtered by business type and saved per tick (who and when).
+  - Decision panel: approve / reject / request info; reason rules; step-up password; the blocker note.
+  - "Someone else is reviewing" warning; admin-only "show full account number" (audited).
+  - Actions: re-run, re-run with fresh AI reads, admin reassign, demo "55 % / 85 % / breach".
+- **Section 7.1:**
+  - Assignment at decision time with an "Action required … due by …" notification.
+  - `slaSweep` + `/api/cron/sla` + `vercel.json`: reminders at 50 %, urgent at 80 %, breach escalation to admins, out-of-office redistribution, 09:30 IST digest, no duplicates.
+  - In-app inbox `/reviewer/notifications` with an unread badge in the nav, and availability settings (out of office, mute non-urgent).
+  - "Run SLA check now" on the admin dashboard.
+- **Admin:**
+  - Rules editor: name-match bands, quality and AI thresholds, required documents grid, severity per check, pending expiry, brands and free-mail lists, plus full JSON.
+  - Checklist builder: add, remove, reorder, required, applies-to business types.
+  - Security (idle 15/30/60, re-login, step-up, staff domain); Autonomy + SLA hours + demo mode; Strategic partners; Users (role, out of office, add staff).
+  - Every editor: diff before save, "affects new runs only", version history with per-version diff and restore.
+  - Audit log viewer with filters and a CSV export (formula-safe, and the export itself is audited).
+  - Dashboard adds SLA compliance %, late decisions by reviewer, and average time in human review.
+- **Migration** `20261128000600_review_workspace.sql`: notification text and email status plus the digest-once index, `review_progress`, `config_versions`.
+- **Tests:** 220 Vitest tests and 35 RLS checks. New coverage:
+  - assignment notification
+  - checklist gate
+  - step-up
+  - E1 blocker confirmation (vendor told only generic wording)
+  - admin-only blocker override
+  - override reason
+  - separation of duties
+  - request info → fix list
+  - re-run reuse
+  - the full SLA ladder, including the superseded jump
+  - out-of-office redistribution
+  - digest once per day
+  - config versions, restore and diff
+  - SLA compliance
+- **Not built** (noted for later): vendor reminders at day 3/7 and expiry of pending applications at day 14 (Section 7); keyboard shortcuts in the case view (Section 16, Phase 8).
+
+### ⏭ Next — Phase 8: UI/UX pass
+
+Design system screen by screen, the remaining Section 16 micro-interactions (case-view keyboard shortcuts, loading skeletons), then Phase 9 hardening and deploy.

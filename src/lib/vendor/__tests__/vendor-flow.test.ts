@@ -38,6 +38,7 @@ class ContentAI implements DocumentAIProvider {
   readonly name = "content-recorded";
   readonly model = "recorded";
   calls = 0;
+  private images = 0;
   constructor(private readonly recs: Recording[]) {}
   async extract(req: ExtractRequest): Promise<ExtractResponse> {
     this.calls++;
@@ -48,7 +49,8 @@ class ContentAI implements DocumentAIProvider {
       return f?.cin_or_llpin?.value ?? f?.gstin?.value ?? f?.pan?.value ?? null;
     };
     const byKey = [...this.recs].sort((x, y) => (key(y)?.length ?? 0) - (key(x)?.length ?? 0)); // CIN > GSTIN > PAN (certificates also print the PAN)
-    const hit = text ? byKey.find((r) => r.input === "text layer" && key(r) && text.includes(key(r)!)) : this.recs.find((r) => r.input === "image");
+    // Images (photos) are matched in the order they were uploaded.
+    const hit = text ? byKey.find((r) => r.input === "text layer" && key(r) && text.includes(key(r)!)) : this.recs.filter((r) => r.input === "image")[this.images++];
     if (!hit) throw Object.assign(new Error("no recording for this content"), { status: 400 });
     return { text: JSON.stringify(hit.reading), model: "recorded", latencyMs: 1 };
   }
@@ -240,6 +242,31 @@ describe("draft → submit → pipeline (F1 through the wizard)", () => {
     await expect(attachDocument(db, OWNER, rules, { slot: "gst_certificate", path: p })).rejects.toThrow("This PDF is password-protected. Please upload an unlocked copy.");
     await expect(attachDocument(db, OWNER, rules, { slot: "gst_certificate", path: `someone-else/${draft.submissionId}/x.pdf` })).rejects.toThrow("can't be used");
   });
+});
+
+describe("E9 from the browser: a cheque uploaded in the GST-certificate slot", () => {
+  it("is flagged at upload, can still be submitted, and comes back as a fix item", async () => {
+    const fx = getFixture("F13");
+    const draft = await ensureDraft(db, OWNER);
+    const v = fx.form;
+    await saveDraft(db, OWNER, {
+      values: { ...f1Values(), legal_name: v.legal_name, trade_name: v.trade_name, gstin: v.gstin, pan: v.pan, cin_or_llpin: v.cin_or_llpin, address_line: v.address_line, city: v.city, state: v.state, pincode: v.pincode, contact_name: v.contact_name, contact_email: v.contact_email, contact_phone: v.contact_phone, "bank.holder_name": v.bank.holder_name, "bank.ifsc": v.bank.ifsc },
+      account: { number: v.bank.account_number, confirm: v.bank.account_number },
+    });
+    const ai = new ContentAI(fx.documents.map((d) => rec(d.path)));
+    const warnings: (string | null)[] = [];
+    for (const doc of fx.documents) {
+      const d = await attachDocument(db, OWNER, rules, { slot: doc.slot as DocumentSlot, path: await browserUpload(draft.submissionId, doc.slot as DocumentSlot, doc.path) });
+      warnings.push((await readDocumentForPrefill(db, ai, OWNER, rules, d.id)).prefill?.wrongSlot ?? null);
+    }
+    expect(warnings[0]).toBe("This looks like a cancelled cheque, not a GST certificate. Please upload your GST certificate here.");
+    expect(warnings.slice(1)).toEqual([null, null, null]);
+    const { runId } = await submitDraft(db, OWNER, rules, { idempotencyKey: "e9" });
+    await runPipeline(db, runId, { ai: new FailingAI(), ifscLookup: offlineIfscLookup }); // every reading reused
+    expect(mem.rows("vendors")[0].status).toBe("pending");
+    const view = (await getFixView(db, OWNER))!;
+    expect(view.items.map((i) => [i.id, i.message])).toEqual([["doc:gst_certificate", "The file in 'GST certificate' looks like a cancelled cheque. Please upload your GST certificate."]]);
+  }, 60_000);
 });
 
 describe("one draft per account", () => {

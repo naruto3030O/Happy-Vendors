@@ -44,7 +44,7 @@ export async function getFixView(db: Db, ownerId: string): Promise<FixView | nul
   const allowedSlots = [...scope.slots].filter((s): s is DocumentSlot => (DOCUMENT_SLOTS as readonly string[]).includes(s));
 
   const { data: msg } = scope.runId
-    ? await db.from("messages").select("subject, items").eq("vendor_id", vendor.id).eq("run_id", scope.runId).eq("channel", "portal").order("sent_at", { ascending: false }).limit(1).maybeSingle()
+    ? await db.from("messages").select("subject, items").eq("vendor_id", vendor.id).eq("run_id", scope.runId).eq("channel", "portal").order("sent_at", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
   const rawItems = ((msg?.items ?? []) as { field?: string | null; slot?: string | null; message?: string }[]).filter((i) => i.message);
   const items: FixItem[] = rawItems.map((i, n) => {

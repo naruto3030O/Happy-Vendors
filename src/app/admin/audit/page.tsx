@@ -1,0 +1,101 @@
+import Link from "next/link";
+import { requireRole } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { queryAudit } from "@/lib/audit/query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Panel } from "@/components/dashboard/widgets";
+
+const ist = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+const ENTITIES = ["run", "vendor", "config", "auth", "profile", "database", "audit_log", "system"];
+
+/** Audit log viewer (Section 14): append-only, filterable, CSV export. */
+export default async function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
+  await requireRole(["admin"], "/admin/audit");
+  const sp = await searchParams;
+  const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const f = { action: str("action"), entity: str("entity"), actor: str("actor"), from: str("from"), to: str("to") };
+  const supabase = await createClient();
+  const [rows, { data: people }] = await Promise.all([queryAudit(supabase, f, 300), supabase.from("profiles").select("id, full_name, email")]);
+  const who = (id: string | null) => {
+    if (!id) return "system";
+    const p = (people ?? []).find((x) => x.id === id);
+    return p?.full_name ?? p?.email ?? id.slice(0, 8);
+  };
+  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+          <p className="text-sm text-muted-foreground">Append-only: nobody, including admins, can edit or delete entries. Times in IST.</p>
+        </div>
+        <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="ml-auto text-sm underline">Export CSV (these filters)</a>
+      </div>
+      <form className="grid gap-2 sm:grid-cols-6" method="get">
+        <Input name="action" placeholder="Action starts with… e.g. review. / rules. / auth." defaultValue={f.action} className="sm:col-span-2" aria-label="Action starts with" />
+        <select name="entity" defaultValue={f.entity ?? ""} aria-label="Entity" className="h-9 rounded-md border bg-transparent px-2 text-sm">
+          <option value="">Any entity</option>
+          {ENTITIES.map((e) => (
+            <option key={e} value={e}>{e}</option>
+          ))}
+        </select>
+        <select name="actor" defaultValue={f.actor ?? ""} aria-label="Who" className="h-9 rounded-md border bg-transparent px-2 text-sm">
+          <option value="">Anyone</option>
+          {(people ?? []).map((p) => (
+            <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>
+          ))}
+        </select>
+        <Input name="from" type="date" defaultValue={f.from} aria-label="From (IST)" />
+        <Input name="to" type="date" defaultValue={f.to} aria-label="To (IST)" />
+        <div className="flex items-center gap-3 sm:col-span-6">
+          <Button type="submit" size="sm">Filter</Button>
+          <Link href="/admin/audit" className="text-sm underline">Clear</Link>
+        </div>
+      </form>
+      <Panel title={`Entries (${rows.length}${rows.length === 300 ? "+, newest first" : ""})`}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="py-1 pr-2 font-medium">When (IST)</th>
+                <th className="py-1 pr-2 font-medium">Who</th>
+                <th className="py-1 pr-2 font-medium">Action</th>
+                <th className="py-1 pr-2 font-medium">Entity</th>
+                <th className="py-1 font-medium">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t align-top">
+                  <td className="whitespace-nowrap py-1 pr-2">{ist(r.at)}</td>
+                  <td className="py-1 pr-2">
+                    {who(r.actor_id)} <span className="text-xs text-muted-foreground">{r.actor_role}</span>
+                  </td>
+                  <td className="py-1 pr-2 font-mono text-xs">{r.action}</td>
+                  <td className="py-1 pr-2 text-xs">
+                    {r.entity}
+                    {r.entity_id ? (
+                      <>
+                        {" · "}
+                        {r.entity === "run" ? <Link className="underline" href={`/reviewer/cases/${r.entity_id}`}>{String(r.entity_id).slice(0, 8)}</Link> : String(r.entity_id).slice(0, 8)}
+                      </>
+                    ) : null}
+                  </td>
+                  <td className="py-1 text-xs">
+                    <details>
+                      <summary className="cursor-pointer text-muted-foreground">before / after</summary>
+                      <pre className="max-w-xl overflow-auto whitespace-pre-wrap">{JSON.stringify({ before: r.before, after: r.after }, null, 1)}</pre>
+                    </details>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </div>
+  );
+}

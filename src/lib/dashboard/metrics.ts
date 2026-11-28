@@ -260,6 +260,32 @@ export function workloadByReviewer(cases: OpenCase[]) {
   return [...m.entries()].map(([assignedTo, v]) => ({ assignedTo, ...v })).sort((a, b) => b.open - a.open);
 }
 
+/**
+ * Section 7.1 metrics: of the human decisions made, how many were on time (decided at or before the
+ * case's due_at), late decisions per reviewer, and the average time cases spent in human review.
+ */
+export function slaCompliance(runs: RunRec[], reviews: Map<string, ReviewRec>) {
+  let decided = 0;
+  let onTime = 0;
+  let inReviewMs = 0;
+  const lateBy = new Map<string | null, number>();
+  for (const r of runs) {
+    const rev = reviews.get(r.id);
+    if (!rev || !r.entered_review_at) continue;
+    decided++;
+    inReviewMs += Math.max(0, new Date(rev.created_at).getTime() - new Date(r.entered_review_at).getTime());
+    if (!r.due_at || rev.created_at <= r.due_at) onTime++;
+    else lateBy.set(r.assigned_to, (lateBy.get(r.assigned_to) ?? 0) + 1);
+  }
+  return {
+    decided,
+    onTime,
+    pct: decided ? Math.round((onTime / decided) * 100) : null,
+    avgInReviewMs: decided ? inReviewMs / decided : null,
+    lateByReviewer: [...lateBy.entries()].map(([assignedTo, late]) => ({ assignedTo, late })).sort((a, b) => b.late - a.late),
+  };
+}
+
 // ───────────────────────────────────────────────────────────── formatting
 
 export function formatDuration(ms: number | null | undefined): string {

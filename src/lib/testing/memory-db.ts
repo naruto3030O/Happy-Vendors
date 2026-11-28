@@ -27,9 +27,20 @@ const DEFAULTS: Record<string, () => Row> = {
 const CASCADE: Record<string, [string, string][]> = {
   vendors: [["bank_accounts", "vendor_id"], ["submissions", "vendor_id"], ["messages", "vendor_id"], ["risk_flags", "vendor_id"]],
   submissions: [["documents", "submission_id"], ["runs", "submission_id"]],
-  runs: [["run_stages", "run_id"], ["findings", "run_id"], ["reviews", "run_id"], ["notifications", "run_id"]],
+  runs: [["run_stages", "run_id"], ["findings", "run_id"], ["reviews", "run_id"], ["notifications", "run_id"], ["review_progress", "run_id"]],
 };
-const UNIQUE: Record<string, string[]> = { runs: ["idempotency_key"], gst_registry_mock: ["gstin"], strategic_partners: ["gstin"], settings: ["key"] };
+/** Unique keys; "a,b" is a composite key (skipped when any part is null, as in Postgres). */
+const UNIQUE: Record<string, string[]> = {
+  runs: ["idempotency_key"],
+  gst_registry_mock: ["gstin"],
+  strategic_partners: ["gstin"],
+  settings: ["key"],
+  notifications: ["run_id,recipient_id,type", "recipient_id,digest_date"],
+  review_progress: ["run_id"],
+  config_versions: ["kind,version"],
+  rules_config: ["version"],
+  checklist_config: ["version"],
+};
 
 export class MemoryDb {
   readonly tables = new Map<string, Row[]>();
@@ -105,6 +116,7 @@ class Query implements PromiseLike<Result> {
   private headOnly = false;
   private mode: "many" | "single" | "maybe" = "many";
   private onConflict?: string;
+  private ignoreDup = false;
 
   constructor(
     private readonly db: MemoryDb,
@@ -123,7 +135,8 @@ class Query implements PromiseLike<Result> {
     this.payload = Array.isArray(rows) ? rows : [rows];
     return this;
   }
-  upsert(rows: Row | Row[], opts?: { onConflict?: string }) {
+  upsert(rows: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
+    this.ignoreDup = !!opts?.ignoreDuplicates;
     this.op = "upsert";
     this.payload = Array.isArray(rows) ? rows : [rows];
     this.onConflict = opts?.onConflict;
@@ -266,16 +279,20 @@ class Query implements PromiseLike<Result> {
         for (const p of this.payload) {
           if (this.op === "upsert") {
             const key = this.onConflict ?? "id";
-            const existing = table.find((r) => r[key] === p[key]);
+            const keys = key.split(",").map((k) => k.trim());
+            const existing = table.find((r) => keys.every((k) => r[k] === p[k]));
             if (existing) {
+              if (this.ignoreDup) continue;
               Object.assign(existing, p);
               inserted.push(existing);
               continue;
             }
           }
           for (const u of UNIQUE[this.table] ?? []) {
-            if (p[u] !== null && p[u] !== undefined && table.some((r) => r[u] === p[u])) {
-              return { data: null, error: { message: `duplicate key value violates unique constraint on ${this.table}.${u}`, code: "23505" } };
+            const cols = u.split(",");
+            if (cols.some((c) => p[c] === null || p[c] === undefined)) continue;
+            if (table.some((r) => cols.every((c) => r[c] === p[c]))) {
+              return { data: null, error: { message: `duplicate key value violates unique constraint on ${this.table}(${u})`, code: "23505" } };
             }
           }
           const row: Row = { id: randomUUID(), created_at: this.db.stamp(), ...(DEFAULTS[this.table]?.() ?? {}), ...p };
