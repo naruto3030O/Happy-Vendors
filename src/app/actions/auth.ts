@@ -165,7 +165,7 @@ export async function demoSignIn(formData: FormData) {
   const admin = createAdminClient();
   const account = String(formData.get("account") ?? "");
   const email = role === "vendor" && DEMO_VENDOR_ACCOUNTS[account] ? DEMO_VENDOR_ACCOUNTS[account] : DEMO_EMAILS[role];
-  const { data: profile } = await admin.from("profiles").select("role").eq("email", email).maybeSingle();
+  const { data: profile } = await admin.from("profiles").select("id, role").eq("email", email).maybeSingle();
   if (profile?.role !== role) redirect(`${back}?error=demo_missing`);
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (error || !data.properties?.hashed_token) redirect(`${back}?error=demo_missing`);
@@ -175,7 +175,7 @@ export async function demoSignIn(formData: FormData) {
   const type = (data.properties.verification_type === "signup" ? "signup" : "magiclink") as "signup" | "magiclink";
   const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: data.properties.hashed_token, type });
   if (vErr) redirect(`${back}?error=demo_missing`);
-  await audit("auth.demo_sign_in", { email, role });
+  await audit("auth.demo_sign_in", { email, role }, profile.id, role);
   await startSessionCookies();
   redirect(homeFor(role, safeNextPath(String(formData.get("next") ?? "")) ));
 }

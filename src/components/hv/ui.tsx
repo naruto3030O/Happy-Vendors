@@ -95,3 +95,49 @@ export function Note({ tone = "muted", icon, children, className, role }: { tone
     </p>
   );
 }
+
+/* ───────────── Staff design system (measured from the vendor flow; UI_FIX.md Section 1) ───────────── */
+
+/** Section title: 30px / 40px, weight 600, sentence case. */
+export function H2({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+  return (
+    <h2 id={id} className={cn("text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]", className)}>
+      {children}
+    </h2>
+  );
+}
+
+/** Lead text under a title or for an empty state: 18–20px. */
+export function Lead({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("text-lg text-ink/90 md:text-xl", className)}>{children}</p>;
+}
+
+/**
+ * A page section on white: a dotted divider, the H2, then any section buttons BELOW the heading
+ * (never on top of it), then the content. Replaces boxed panels.
+ */
+export function Section({ title, action, children, id, className, divider = true }: { title: ReactNode; action?: ReactNode; children: ReactNode; id?: string; className?: string; divider?: boolean }) {
+  return (
+    <section id={id} aria-labelledby={id ? `${id}-h` : undefined} className={cn("grid min-w-0 scroll-mt-28 content-start gap-5", divider && "border-t border-dotted border-[#9A9A9A] pt-8", className)}>
+      <H2 id={id ? `${id}-h` : undefined}>{title}</H2>
+      {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+/** A lilac row (like the vendor flow's document chips and application rows). */
+export function ItemRow({ children, className, as: Tag = "div" }: { children: ReactNode; className?: string; as?: "div" | "li" }) {
+  return <Tag className={cn("rounded-3xl bg-lilac py-4 pr-6 pl-5", className)}>{children}</Tag>;
+}
+
+/** A small lilac number tile: 14px muted label on one line, 30px number. */
+export function Tile({ label, value, hint, className }: { label: string; value: ReactNode; hint?: ReactNode; className?: string }) {
+  return (
+    <div className={cn("grid content-between gap-2 rounded-3xl bg-lilac px-5 py-4", className)}>
+      <p className="text-sm whitespace-nowrap text-soft">{label}</p>
+      <p className="text-[30px] leading-none font-semibold text-ink tabular-nums">{value}</p>
+      {hint ? <p className="text-sm text-soft">{hint}</p> : null}
+    </div>
+  );
+}

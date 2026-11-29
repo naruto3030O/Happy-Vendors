@@ -19,9 +19,9 @@ export async function AppShell({ profile, children }: { profile: CurrentProfile;
   const role = profile.role === "vendor" ? "requester" : profile.role;
   return (
     <DevModeProvider available={settings.demo_mode}>
-      <div className="flex min-h-full flex-col bg-white text-ink">
+      <div className="hv-staff flex min-h-full flex-col bg-white text-ink">
         <StaffHeader role={role} name={profile.fullName?.trim() || profile.email?.split("@")[0] || "Staff"} email={profile.email} unread={unread} />
-        <main className="mx-auto w-full max-w-[1776px] flex-1 px-4 pt-8 pb-10 md:px-[72px] md:pt-12">{children}</main>
+        <main className="mx-auto w-full max-w-[1776px] flex-1 px-4 pt-8 pb-10 md:px-[72px] md:pt-14">{children}</main>
         <SiteFooter helpHref={role === "requester" ? "/requests#help" : "/welcome"} />
       </div>
       <IdleTimer timeoutMinutes={settings.session_policy.idle_timeout_minutes} />

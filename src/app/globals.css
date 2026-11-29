@@ -154,3 +154,56 @@
     to { opacity: 1; transform: none; }
   }
 }
+
+/*
+ * Staff screens (AppShell adds .hv-staff). UI_FIX.md Section 1/3:
+ * nothing below 14px, Poppins everywhere (monospace only inside Dev Mode panels), and native
+ * form controls that look like the vendor flow. In @layer base, so any utility class still wins.
+ */
+@layer base {
+  .hv-staff .text-xs,
+  .hv-staff .text-\[11px\],
+  .hv-staff .text-\[0\.8rem\] {
+    font-size: 0.875rem;
+    line-height: 1.3rem;
+  }
+  .hv-staff .font-mono:not(.hv-gradient *),
+  .hv-staff code:not(.hv-gradient *),
+  .hv-staff pre:not(.hv-gradient *) {
+    font-family: var(--font-sans);
+  }
+  .hv-staff select,
+  .hv-staff textarea,
+  .hv-staff input:is([type="text"], [type="email"], [type="number"], [type="date"], [type="search"], [type="password"], [type="url"], :not([type])) {
+    min-height: 2.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    padding: 0 0.875rem;
+    font-size: 1rem;
+    color: var(--color-ink);
+  }
+  .hv-staff textarea {
+    padding: 0.625rem 0.875rem;
+  }
+  .hv-staff select:not(.appearance-none) {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1c1c' stroke-width='1.75'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.1rem;
+  }
+  .hv-staff :is(select, textarea, input):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-brand) 35%, transparent);
+    outline-offset: 1px;
+    border-color: var(--color-ink);
+  }
+  .hv-staff input[type="checkbox"],
+  .hv-staff input[type="radio"] {
+    accent-color: var(--color-brand);
+    width: 1.125rem;
+    height: 1.125rem;
+    cursor: pointer;
+  }
+}

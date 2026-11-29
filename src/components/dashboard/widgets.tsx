@@ -29,47 +29,44 @@ export const OUTCOME_COLOR: Record<Outcome, string> = {
 };
 const STACK_ORDER: Outcome[] = ["approved", "pending", "needs_review", "rejected", "in_progress", "failed"];
 
+/**
+ * A dashboard section on white (UI_FIX.md Section 1): a dotted divider, the 30px H2 that wraps
+ * normally, any buttons BELOW the heading, then the content. No boxes.
+ */
 export function Panel({ title, action, children, className = "", id }: { title: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={`scroll-mt-28 rounded-[28px] bg-lilac p-5 md:p-8 ${className}`}>
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <h2 className="flex flex-1 items-center gap-4 text-base font-medium tracking-wide text-ink uppercase md:text-lg">
-          <span className="shrink-0">{title}</span>
-          <span aria-hidden className="h-0 flex-1 border-t border-dashed border-[#BDBDBD]" />
-        </h2>
-        {action}
-      </div>
-      {children}
+    <section id={id} className={`grid min-w-0 scroll-mt-28 content-start gap-5 border-t border-dotted border-[#9A9A9A] pt-8 ${className}`}>
+      <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">{title}</h2>
+      {action && <div className="flex flex-wrap items-center gap-3">{action}</div>}
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
 
-export function Stat({ label, value, hint, dot }: { label: string; value: ReactNode; hint?: ReactNode; dot?: string }) {
+/** A lilac number tile: 14px muted label on one line, 30px number. */
+export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode; dot?: string }) {
   return (
-    <div className="rounded-3xl bg-lilac px-5 py-5">
-      <p className="flex items-center gap-2 text-sm text-soft md:text-base">
-        {dot && <span aria-hidden className="size-2.5 rounded-full" style={{ background: dot }} />}
-        {label}
-      </p>
-      <p className="mt-2 text-3xl font-semibold text-ink tabular-nums md:text-4xl">{value}</p>
-      {hint && <p className="mt-1 text-sm text-soft">{hint}</p>}
+    <div className="grid content-between gap-2 rounded-3xl bg-lilac px-5 py-4">
+      <p className="text-sm text-soft">{label}</p>
+      <p className="text-[30px] leading-none font-semibold text-ink tabular-nums">{value}</p>
+      {hint && <p className="text-sm text-soft">{hint}</p>}
     </div>
   );
 }
 
 /**
- * A compact row of numbers: label above a medium number, dotted dividers between, every number on
- * the same baseline. Used for the queue's counts and for outcome totals.
+ * Equal lilac tiles in one row: labels on one line, every number on the same baseline.
+ * Used for the queue's counts and for outcome totals.
  */
 export function StatRow({ items, cols }: { items: { label: string; value: ReactNode; hint?: ReactNode }[]; cols?: string }) {
   return (
-    <dl className={`grid grid-cols-2 border-y border-dotted border-[#9A9A9A] ${cols ?? (items.length > 4 ? "sm:grid-cols-3 xl:grid-cols-6" : "md:grid-cols-4")}`}>
+    <dl className={`grid grid-cols-2 gap-4 ${cols ?? (items.length > 4 ? "md:grid-cols-3 2xl:grid-cols-6" : "md:grid-cols-4")}`}>
       {items.map((i) => (
-        <div key={i.label} className="flex flex-col justify-between gap-1 border-dotted border-[#9A9A9A] px-4 py-4 not-first:border-l">
-          <dt className="truncate text-sm text-soft" title={i.label}>{i.label}</dt>
-          <dd className="text-2xl leading-none font-semibold text-ink tabular-nums md:text-[28px]">
+        <div key={i.label} className="grid content-between gap-3 rounded-3xl bg-lilac px-5 py-4">
+          <dt className="text-sm text-soft">{i.label}</dt>
+          <dd className="text-[30px] leading-none font-semibold text-ink tabular-nums">
             {i.value}
-            {i.hint && <span className="mt-1 block text-xs font-normal text-soft">{i.hint}</span>}
+            {i.hint && <span className="mt-1 block text-sm font-normal text-soft">{i.hint}</span>}
           </dd>
         </div>
       ))}
@@ -78,7 +75,7 @@ export function StatRow({ items, cols }: { items: { label: string; value: ReactN
 }
 
 export function OutcomeTiles({ counts }: { counts: Record<Outcome, number> }) {
-  return <StatRow cols="sm:grid-cols-3" items={STACK_ORDER.map((o) => ({ label: OUTCOME_LABEL[o], value: counts[o] }))} />;
+  return <StatRow items={STACK_ORDER.map((o) => ({ label: OUTCOME_LABEL[o], value: counts[o] }))} />;
 }
 
 function niceMax(v: number) {

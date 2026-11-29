@@ -57,6 +57,13 @@ async function main() {
   await db.from("vendor_invites").delete().not("id", "is", null);
   await db.from("auth_tokens").delete().not("id", "is", null);
   console.log("✓ removed vendor invites and pending staff links");
+  // Leftover accounts from smoke tests (smoke-<n>@…, uitest.*@…) are not demo accounts.
+  const { data: leftovers } = await db.from("profiles").select("id, email").or("email.like.smoke-%,email.like.uitest.%");
+  for (const u of leftovers ?? []) {
+    await db.from("vendors").delete().eq("owner_profile_id", u.id);
+    await db.auth.admin.deleteUser(u.id);
+  }
+  if (leftovers?.length) console.log(`✓ removed ${leftovers.length} leftover test account(s)`);
 
   // 2. Accounts, config, reference data.
   const ids = await seedUsers(db, password);

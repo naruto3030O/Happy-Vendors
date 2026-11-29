@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { demoSignIn, sendMagicLink, type MagicLinkState } from "@/app/actions/auth";
-import { DemoSelect, useDevMode } from "./dev-mode";
+import { sendMagicLink, type MagicLinkState } from "@/app/actions/auth";
+import { DemoAccounts } from "./demo-accounts";
 import { btn, linkText, Note, TextButton } from "./ui";
 
 const RESEND_AFTER_S = 60; // Supabase allows one link per address per minute
@@ -129,41 +129,17 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
   );
 }
 
-const DEMO_VENDORS = [
-  { value: "vendor", label: "Vikram Vendor — new supplier, starts a fresh application" },
-  { value: "msme", label: "Kaveri Spices — invited MSME, waiting for review" },
-  { value: "existing", label: "Sharma Traders — already approved supplier" },
-];
-
-/** Dev mode: open a seeded supplier account with one click (no email). Bottom-right, above the switch. */
+/** Dev mode: open a seeded supplier account with one click (no email). */
 export function DemoVendorAccounts({ next }: { next?: string }) {
-  const { on } = useDevMode();
-  const form = useRef<HTMLFormElement>(null);
-  const [busy, setBusy] = useState(false);
-  if (!on) return null;
   return (
-    <form ref={form} action={demoSignIn} className="hv-gradient fixed right-4 bottom-24 z-[60] w-[calc(100%-2rem)] max-w-[446px] rounded-[28px] px-6 py-6 shadow-[0_4px_24px_rgba(0,0,0,0.12)] md:right-8 md:px-8 md:py-8">
-      <p className="text-xl font-medium text-[#3F3F3F] md:text-[28px]">Demo vendor accounts</p>
-      <input type="hidden" name="role" value="vendor" />
-      {next && <input type="hidden" name="next" value={next} />}
-      <div className="mt-5">
-        <DemoSelect
-          label="Demo vendor account"
-          placeholder={busy ? "Signing in…" : "Choose account…"}
-          disabled={busy}
-          options={DEMO_VENDORS}
-          onChange={(v) => {
-            if (!v || !form.current) return;
-            const input = document.createElement("input");
-            input.type = "hidden";
-            input.name = "account";
-            input.value = v;
-            form.current.appendChild(input);
-            setBusy(true);
-            form.current.requestSubmit();
-          }}
-        />
-      </div>
-    </form>
+    <DemoAccounts
+      title="Demo vendor accounts"
+      next={next}
+      options={[
+        { value: "vendor:vendor", label: "Vikram Vendor — new supplier, starts a fresh application" },
+        { value: "vendor:msme", label: "Kaveri Spices — invited MSME, waiting for review" },
+        { value: "vendor:existing", label: "Sharma Traders — already approved supplier" },
+      ]}
+    />
   );
 }

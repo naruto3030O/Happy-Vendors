@@ -54,7 +54,11 @@ export async function proxy(request: NextRequest) {
   const isBackground = request.method !== "GET" || pathname.startsWith("/api/"); // server actions, API calls
 
   if (!user) {
-    if (!required) return response;
+    // Server actions and API calls never get an HTML redirect: the browser can't follow one for a
+    // form action ("An unexpected response was received from the server" — B1, signing out with an
+    // already-ended session). The action itself decides (signOut just finishes; requireRole()
+    // redirects to sign-in through the action's own redirect).
+    if (!required || isBackground) return response;
     return redirectWithCookies(signInUrl(request, signInPathFor(pathname), { next: pathname + search }), response);
   }
 
