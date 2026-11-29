@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { istDate } from "@/lib/vendor/status";
 import { Banner } from "@/components/auth/banners";
-import { PageTitle, SectionCard, SectionHeading } from "@/components/hv/ui";
+import { H2, PageTitle, Section } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
 import { cancelInviteAction, resendInviteAction } from "./actions";
 import { InviteForm } from "./invite-form";
@@ -88,12 +88,11 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         </div>
       )}
 
-      <SectionCard title="Invite a vendor" id="invite">
+      <Section title="Invite a vendor" id="invite">
         <InviteForm urgentWithinDays={inv.urgent_within_days} spendThreshold={inv.spend_confirm_above_inr} today={today} />
-      </SectionCard>
+      </Section>
 
-      <section aria-labelledby="mine-h" className="grid gap-8">
-        <SectionHeading id="mine-h">My invites ({list.length})</SectionHeading>
+      <Section title={`My invites (${list.length})`} id="mine">
         {!list.length ? (
           <div className="grid justify-items-center gap-3 py-6 text-center">
             <Image src="/brand/empty-box.webp" alt="" width={180} height={187} className="h-auto w-[160px]" />
@@ -101,27 +100,36 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
             <p className="text-base text-soft">Invite your first vendor above — you’ll follow their progress here.</p>
           </div>
         ) : (
-          <ul className="grid gap-4">
+          <div className="grid gap-3">
+            <div aria-hidden className="hidden gap-x-8 px-6 text-sm text-soft md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
+              <span>Vendor</span>
+              <span>Needed by</span>
+              <span>Supplies</span>
+              <span>Status</span>
+              <span />
+            </div>
+          <ul className="grid gap-3">
             {list.map((r) => (
-              <li key={r.id} className="grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac px-6 py-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_auto] md:px-10">
+              <li key={r.id} className="grid items-center gap-x-8 gap-y-2 rounded-3xl bg-lilac py-4 pr-6 pl-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
                 <div className="min-w-0">
-                  <p className="truncate text-lg font-medium text-ink md:text-xl">{r.company_name}</p>
-                  <p className="truncate text-sm text-soft md:text-base">{r.contact_email}</p>
+                  <p className="text-lg font-medium text-ink">{r.company_name}</p>
+                  <p className="text-sm break-all text-soft">{r.contact_email}</p>
                 </div>
-                <div className="text-base text-ink md:text-lg">
+                <div className="text-base text-ink">
                   <span className="text-sm text-soft md:hidden">Needed by </span>
                   {istDate(`${r.needed_by}T00:00:00+05:30`)}
                   {r.urgent_justification && <span className="block text-sm text-[#9A5B00]">Urgent</span>}
                 </div>
-                <div className="text-base text-ink md:text-lg">
+                <div className="text-base text-ink">
+                  <span className="text-sm text-soft md:hidden">Supplies </span>
                   {r.category}
                   {r.spend_status === "unverified" && <span className="block text-sm text-[#9A5B00]">Spend awaiting admin</span>}
                   {r.spend_status === "confirmed" && <span className="block text-sm text-link">Spend confirmed</span>}
                 </div>
-                <div className="text-base md:text-lg">
+                <div className="text-base">
                   <ProgressText {...progress(r, now)} />
                 </div>
-                <div className="flex gap-5">
+                <div className="flex gap-5 md:justify-end">
                   {r.status === "sent" && (
                     <>
                       <form action={resendInviteAction}>
@@ -140,11 +148,12 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
               </li>
             ))}
           </ul>
+          </div>
         )}
-      </section>
+      </Section>
 
-      <section id="help" aria-labelledby="how-h" className="scroll-mt-28">
-        <h2 id="how-h" className="text-2xl font-semibold text-ink md:text-[30px]">How it works</h2>
+      <section id="help" aria-labelledby="how-h" className="scroll-mt-28 border-t border-dotted border-[#9A9A9A] pt-8">
+        <H2 id="how-h">How it works</H2>
         <ol className="mt-8 grid gap-8 md:grid-cols-3">
           {STEPS.map((s) => (
             <li key={s.n}>

@@ -29,7 +29,7 @@ export function InviteForm({ urgentWithinDays, spendThreshold, today }: { urgent
 
   return (
     <>
-      <DemoBox title="fill the invite with a test case" className="mb-8">
+      <DemoBox title="fill the invite with a test case (E16 urgent MSME · ₹80 L needs an admin)" className="mb-8">
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
@@ -38,7 +38,7 @@ export function InviteForm({ urgentWithinDays, spendThreshold, today }: { urgent
               setV({ company_name: "Kaveri Spices Private Limited", contact_email: "orders@kaverispices.example", needed_by: addDays(2), category: "Raw materials", spend: "3000000", reason: "New spice supplier for the Bengaluru plant; current supplier is out of stock.", urgent_justification: "Production line stops on Friday without this raw material." })
             }
           >
-            Urgent MSME supplier (E16)
+            Urgent MSME supplier
           </button>
           <button
             type="button"
