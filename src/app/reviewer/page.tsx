@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CircleAlert, CircleCheck, MessageCircleQuestion, UserRound } from "lucide-react";
 import { getCurrentProfile } from "@/lib/auth/session";
@@ -6,22 +7,23 @@ import { loadQueue } from "@/lib/review/queue";
 import { createClient } from "@/lib/supabase/server";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { SlaCountdown } from "@/components/review/sla-countdown";
-import { OutcomeTiles, Panel, PendingAgeingPanel, Stat } from "@/components/dashboard/widgets";
-import Image from "next/image";
+import { OutcomeTiles, PendingAgeingPanel, StatRow } from "@/components/dashboard/widgets";
 import { btn, PageTitle, SectionHeading, TextLink } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
+import { QueueDropdowns } from "./queue-filters";
 
 const REC: Record<string, { label: string; tone: string; icon: typeof CircleCheck }> = {
   approve: { label: "Approve", tone: "text-link", icon: CircleCheck },
-  reject: { label: "Reject — needs your confirmation", tone: "text-[#C62828]", icon: CircleAlert },
+  reject: { label: "Reject (needs your confirmation)", tone: "text-[#C62828]", icon: CircleAlert },
   review: { label: "Your decision", tone: "text-ink", icon: UserRound },
   request_info: { label: "Ask the vendor", tone: "text-[#9A5B00]", icon: MessageCircleQuestion },
 };
-const TIER: Record<string, string> = { tier1: "Tier 1 · strategic", high: "High", standard: "Standard" };
+const TIER: Record<string, string> = { tier1: "Tier 1 · strategic", high: "High priority", standard: "Standard" };
+const COLS = "lg:grid-cols-[110px_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]";
 
 /**
  * Priority queue (Section 14 reviewer workspace): every open human case, highest trust-weighted
- * priority first, with a live SLA countdown. Filters: whose, tier, SLA state, age.
+ * priority first, with a live SLA countdown. Filters: whose (tabs), tier, deadline, waiting time.
  */
 export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer">) {
   const sp = await searchParams;
@@ -34,20 +36,21 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
     loadDashboard({ days: 30 }),
     supabase.from("profiles").select("id, full_name, is_out_of_office").in("role", ["reviewer", "admin"]),
   ]);
-  const all = f.view === "all" && !f.tier && !f.sla && !f.age ? rows : await loadQueue(supabase, profile.id, {});
+  const filtered = !(f.view === "all" && !f.tier && !f.sla && !f.age);
+  const all = filtered ? await loadQueue(supabase, profile.id, {}) : rows;
   const names = Object.fromEntries((staff ?? []).map((s) => [s.id, `${s.full_name ?? "—"}${s.is_out_of_office ? " (away)" : ""}`]));
   const mine = all.filter((r) => r.assignedTo === profile.id);
-  const filtered = !(f.view === "all" && !f.tier && !f.sla && !f.age);
 
-  const link = (patch: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(Object.entries({ ...f, ...patch }).filter(([, v]) => v) as [string, string][]);
-    return `/reviewer?${q}`;
+  const tab = (label: string, view: string) => {
+    const q = new URLSearchParams(Object.entries({ ...f, view }).filter(([, v]) => v && v !== "all") as [string, string][]);
+    const active = f.view === view;
+    return (
+      <Link key={view} href={`/reviewer${q.size ? `?${q}` : ""}`} aria-current={active ? "page" : undefined} className={cn("relative py-2 text-base md:text-lg", active ? "font-medium text-ink" : "text-soft hover:text-ink")}>
+        {label}
+        {active && <span aria-hidden className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-brand" />}
+      </Link>
+    );
   };
-  const chip = (label: string, patch: Record<string, string | undefined>, active: boolean) => (
-    <Link key={label} href={link(patch)} aria-current={active ? "true" : undefined} className={cn("rounded-full border px-4 py-2 text-sm md:text-base", active ? "border-ink bg-ink text-white" : "border-[#C9C9C9] bg-white text-ink hover:bg-fill")}>
-      {label}
-    </Link>
-  );
 
   return (
     <div className="grid gap-10 md:gap-12">
@@ -55,48 +58,40 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
         <PageTitle green="queue" sub="Highest priority first. Priority changes the order only — every case gets exactly the same checks.">
           Review
         </PageTitle>
-        <div className="ml-auto flex items-center gap-5">
+        <div className="ml-auto">
           <RealtimeRefresh channel="review-queue" subs={[{ table: "runs" }, { table: "notifications" }]} debounceMs={800} />
-          <TextLink href="/reviewer/runs" className="text-base">Run history</TextLink>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Assigned to me" value={mine.length} />
-        <Stat label="Mine at risk (≥ 80 % of time used)" value={mine.filter((r) => r.sla === "urgent" || r.sla === "breached").length} />
-        <Stat label="Past deadline (team)" value={all.filter((r) => r.sla === "breached").length} />
-        <Stat label="Open cases (team)" value={all.length} />
-      </div>
+      <StatRow
+        items={[
+          { label: "Assigned to me", value: mine.length },
+          { label: "Mine at risk (≥ 80 % of time used)", value: mine.filter((r) => r.sla === "urgent" || r.sla === "breached").length },
+          { label: "Past deadline (team)", value: all.filter((r) => r.sla === "breached").length },
+          { label: "Open cases (team)", value: all.length },
+        ]}
+      />
 
-      <div className="grid gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Whose cases">
-          {chip("All", { view: "all" }, f.view === "all")}
-          {chip("Mine", { view: "mine" }, f.view === "mine")}
-          {chip("Unassigned", { view: "unassigned" }, f.view === "unassigned")}
+      <section aria-labelledby="cases-h" className="grid gap-4">
+        <h2 id="cases-h" className="sr-only">Cases</h2>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-dotted border-[#9A9A9A]">
+          <nav aria-label="Whose cases" className="flex gap-8">
+            {tab("All", "all")}
+            {tab("Mine", "mine")}
+            {tab("Unassigned", "unassigned")}
+          </nav>
+          <div className="pb-3">
+            <QueueDropdowns />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="More filters">
-          {chip("Any tier", { tier: undefined }, !f.tier)}
-          {chip("Tier 1", { tier: "tier1" }, f.tier === "tier1")}
-          {chip("High", { tier: "high" }, f.tier === "high")}
-          {chip("Standard", { tier: "standard" }, f.tier === "standard")}
-          <span aria-hidden className="mx-2 h-6 border-l border-[#C9C9C9]" />
-          {chip("Any deadline", { sla: undefined }, !f.sla)}
-          {chip("At risk", { sla: "at_risk" }, f.sla === "at_risk")}
-          {chip("Past deadline", { sla: "breached" }, f.sla === "breached")}
-          <span aria-hidden className="mx-2 h-6 border-l border-[#C9C9C9]" />
-          {chip("Any age", { age: undefined }, !f.age)}
-          {chip("Waiting > 24 h", { age: "24h" }, f.age === "24h")}
-          {chip("Waiting > 48 h", { age: "48h" }, f.age === "48h")}
-        </div>
-      </div>
 
-      <section aria-labelledby="cases-h" className="grid gap-6">
-        <SectionHeading id="cases-h">Cases ({rows.length})</SectionHeading>
         {rows.length === 0 ? (
           filtered ? (
-            <p className="text-base text-soft md:text-lg">Nothing matches these filters. <TextLink href="/reviewer">Show all cases</TextLink></p>
+            <p className="py-6 text-base text-soft md:text-lg">
+              Nothing matches these filters. <TextLink href="/reviewer">Show all cases</TextLink>
+            </p>
           ) : (
-            <div className="grid items-center gap-8 md:grid-cols-[minmax(0,360px)_1fr] md:gap-14">
+            <div className="grid items-center gap-8 py-6 md:grid-cols-[minmax(0,360px)_1fr] md:gap-14">
               <Image src="/brand/all-caught-up.webp" alt="" width={1000} height={853} className="mx-auto h-auto w-full max-w-[300px]" />
               <div>
                 <p className="text-2xl font-semibold text-ink md:text-3xl">All caught up</p>
@@ -105,55 +100,69 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
             </div>
           )
         ) : (
-          <ol className="grid gap-4">
+          <div role="table" aria-label="Open cases" className="grid">
+            <div role="row" className={cn("hidden gap-x-8 px-2 pb-2 text-sm text-soft lg:grid", COLS)}>
+              <span role="columnheader">Priority</span>
+              <span role="columnheader">Vendor</span>
+              <span role="columnheader">AI suggestion</span>
+              <span role="columnheader">Owner</span>
+              <span role="columnheader">Deadline</span>
+              <span role="columnheader"><span className="sr-only">Open</span></span>
+            </div>
             {rows.map((r) => {
               const rec = REC[r.recommendation ?? ""];
               const RecIcon = rec?.icon;
               return (
-                <li key={r.runId} className={cn("grid items-center gap-x-8 gap-y-4 rounded-3xl bg-lilac px-6 py-6 md:px-10 lg:grid-cols-[120px_minmax(0,1.6fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]", r.sla === "breached" && "border-l-8 border-[#C62828]")}>
-                  <details className="group">
-                    <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                      <span className="block text-4xl font-semibold text-ink tabular-nums">{r.effectivePriority}</span>
-                      <span className="text-sm text-link underline underline-offset-4">Priority · why?</span>
-                    </summary>
-                    <ul className="mt-3 grid gap-1 text-sm text-ink lg:absolute lg:z-10 lg:mt-2 lg:w-[360px] lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
-                      {r.priorityReasons.filter((x) => x.signal !== "Waiting time").map((x) => (
-                        <li key={x.signal}><span className="font-medium tabular-nums">+{x.points}</span> {x.signal}: <span className="text-soft">{x.detail}</span></li>
-                      ))}
-                      <li><span className="font-medium tabular-nums">+{r.agingPoints}</span> Waiting time <span className="text-soft">(live)</span></li>
-                    </ul>
-                  </details>
-                  <div className="min-w-0">
-                    <p className="truncate text-lg font-medium text-ink md:text-xl">{r.legalName}</p>
-                    <p className="text-sm text-soft md:text-base">{TIER[r.tier]}</p>
+                <div role="row" key={r.runId} className={cn("relative grid items-center gap-x-8 gap-y-3 border-t border-dotted border-[#9A9A9A] px-2 py-5", COLS, r.sla === "breached" && "border-l-4 border-l-[#C62828] pl-4")}>
+                  <div role="cell">
+                    <details>
+                      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                        <span className="text-2xl font-semibold text-ink tabular-nums">{r.effectivePriority}</span>
+                        <span className="ml-2 text-sm text-link underline underline-offset-4">why?</span>
+                      </summary>
+                      <ul className="mt-3 grid gap-1 text-sm text-ink lg:absolute lg:z-10 lg:mt-2 lg:w-[380px] lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+                        {r.priorityReasons.filter((x) => x.signal !== "Waiting time").map((x) => (
+                          <li key={x.signal}><span className="font-medium tabular-nums">+{x.points}</span> {x.signal}: <span className="text-soft">{x.detail}</span></li>
+                        ))}
+                        <li><span className="font-medium tabular-nums">+{r.agingPoints}</span> Waiting time <span className="text-soft">(live)</span></li>
+                      </ul>
+                    </details>
                   </div>
-                  <p className={cn("flex items-start gap-2 text-base md:text-lg", rec?.tone)}>
+                  <div role="cell" className="min-w-0">
+                    <p className="truncate text-base font-medium text-ink md:text-lg">{r.legalName}</p>
+                    <p className="text-sm text-soft">{TIER[r.tier]}</p>
+                  </div>
+                  <p role="cell" className={cn("flex items-start gap-2 text-base", rec?.tone)}>
                     {RecIcon && <RecIcon aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />}
-                    <span><span className="sr-only">AI recommends: </span>{rec?.label ?? "—"}</span>
+                    <span>AI suggests: {rec?.label ?? "—"}</span>
                   </p>
-                  <p className="text-base text-ink md:text-lg">
-                    <span className="sr-only">Owner: </span>
-                    {r.assignedTo ? (r.assignedTo === profile.id ? "Me" : names[r.assignedTo] ?? "—") : <span className="text-[#9A5B00]">Unassigned</span>}
+                  <p role="cell" className="text-base text-ink">
+                    <span className="text-sm text-soft lg:hidden">Owner: </span>
+                    {r.assignedTo ? <>{names[r.assignedTo] ?? "—"}{r.assignedTo === profile.id && <span className="text-soft"> (you)</span>}</> : <span className="text-[#9A5B00]">Unassigned</span>}
                   </p>
-                  <div className="text-base md:text-lg"><SlaCountdown enteredAt={r.enteredAt} dueAt={r.dueAt} /></div>
-                  <Link href={`/reviewer/cases/${r.runId}`} className={btn("dark", "md", "justify-self-start")}>
-                    Open case <ArrowRight aria-hidden className="size-5" strokeWidth={1.5} />
-                    <span className="sr-only"> for {r.legalName}</span>
-                  </Link>
-                </li>
+                  <div role="cell" className="text-base"><SlaCountdown enteredAt={r.enteredAt} dueAt={r.dueAt} /></div>
+                  <div role="cell">
+                    <Link href={`/reviewer/cases/${r.runId}`} className={btn("dark", "sm")}>
+                      Open case <ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />
+                      <span className="sr-only"> for {r.legalName}</span>
+                    </Link>
+                  </div>
+                </div>
               );
             })}
-          </ol>
+          </div>
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Waiting on vendors">
+      <div className="grid gap-12 lg:grid-cols-2">
+        <section aria-labelledby="wait-h" className="grid content-start gap-5">
+          <SectionHeading id="wait-h">Waiting on vendors</SectionHeading>
           <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
-        </Panel>
-        <Panel title={`Team outcomes · last ${d.days} days`}>
+        </section>
+        <section aria-labelledby="out-h" className="grid content-start gap-5">
+          <SectionHeading id="out-h">Team outcomes · last {d.days} days</SectionHeading>
           <OutcomeTiles counts={d.byOutcome} />
-        </Panel>
+        </section>
       </div>
     </div>
   );

@@ -13,15 +13,19 @@ export async function markAllReadAction() {
   revalidatePath("/reviewer/notifications");
 }
 
-export async function availabilityAction(formData: FormData) {
+/** Saved the moment a switch changes (no Save button). Out of office moves open cases at once. */
+export async function saveAvailabilityAction(input: { outOfOffice: boolean; muteNonUrgent: boolean }): Promise<{ ok: true; moved: number } | { ok: false; error: string }> {
   const me = await requireRole(["reviewer", "admin"], "/reviewer/notifications");
-  const { moved } = await setAvailability(createAdminClient(), {
-    profileId: me.id,
-    actorId: me.id,
-    outOfOffice: formData.get("out_of_office") === "on",
-    muteNonUrgent: formData.get("mute_non_urgent") === "on",
-  });
-  revalidatePath("/reviewer/notifications");
-  revalidatePath("/reviewer");
-  return moved;
+  try {
+    const { moved } = await setAvailability(createAdminClient(), {
+      profileId: me.id,
+      actorId: me.id,
+      outOfOffice: input.outOfOffice === true,
+      muteNonUrgent: input.muteNonUrgent === true,
+    });
+    revalidatePath("/reviewer");
+    return { ok: true, moved };
+  } catch {
+    return { ok: false, error: "Couldn't save just now. Please try again." };
+  }
 }

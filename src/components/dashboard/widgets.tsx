@@ -57,14 +57,28 @@ export function Stat({ label, value, hint, dot }: { label: string; value: ReactN
   );
 }
 
-export function OutcomeTiles({ counts }: { counts: Record<Outcome, number> }) {
+/**
+ * A compact row of numbers: label above a medium number, dotted dividers between, every number on
+ * the same baseline. Used for the queue's counts and for outcome totals.
+ */
+export function StatRow({ items, cols }: { items: { label: string; value: ReactNode; hint?: ReactNode }[]; cols?: string }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {STACK_ORDER.map((o) => (
-        <Stat key={o} label={OUTCOME_LABEL[o]} value={counts[o]} dot={OUTCOME_COLOR[o]} />
+    <dl className={`grid grid-cols-2 border-y border-dotted border-[#9A9A9A] ${cols ?? (items.length > 4 ? "sm:grid-cols-3 xl:grid-cols-6" : "md:grid-cols-4")}`}>
+      {items.map((i) => (
+        <div key={i.label} className="flex flex-col justify-between gap-1 border-dotted border-[#9A9A9A] px-4 py-4 not-first:border-l">
+          <dt className="truncate text-sm text-soft" title={i.label}>{i.label}</dt>
+          <dd className="text-2xl leading-none font-semibold text-ink tabular-nums md:text-[28px]">
+            {i.value}
+            {i.hint && <span className="mt-1 block text-xs font-normal text-soft">{i.hint}</span>}
+          </dd>
+        </div>
       ))}
-    </div>
+    </dl>
   );
+}
+
+export function OutcomeTiles({ counts }: { counts: Record<Outcome, number> }) {
+  return <StatRow cols="sm:grid-cols-3" items={STACK_ORDER.map((o) => ({ label: OUTCOME_LABEL[o], value: counts[o] }))} />;
 }
 
 function niceMax(v: number) {
@@ -275,6 +289,14 @@ export function TopChecks({ checks }: { checks: CheckStat[] }) {
 
 export function PendingAgeingPanel({ items, buckets, expiryDays = 14 }: { items: PendingItem[]; buckets: Record<string, number>; expiryDays?: number }) {
   const max = Math.max(1, ...Object.values(buckets));
+  if (!items.length && Object.values(buckets).every((n) => !n)) {
+    return (
+      <div className="grid gap-1 py-2">
+        <p className="text-base text-ink md:text-lg">No vendor is waiting to fix anything.</p>
+        <p className="text-sm text-soft">When a check asks a vendor for a fix, they appear here with how long they’ve been waiting. Applications expire after {expiryDays} days without a response.</p>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-3">
       <ul className="grid gap-1 text-sm">

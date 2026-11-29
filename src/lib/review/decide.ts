@@ -8,6 +8,7 @@ import { DEFAULT_CHECKLIST } from "@/lib/config/defaults";
 import { composeVendorMessage } from "@/lib/pipeline/stages/outcome";
 import type { Db, Finding } from "@/lib/pipeline/types";
 import { deliverVendorMessage } from "@/lib/email/vendor-message";
+import { clearCaseNotifications } from "./assign";
 
 export type HumanDecision = "approved" | "rejected" | "pending";
 
@@ -42,6 +43,8 @@ export async function recordHumanDecision(
   if (error || !review) throw new Error(`Could not record review: ${error?.message}`);
 
   await db.from("vendors").update({ status: input.decision }).eq("id", sub!.vendor_id);
+  // The case is closed: its reminders and "Action required" notifications are no longer actionable.
+  await clearCaseNotifications(db, input.runId, { now: input.now });
   const { data: findings } = await db.from("findings").select("*").eq("run_id", input.runId);
   const form = (sub!.form_data ?? {}) as { contact_name?: string; legal_name?: string };
   const msg = composeVendorMessage((findings ?? []) as Finding[], { vendorStatus: input.decision, dueAt: null }, String(form.contact_name ?? form.legal_name ?? ""));

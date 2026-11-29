@@ -76,6 +76,17 @@ export async function pickReviewer(db: Db, opts: { exclude?: string[]; cases?: O
 }
 
 /** Assign (or reassign) a case and tell the new owner. Audited with who did it and why. */
+/**
+ * A case's "Action required" notifications stop being actionable once the case closes (decided,
+ * resubmitted, re-run) or moves to someone else: mark them read so the inbox and the unread badge
+ * match the queue. `recipientId` limits it to one person (the previous owner on a reassignment).
+ */
+export async function clearCaseNotifications(db: Db, runId: string, opts: { recipientId?: string; now?: Date } = {}) {
+  let q = db.from("notifications").update({ read_at: (opts.now ?? new Date()).toISOString() }).eq("run_id", runId).is("read_at", null);
+  if (opts.recipientId) q = q.eq("recipient_id", opts.recipientId);
+  await q;
+}
+
 export async function assignCase(
   db: Db,
   input: { runId: string; reviewerId: string; actorId: string | null; reason: string; legalName: string; dueAt: string | null; now?: Date },
@@ -85,6 +96,7 @@ export async function assignCase(
   if (before?.assigned_to === input.reviewerId) return;
   await db.from("runs").update({ assigned_to: input.reviewerId }).eq("id", input.runId);
   const re = !!before?.assigned_to;
+  if (re) await clearCaseNotifications(db, input.runId, { recipientId: before!.assigned_to as string, now });
   await notifyStaff(
     db,
     {

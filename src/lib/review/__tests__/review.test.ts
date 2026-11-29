@@ -58,6 +58,20 @@ describe("assignment on entering review", () => {
 });
 
 describe("decisions", () => {
+  it("deciding a case clears its 'Action required' notification; the SLA job clears any left on closed cases", async () => {
+    const runId = await open("F1");
+    const unread = () => rows("notifications").filter((x) => x.run_id === runId && !x.read_at);
+    expect(unread()).toHaveLength(1);
+    await tickAll(runId);
+    await decideCase(db, { runId, actor: reviewer, decision: "approved", reason: "" }, noStepUp);
+    expect(unread()).toHaveLength(0);
+    // A notification that was left unread on a case that is no longer open (the bug seen live).
+    rows("notifications").push({ id: "stale-1", recipient_id: REVIEWER, run_id: runId, type: "reminder_50", title: "Reminder", read_at: null });
+    const r = await slaSweep(db, new Date());
+    expect(r.closedNotificationsCleared).toBe(1);
+    expect(unread()).toHaveLength(0);
+  });
+
   it("Approve needs every required checklist item; ticks are saved one by one; the vendor is told", async () => {
     const runId = await open("F1");
     await expect(decideCase(db, { runId, actor: reviewer, decision: "approved", reason: "" }, noStepUp)).rejects.toThrow(/Tick every required checklist item/);

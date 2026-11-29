@@ -752,6 +752,18 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - The designer's 3D illustrations live in `public/brand/`, cropped and saved as WebP, at most 1000 px.
     - In use: the landing carousel; `empty-box`; `staff-desk` (staff sign-in); `welcome-requester`, `welcome-reviewer`, `welcome-admin`; `all-caught-up` (empty review queue).
     - For a new one, place an `ImageSlot` (a dashed box with a description) and ask the designer for it.
+64. **Notifications follow the case.**
+    - Deciding a case marks its "Action required" and reminder notifications read for everyone. A reassignment marks the previous owner's read.
+    - The SLA job also clears any unread notification whose case is no longer open (decided, resubmitted or deleted) and reports it as `closedNotificationsCleared`.
+    - So the inbox and the unread badge always agree with the queue. Found live: an approved Sharma Traders case still said "Action required".
+    - Email delivery details (e.g. "skipped: RESEND_API_KEY not set") show only in Dev Mode.
+65. **Deployment (Vercel Hobby + Supabase).**
+    - Vercel Hobby allows only daily crons, so `vercel.json` runs `/api/cron/sla` once a day (04:00 UTC = 09:30 IST, the digest). Supabase pg_cron + pg_net calls the same URL every 15 minutes with `CRON_SECRET` (`supabase/sql/sla-cron.sql`; URL and secret kept in Supabase Vault).
+    - Functions that run the pipeline (`/vendor/apply`, `/vendor/fix`, the case page for re-runs) and the cron route set `maxDuration = 60`, within Hobby's limit.
+    - A run that is cut off stays `running`. Section 17's stuck-run rule marks it failed and offers a re-run.
+    - The `fixtures/` documents are shipped with `/vendor/apply` and `/vendor/fix` (`outputFileTracingIncludes`), so Dev Mode test cases work on the deployed site.
+    - `BANK_ENCRYPTION_KEY` must be the same value as locally, or stored bank numbers can't be decrypted and duplicate-account detection (E3) stops matching.
+    - The `SEED_*_EMAIL` values must match the seeded accounts, or the Dev Mode demo accounts can't sign in.
 
 ---
 
@@ -1001,3 +1013,10 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - Admin: the dashboard and every settings page.
 - The vendor invite landing page.
 - Number grouping everywhere.
+
+**Staff polish + deploy prep (2026-11-30)** (Assumptions 64–65):
+- **Review queue:** white with dotted dividers, a compact count row, All / Mine / Unassigned tabs with Tier / Deadline / Waiting dropdowns, and labelled columns. Rows show "AI suggests: …" and the owner's name, marked "(you)" when it's you. Team outcomes are one aligned row, and "Waiting on vendors" shows an empty state when nobody is waiting.
+- **Notifications:** a clean inbox (unread dot, bold title, one line of text, time), switches that save instantly with "Saved", and delivery details only in Dev Mode.
+- **Bug fixed:** notifications on closed cases are now cleared (with a test).
+- **Vercel Hobby setup:** daily cron, pg_cron SQL, fixtures bundled, `/staff/forgot` rendered per request. `next build` passes.
+- 242 tests and 57 RLS checks pass.

@@ -4,6 +4,8 @@ import { PageTitle, TextLink } from "@/components/hv/ui";
 import { ForgotForm } from "../password-forms";
 
 export const metadata: Metadata = { title: "Forgot password · Happy Vendors" };
+// Reads the admin's demo-mode setting (Dev Mode switch) per request, not once at build time.
+export const dynamic = "force-dynamic";
 
 export default function ForgotPasswordPage() {
   return (
