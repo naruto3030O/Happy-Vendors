@@ -6,6 +6,7 @@ import { Panel } from "@/components/dashboard/widgets";
 import { VersionHistory } from "@/components/admin/versioned-save";
 import { restoreSnapshotAction } from "../actions";
 import { PartnersEditor } from "./partners-editor";
+import { PageTitle } from "@/components/hv/ui";
 
 export default async function PartnersPage() {
   await requireRole(["admin"], "/admin/partners");
@@ -18,7 +19,7 @@ export default async function PartnersPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Strategic partners</h1>
+        <PageTitle green="partners">Strategic</PageTitle>
         <p className="text-sm text-muted-foreground">
           Vendors matching a partner&apos;s GSTIN and email domain get up to 40 priority points and a Tier 1 deadline. Same checks for everyone.
         </p>

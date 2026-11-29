@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { Panel } from "@/components/dashboard/widgets";
 import { availabilityAction, markAllReadAction } from "./actions";
+import { PageTitle } from "@/components/hv/ui";
 
 const ist = (iso: string | null) => (iso ? `${new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} IST` : "");
 const ICON: Record<string, string> = { assigned: "📥", reassigned: "🔁", reminder_50: "⏰", urgent_80: "⚠️", breach_escalation: "⛔", daily_digest: "📋" };
@@ -23,7 +24,7 @@ export default async function NotificationsPage() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
+          <PageTitle green="notifications">Your</PageTitle>
           <p className="text-sm text-muted-foreground">{unread} unread · every email we send you also appears here.</p>
         </div>
         <div className="ml-auto flex items-center gap-3">
@@ -36,7 +37,7 @@ export default async function NotificationsPage() {
         </div>
       </div>
 
-      <Panel title="My availability">
+      <Panel title="My availability" id="availability">
         <form action={async (fd) => { "use server"; await availabilityAction(fd); }} className="grid gap-2 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="out_of_office" defaultChecked={profile?.is_out_of_office} /> I&apos;m out of office — move my open cases to someone available and skip me for new ones
@@ -57,7 +58,7 @@ export default async function NotificationsPage() {
               <li key={n.id} className={`rounded-md border p-2 text-sm ${n.read_at ? "" : "border-primary/60 bg-primary/5"}`}>
                 <p className="font-medium">
                   <span aria-hidden>{ICON[n.type] ?? "•"} </span>
-                  {n.link ? <Link href={n.link} className="underline">{n.title}</Link> : n.title}
+                  {n.link ? <Link href={n.link} className="font-medium text-link underline underline-offset-4">{n.title}</Link> : n.title}
                   {!n.read_at && <span className="ml-2 text-xs text-primary">new</span>}
                 </p>
                 <p className="whitespace-pre-line text-muted-foreground">{n.body}</p>

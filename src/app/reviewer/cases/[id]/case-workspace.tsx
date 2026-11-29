@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CircleAlert, CircleCheck, Eye, Flag, Info, Scale, TriangleAlert, UserRound, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useDevMode } from "@/components/hv/dev-mode";
+import { group4, maskedAccount } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { FIELD_LABELS, SLOT_INFO, type DocumentSlot, type FieldKey } from "@/lib/vendor/form";
 import type { ChecklistItem, Ticks } from "@/lib/review/case";
 import { decideAction, demoAgeAction, reassignAction, rerunAction, revealAccountAction, tickAction } from "./actions";
@@ -51,15 +55,23 @@ export type CaseData = {
   priority: { score: number; reasons: { signal: string; points: number; detail: string }[] };
 };
 
+/** Severity: a coloured rule on the left + an icon + the word (never colour alone). */
 const SEV_STYLE: Record<string, string> = {
-  blocker: "border-destructive/60 bg-destructive/10",
-  review: "border-sky-600/50 bg-sky-500/10",
-  fixable: "border-amber-600/50 bg-amber-500/10",
-  info: "border-border",
+  blocker: "border-l-[#C62828]",
+  review: "border-l-ink",
+  fixable: "border-l-[#E08A00]",
+  info: "border-l-[#BDBDBD]",
 };
-const SEV_ICON: Record<string, string> = { blocker: "⛔", review: "◆", fixable: "▲", info: "ℹ" };
+const SEV_ICON: Record<string, ReactNode> = {
+  blocker: <CircleAlert className="size-5 text-[#C62828]" strokeWidth={1.75} />,
+  review: <UserRound className="size-5 text-ink" strokeWidth={1.75} />,
+  fixable: <TriangleAlert className="size-5 text-[#9A5B00]" strokeWidth={1.75} />,
+  info: <Info className="size-5 text-soft" strokeWidth={1.75} />,
+};
+const SEV_WORD: Record<string, string> = { blocker: "Blocker", review: "Needs a person", fixable: "Vendor can fix", info: "Note" };
+const textareaClass = "w-full rounded-xl border border-line bg-white p-3 text-base text-ink outline-none focus:border-ink focus:ring-2 focus:ring-brand/25";
 const REC_TEXT: Record<string, string> = {
-  approve: "AI recommends APPROVE",
+  approve: "AI recommends approve — every check passed.",
   reject: "AI recommends REJECT — a blocker was found. The vendor has been told nothing yet; your confirmation is required before they are.",
   review: "Needs a human decision — the checks found things only a person can judge.",
   request_info: "AI recommends asking the vendor for fixes.",
@@ -91,10 +103,13 @@ function useOthersViewing(runId: string, me: CaseData["me"]) {
 
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className="grid gap-2 rounded-lg border p-3" aria-label={title}>
-      <div className="flex items-center gap-2">
-        <h2 className="font-semibold">{title}</h2>
-        <div className="ml-auto">{action}</div>
+    <section className="grid gap-4 rounded-[28px] bg-lilac px-5 py-6 md:px-8 md:py-8" aria-label={title}>
+      <div className="flex items-center gap-4">
+        <h2 className="flex flex-1 items-center gap-4 text-base font-medium tracking-wide text-ink uppercase md:text-lg">
+          <span className="shrink-0">{title}</span>
+          <span aria-hidden className="h-0 flex-1 border-t border-dashed border-[#BDBDBD]" />
+        </h2>
+        {action && <div className="shrink-0">{action}</div>}
       </div>
       {children}
     </section>
@@ -102,14 +117,14 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 }
 
 function Highlight({ text, value }: { text: string | null; value: string | null }) {
-  if (!text) return <span className="text-muted-foreground">—</span>;
+  if (!text) return <span className="text-soft">—</span>;
   if (!value) return <>{text}</>;
   const i = text.toLowerCase().indexOf(value.toLowerCase());
   if (i < 0) return <>{text}</>;
   return (
     <>
       {text.slice(0, i)}
-      <mark className="rounded bg-yellow-200 px-0.5 dark:bg-yellow-700">{text.slice(i, i + value.length)}</mark>
+      <mark className="rounded bg-[#D8F7C2] px-0.5 text-ink">{text.slice(i, i + value.length)}</mark>
       {text.slice(i + value.length)}
     </>
   );
@@ -132,6 +147,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
   const [account, setAccount] = useState<string | null>(null);
   const [reassignTo, setReassignTo] = useState("");
   const names = useMemo(() => Object.fromEntries(data.staff.map((s) => [s.id, s.name])), [data.staff]);
+  const { on: dev } = useDevMode();
 
   const missing = data.checklist.filter((i) => i.required && !ticks[i.key]?.checked);
   const overrides = !!suggested && !!decision && decision !== suggested;
@@ -185,69 +201,73 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
   return (
     <div className="grid gap-4">
       {others.length > 0 && (
-        <p role="status" className="rounded-md border border-sky-600/50 bg-sky-500/10 p-2 text-sm">
-          👁 {others.join(", ")} {others.length === 1 ? "is" : "are"} also reviewing this case right now.
+        <p role="status" className="flex items-center gap-2 text-base text-link">
+          <Eye aria-hidden className="size-5" strokeWidth={1.75} /> {others.join(", ")} {others.length === 1 ? "is" : "are"} also reviewing this case right now.
         </p>
       )}
       {!data.isOpen && (
-        <p role="status" className="rounded-md border p-2 text-sm text-muted-foreground">
+        <p role="status" className="flex items-center gap-2 text-base text-soft">
+          <Info aria-hidden className="size-5" strokeWidth={1.75} />
           This case is not open for a decision (vendor status: {data.vendor.status.replace("_", " ")}{data.isLatest ? "" : "; the vendor has a newer submission"}).
         </p>
       )}
-      {data.ownsVendor && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">You submitted or invited this vendor, so someone else must review and approve it (separation of duties).</p>}
+      {data.ownsVendor && <p role="alert" className="border-l-4 border-[#C62828] py-1 pl-4 text-base text-[#C62828]">You submitted or invited this vendor, so someone else must review and approve it (separation of duties).</p>}
       {injection && (
-        <p role="alert" className="rounded-md border-2 border-destructive bg-destructive/10 p-2 text-sm font-medium">
-          ⛔ A document contains text that tries to instruct the system (prompt injection). It had no effect on the checks — decide on the evidence only.
+        <p role="alert" className="flex items-start gap-3 rounded-2xl bg-[#C62828] px-5 py-4 text-base font-medium text-white md:text-lg">
+          <CircleAlert aria-hidden className="mt-0.5 size-6 shrink-0" strokeWidth={2} /> A document contains text that tries to instruct the system (prompt injection). It had no effect on the checks — decide on the evidence only.
         </p>
       )}
       {data.flags.length > 0 && (
-        <div role="alert" className="rounded-md border-2 border-amber-600 bg-amber-50 p-2 text-sm text-amber-950">
-          <p className="font-semibold">⚑ Risk flags on this vendor</p>
+        <div role="alert" className="border-l-4 border-[#E08A00] py-1 pl-4 text-base text-ink">
+          <p className="flex items-center gap-2 font-semibold"><Flag aria-hidden className="size-5 text-[#9A5B00]" strokeWidth={1.75} /> Risk flags on this vendor</p>
           <ul className="list-disc pl-5">
             {data.flags.map((f) => <li key={f.id}><span className="font-mono text-xs">{f.code}</span> — {f.note}</li>)}
           </ul>
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">
-        <Section title={`Priority ${data.priority.score}/100 — why`}>
-          <ul className="grid gap-0.5 text-sm">
+        <Section title={`Priority ${data.priority.score}/100 · why`}>
+          <ul className="grid gap-1.5 text-base">
             {data.priority.reasons.map((r) => (
-              <li key={r.signal}><span className="tabular-nums">+{r.points}</span> {r.signal} <span className="text-muted-foreground">— {r.detail}</span></li>
+              <li key={r.signal}><span className="inline-block w-10 font-semibold text-ink tabular-nums">+{r.points}</span> {r.signal} <span className="text-soft">— {r.detail}</span></li>
             ))}
-            {!data.priority.reasons.length && <li className="text-muted-foreground">No priority signals.</li>}
+            {!data.priority.reasons.length && <li className="text-soft">No priority signals.</li>}
           </ul>
-          <p className="text-xs text-muted-foreground">Priority changes the queue order only — this case gets exactly the same checks.</p>
+          <p className="text-xs text-soft">Priority changes the queue order only — this case gets exactly the same checks.</p>
         </Section>
         <Section title={data.invite ? "Business need (invite)" : "Business need"}>
           {data.invite ? (
-            <div className="grid gap-1 text-sm">
+            <div className="grid gap-2 text-base">
               <p>Requested by <strong>{data.invite.requester}</strong> for <strong>{data.invite.category}</strong>, needed by <strong>{data.invite.neededBy}</strong>.</p>
-              <p className="text-muted-foreground">“{data.invite.reason}”</p>
-              {data.invite.urgent && <p className="text-amber-700 dark:text-amber-400">Urgent: “{data.invite.urgent}”</p>}
-              <p className="text-xs text-muted-foreground">Expected yearly spend ₹{data.invite.spend.toLocaleString("en-IN")} ({data.invite.spendStatus.replace("_", " ")}). The requester can&apos;t review or approve this vendor.</p>
+              <p className="text-soft">“{data.invite.reason}”</p>
+              {data.invite.urgent && <p className="text-[#9A5B00]">Urgent: “{data.invite.urgent}”</p>}
+              <p className="text-xs text-soft">Expected yearly spend ₹{data.invite.spend.toLocaleString("en-IN")} ({data.invite.spendStatus.replace("_", " ")}). The requester can&apos;t review or approve this vendor.</p>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Self-signup — no employee invite, so no business-need priority.</p>
+            <p className="text-sm text-soft">Self-signup — no employee invite, so no business-need priority.</p>
           )}
         </Section>
       </div>
       {data.msme && (
-        <div className={`rounded-md border p-3 text-sm ${data.msme.paymentTermsDays ? "border-sky-600/50 bg-sky-500/10" : ""}`}>
+        <div className={cn("py-1 pl-4 text-base", data.msme.paymentTermsDays ? "border-l-4 border-brand" : "border-l-4 border-[#BDBDBD]")}>
           <p className="font-semibold">
             MSME (Udyam): {data.msme.verified ? `verified ${data.msme.class}${data.msme.activity ? ` · ${data.msme.activity}` : ""}` : "not verified"}
             {data.msme.number ? <span className="font-mono font-normal"> · {data.msme.number}</span> : null}
             {data.msme.claimed && data.msme.claimed !== data.msme.class ? <span className="font-normal"> · vendor claimed {data.msme.claimed}</span> : null}
           </p>
           {data.msme.paymentTermsDays && (
-            <p className="mt-1">
-              ⚖ <strong>MSME payment terms apply:</strong> pay within 15 days, or up to 45 days with a written agreement (MSMED Act s.15; Income-tax deduction rule). Stored on the vendor for the ERP push. Informational, not legal advice.
+            <p className="mt-1 flex items-start gap-2">
+              <Scale aria-hidden className="mt-0.5 size-5 shrink-0 text-link" strokeWidth={1.75} /> <span><strong>MSME payment terms apply:</strong> pay within 15 days, or up to 45 days with a written agreement (MSMED Act s.15; Income-tax deduction rule). Stored on the vendor for the ERP push. Informational, not legal advice.</span>
             </p>
           )}
         </div>
       )}
-      <div className={`rounded-md border p-3 text-sm ${data.recommendation === "reject" ? "border-destructive/60 bg-destructive/10" : data.recommendation === "approve" ? "border-emerald-600/50 bg-emerald-500/10" : "border-sky-600/50 bg-sky-500/10"}`}>
-        <p className="font-semibold">{REC_TEXT[data.recommendation ?? ""] ?? "No recommendation recorded."}</p>
-        {data.reasons.length > 0 && <ul className="mt-1 list-disc pl-5">{data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+      <div className={cn("border-l-8 py-2 pl-5", data.recommendation === "reject" ? "border-[#C62828]" : data.recommendation === "approve" ? "border-brand" : "border-[#E08A00]")}>
+        <p className="flex items-start gap-3 text-xl font-semibold text-ink md:text-2xl">
+          {data.recommendation === "reject" ? <CircleAlert aria-hidden className="mt-1 size-6 shrink-0 text-[#C62828]" /> : data.recommendation === "approve" ? <CircleCheck aria-hidden className="mt-1 size-6 shrink-0 text-brand" /> : <UserRound aria-hidden className="mt-1 size-6 shrink-0 text-[#9A5B00]" />}
+          {REC_TEXT[data.recommendation ?? ""] ?? "No recommendation recorded."}
+        </p>
+        {data.reasons.length > 0 && <ul className="mt-2 grid list-disc gap-1 pl-14 text-base text-ink">{data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -255,44 +275,44 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
         <div className="grid content-start gap-3 lg:sticky lg:top-4">
           <div role="tablist" aria-label="Documents" className="flex flex-wrap gap-2">
             {data.documents.map((d) => (
-              <button key={d.id} role="tab" aria-selected={d.slot === docTab} onClick={() => setDocTab(d.slot)} className={`rounded-full border px-3 py-1 text-sm ${d.slot === docTab ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+              <button key={d.id} role="tab" aria-selected={d.slot === docTab} onClick={() => setDocTab(d.slot)} className={cn("inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm md:text-base", d.slot === docTab ? "border-ink bg-ink text-white" : "border-[#C9C9C9] bg-white hover:bg-fill")}>
                 {SLOT_INFO[d.slot as DocumentSlot]?.label ?? d.slot}
-                {d.detectedType && d.detectedType !== d.slot ? " ⚠" : ""}
+                {d.detectedType && d.detectedType !== d.slot ? <><TriangleAlert aria-hidden className="size-4 text-[#E08A00]" /><span className="sr-only"> (looks like a different document)</span></> : ""}
               </button>
             ))}
-            {!data.documents.length && <p className="text-sm text-muted-foreground">No documents were uploaded.</p>}
+            {!data.documents.length && <p className="text-sm text-soft">No documents were uploaded.</p>}
           </div>
           {doc && (
             <div role="tabpanel" className="grid gap-2">
               {doc.url ? (
                 doc.mime === "application/pdf" ? (
-                  <iframe src={doc.url} title={`${doc.slot} document`} className="h-[520px] w-full rounded-md border" />
+                  <iframe src={doc.url} title={`${doc.slot} document`} className="h-[560px] w-full rounded-2xl border border-line bg-white" />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={doc.url} alt={`Uploaded ${doc.slot}`} className="max-h-[520px] w-full rounded-md border object-contain" />
+                  <img src={doc.url} alt={`Uploaded ${doc.slot}`} className="max-h-[560px] w-full rounded-2xl border border-line bg-white object-contain" />
                 )
               ) : (
-                <p className="text-sm text-muted-foreground">Preview unavailable.</p>
+                <p className="text-sm text-soft">Preview unavailable.</p>
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-soft">
                 Read as: <strong>{doc.detectedType ?? "not read"}</strong>
-                {doc.detectedType && doc.detectedType !== doc.slot ? <span className="text-destructive"> (uploaded as {doc.slot})</span> : null}
+                {doc.detectedType && doc.detectedType !== doc.slot ? <span className="text-[#C62828]"> (uploaded as {doc.slot})</span> : null}
                 {doc.pages ? ` · ${doc.pages} page(s)` : ""}
                 {doc.blurScore !== null ? ` · blur score ${doc.blurScore}` : ""} · link valid 5 minutes
               </p>
               {Object.keys(doc.fields).length > 0 && (
                 <table className="w-full text-sm">
-                  <thead className="text-left text-xs text-muted-foreground">
+                  <thead className="text-left text-xs text-soft">
                     <tr><th className="py-1 pr-2 font-medium">Field</th><th className="py-1 pr-2 font-medium">Value read</th><th className="py-1 pr-2 font-medium">Conf.</th><th className="py-1 font-medium">Source (page · snippet)</th></tr>
                   </thead>
                   <tbody>
                     {Object.entries(doc.fields).map(([k, f]) => {
-                      const shown = k === "account_number" && f.value ? `•••• ${f.value.replace(/\D/g, "").slice(-4)}` : f.value;
+                      const shown = k === "account_number" && f.value ? maskedAccount(f.value.replace(/\D/g, "").slice(-4)) : k === "ifsc" ? group4(f.value) : f.value;
                       return (
                         <tr key={k} className="border-t align-top">
-                          <td className="py-1 pr-2 text-muted-foreground">{k.replace(/_/g, " ")}</td>
+                          <td className="py-1 pr-2 text-soft">{k.replace(/_/g, " ")}</td>
                           <td className="py-1 pr-2 font-mono text-xs break-all">{shown ?? "—"}</td>
-                          <td className={`py-1 pr-2 ${f.confidence < 0.6 ? "font-medium text-destructive" : ""}`}>{f.confidence.toFixed(2)}</td>
+                          <td className={`py-1 pr-2 ${f.confidence < 0.6 ? "font-medium text-[#C62828]" : ""}`}>{f.confidence.toFixed(2)}</td>
                           <td className="py-1 text-xs">{f.page ? `p.${f.page} · ` : ""}{k === "account_number" ? "(hidden)" : <Highlight text={f.snippet} value={f.value} />}</td>
                         </tr>
                       );
@@ -301,7 +321,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                 </table>
               )}
               {doc.suspicious.length > 0 && (
-                <div className="rounded-md border border-destructive/60 bg-destructive/10 p-2 text-xs">
+                <div className="border-l-4 border-[#C62828] py-1 pl-4 text-sm">
                   <p className="font-semibold">Instructions found inside this document (ignored):</p>
                   {doc.suspicious.map((t) => <p key={t} className="font-mono">“{t}”</p>)}
                 </div>
@@ -315,14 +335,14 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
           <Section title="Key fields: typed vs documents">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[480px] text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
+                <thead className="text-left text-xs text-soft">
                   <tr><th className="py-1 pr-2 font-medium">Field</th><th className="py-1 pr-2 font-medium">Vendor typed</th><th className="py-1 font-medium">Documents (confidence)</th></tr>
                 </thead>
                 <tbody>
                   {compare.map((row) => (
                     <tr key={row.label} className="border-t align-top">
-                      <td className="py-1 pr-2 text-muted-foreground">{row.label}</td>
-                      <td className="py-1 pr-2 font-mono text-xs break-all">{String(row.form ?? "—")}</td>
+                      <td className="py-1 pr-2 text-soft">{row.label}</td>
+                      <td className="py-1 pr-2 text-sm break-all tracking-wide">{row.label === "IFSC" ? group4(String(row.form ?? "")) || "—" : String(row.form ?? "—")}</td>
                       <td className="py-1 text-xs">
                         {row.docs.map((s) => {
                           const f = docBySlot(s.slot)?.fields[s.field];
@@ -330,8 +350,9 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                           const same = norm(f.value) === norm(row.form);
                           return (
                             <p key={s.slot + s.field} title={f.snippet ?? ""}>
-                              <span aria-hidden>{same ? "✔" : "✖"}</span> <span className="sr-only">{same ? "matches" : "differs"}</span>
-                              <span className="font-mono">{f.value}</span> <span className="text-muted-foreground">({SLOT_INFO[s.slot as DocumentSlot].label}, {f.confidence.toFixed(2)})</span>
+                              {same ? <CircleCheck aria-hidden className="mr-1 inline size-4 text-brand" /> : <X aria-hidden className="mr-1 inline size-4 text-[#C62828]" strokeWidth={2.5} />}
+                              <span className="sr-only">{same ? "matches" : "differs"}</span>
+                              <span className="tracking-wide">{row.label === "IFSC" ? group4(f.value) : f.value}</span> <span className="text-soft">({SLOT_INFO[s.slot as DocumentSlot].label}, {f.confidence.toFixed(2)})</span>
                             </p>
                           );
                         })}
@@ -339,63 +360,63 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                     </tr>
                   ))}
                   <tr className="border-t align-top">
-                    <td className="py-1 pr-2 text-muted-foreground">Account number</td>
+                    <td className="py-1 pr-2 text-soft">Account number</td>
                     <td className="py-1 pr-2 font-mono text-xs">
-                      {account ?? (data.bank?.account_last4 ? `•••• ${data.bank.account_last4}` : "—")}
+                      {account ? group4(account) : maskedAccount(data.bank?.account_last4) || "—"}
                       {data.me.role === "admin" && !account && data.bank && (
                         <button type="button" className="ml-2 underline" onClick={async () => { const r = await revealAccountAction(data.vendor.id); if (r.ok) setAccount(r.number); }}>
                           Show full (audited)
                         </button>
                       )}
                     </td>
-                    <td className="py-1 text-xs font-mono">{docBySlot("cancelled_cheque")?.fields.account_number?.value ? `•••• ${docBySlot("cancelled_cheque")!.fields.account_number.value!.replace(/\D/g, "").slice(-4)}` : "—"}</td>
+                    <td className="py-1 text-xs">{docBySlot("cancelled_cheque")?.fields.account_number?.value ? maskedAccount(docBySlot("cancelled_cheque")!.fields.account_number.value!.replace(/\D/g, "").slice(-4)) : "—"}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             {data.bankMatch?.score !== undefined && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-soft">
                 Name match: “{data.bankMatch.legalName?.raw}” vs “{data.bankMatch.holderName?.raw}” → normalised “{data.bankMatch.legalName?.normalized}” / “{data.bankMatch.holderName?.normalized}”, score <strong>{data.bankMatch.score?.toFixed(2)}</strong> ({data.bankMatch.band}).
               </p>
             )}
           </Section>
 
           <Section title={`Findings (${data.findings.filter((f) => f.severity !== "info").length})`}>
-            {data.findings.length === 0 && <p className="text-sm text-muted-foreground">No findings — every check passed.</p>}
+            {data.findings.length === 0 && <p className="text-sm text-soft">No findings — every check passed.</p>}
             <ul className="grid gap-2">
               {data.findings.map((f) => (
-                <li key={f.id} className={`rounded-md border p-2 text-sm ${SEV_STYLE[f.severity]}`}>
-                  <p>
-                    <span aria-hidden>{SEV_ICON[f.severity]} </span>
-                    <strong className="uppercase">{f.severity}</strong> · <span className="font-mono text-xs">{f.check_code}</span> · {f.stage_key}
+                <li key={f.id} className={cn("border-l-4 bg-white py-3 pr-3 pl-4 text-sm md:text-base", SEV_STYLE[f.severity])}>
+                  <p className="flex flex-wrap items-center gap-x-2">
+                    <span aria-hidden>{SEV_ICON[f.severity]}</span>
+                    <strong>{SEV_WORD[f.severity]}</strong> · <span className="font-mono text-xs">{f.check_code}</span> · <span className="text-soft">{f.stage_key.replace(/_/g, " ")}</span>
                   </p>
-                  <p className="mt-0.5">{f.internal_message}</p>
+                  <p className="mt-1">{f.internal_message}</p>
                   {(f.expected || f.actual) && (
                     <p className="mt-0.5 text-xs">Expected <span className="font-mono">{f.expected ?? "—"}</span> · actual <span className="font-mono">{f.actual ?? "—"}</span></p>
                   )}
-                  {f.evidence?.snippet && <p className="mt-0.5 text-xs text-muted-foreground">Source: {f.evidence.slot}{f.evidence.page ? ` p.${f.evidence.page}` : ""} — “{f.evidence.snippet}”</p>}
-                  <p className="mt-0.5 text-xs text-muted-foreground">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal)"}</p>
+                  {f.evidence?.snippet && <p className="mt-0.5 text-xs text-soft">Source: {f.evidence.slot}{f.evidence.page ? ` p.${f.evidence.page}` : ""} — “{f.evidence.snippet}”</p>}
+                  <p className="mt-0.5 text-xs text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal)"}</p>
                 </li>
               ))}
             </ul>
           </Section>
 
-          <Section title={`Verification checklist (v${data.checklistVersion ?? "?"})`} action={<span className="text-xs text-muted-foreground">Saved on every tick</span>}>
+          <Section title={`Verification checklist (v${data.checklistVersion ?? "?"})`} action={<span className="text-xs text-soft">Saved on every tick</span>}>
             <ul className="grid gap-1">
               {data.checklist.map((i) => (
                 <li key={i.key}>
-                  <label className="flex items-start gap-2 text-sm">
-                    <input type="checkbox" className="mt-1" checked={!!ticks[i.key]?.checked} disabled={!canAct} onChange={(e) => void tick(i.key, e.target.checked)} />
+                  <label className="flex cursor-pointer items-start gap-3 text-base">
+                    <input type="checkbox" className="mt-1 size-5 accent-[#2B7000]" checked={!!ticks[i.key]?.checked} disabled={!canAct} onChange={(e) => void tick(i.key, e.target.checked)} />
                     <span>
                       {i.label}
-                      {i.required ? <span className="text-destructive"> *</span> : <span className="text-muted-foreground"> (optional)</span>}
-                      {ticks[i.key]?.checked && <span className="block text-xs text-muted-foreground">✔ {names[ticks[i.key].by] ?? "—"} · {ist(ticks[i.key].at)}</span>}
+                      {i.required ? <span className="text-[#C62828]"> *</span> : <span className="text-soft"> (optional)</span>}
+                      {ticks[i.key]?.checked && <span className="block text-sm text-link">Ticked by {names[ticks[i.key].by] ?? "—"} · {ist(ticks[i.key].at)}</span>}
                     </span>
                   </label>
                 </li>
               ))}
             </ul>
-            {tickError && <p className="text-sm text-destructive">✖ {tickError}</p>}
+            {tickError && <p className="flex items-center gap-2 text-sm text-[#C62828]"><CircleAlert aria-hidden className="size-4" /> {tickError}</p>}
           </Section>
 
           {canAct && (
@@ -403,35 +424,35 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
               <fieldset className="grid gap-1">
                 <legend className="sr-only">Decision</legend>
                 {(["approved", "rejected", "pending"] as const).map((d) => (
-                  <label key={d} className="flex items-center gap-2 text-sm">
-                    <input type="radio" name="decision" checked={decision === d} onChange={() => setDecision(d)} />
+                  <label key={d} className="flex cursor-pointer items-center gap-3 text-base md:text-lg">
+                    <input type="radio" className="size-5 accent-[#1C1C1C]" name="decision" checked={decision === d} onChange={() => setDecision(d)} />
                     {d === "approved" ? "Approve" : d === "rejected" ? "Reject" : "Request info from the vendor"}
-                    {d === suggested && <span className="text-xs text-muted-foreground">(AI suggests)</span>}
+                    {d === suggested && <span className="text-xs text-soft">(AI suggests)</span>}
                   </label>
                 ))}
               </fieldset>
-              {decision === "approved" && missing.length > 0 && <p className="text-sm text-amber-700 dark:text-amber-400">▲ Tick every required item first: {missing.map((m) => m.label).join(", ")}.</p>}
-              {decision === "approved" && data.recommendation === "reject" && data.me.role !== "admin" && <p className="text-sm text-destructive">Approving against a blocker needs an admin.</p>}
+              {decision === "approved" && missing.length > 0 && <p className="flex items-start gap-2 text-sm text-[#9A5B00] md:text-base"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> Tick every required item first: {missing.map((m) => m.label).join(", ")}.</p>}
+              {decision === "approved" && data.recommendation === "reject" && data.me.role !== "admin" && <p className="text-sm text-[#C62828]">Approving against a blocker needs an admin.</p>}
               {decision === "pending" && (
                 <div className="grid gap-2">
                   <p className="text-sm">What must the vendor change? Only these will be editable for them.</p>
                   <div className="grid gap-1 sm:grid-cols-2">
                     {REQUESTABLE.map((t) => (
                       <label key={t} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={targets.has(t)} onChange={(e) => setTargets((s) => { const n = new Set(s); if (e.target.checked) n.add(t); else n.delete(t); return n; })} />
+                        <input type="checkbox" className="size-4 accent-[#2B7000]" checked={targets.has(t)} onChange={(e) => setTargets((s) => { const n = new Set(s); if (e.target.checked) n.add(t); else n.delete(t); return n; })} />
                         {targetLabel(t)}
                       </label>
                     ))}
                   </div>
                   <Label htmlFor="req-msg">Message the vendor will see (one line per item, prefixed with the item name)</Label>
-                  <textarea id="req-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className="rounded-md border bg-transparent p-2 text-sm" aria-invalid={result?.field === "request" || undefined} />
+                  <textarea id="req-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className={textareaClass} aria-invalid={result?.field === "request" || undefined} />
                 </div>
               )}
               <div className="grid gap-1">
                 <Label htmlFor="reason">
-                  Reason (internal){reasonNeeded ? <span className="text-destructive"> * {overrides ? "— your decision differs from the AI" : "— required to reject"}</span> : " (optional)"}
+                  Reason (internal){reasonNeeded ? <span className="text-[#C62828]"> * {overrides ? "— your decision differs from the AI" : "— required to reject"}</span> : " (optional)"}
                 </Label>
-                <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="rounded-md border bg-transparent p-2 text-sm" aria-invalid={result?.field === "reason" || undefined} />
+                <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className={textareaClass} aria-invalid={result?.field === "reason" || undefined} />
               </div>
               {data.stepUp && (
                 <div className="grid gap-1">
@@ -443,23 +464,27 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                 <Button type="button" disabled={busy || !decision || (decision === "approved" && missing.length > 0) || (data.stepUp && !password)} onClick={() => void decide()}>
                   {busy ? "Saving…" : decision === "rejected" ? "Confirm rejection" : decision === "pending" ? "Send to vendor" : "Approve"}
                 </Button>
-                {decision === "rejected" && <span className="text-xs text-muted-foreground">The vendor sees only: “We couldn&apos;t verify your details. Our team will contact you.”</span>}
-                {decision === "approved" && data.msme?.paymentTermsDays && <span className="text-xs text-sky-700 dark:text-sky-400">On approval: MSME payment terms (15 days, max 45 with agreement) are flagged for payments.</span>}
+                {decision === "rejected" && <span className="text-xs text-soft">The vendor sees only: “We couldn&apos;t verify your details. Our team will contact you.”</span>}
+                {decision === "approved" && data.msme?.paymentTermsDays && <span className="text-xs text-link">On approval: MSME payment terms (15 days, max 45 with agreement) are flagged for payments.</span>}
               </div>
             </Section>
           )}
-          {result && <p role={result.ok ? "status" : "alert"} className={`text-sm ${result.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>{result.ok ? "✔" : "✖"} {result.text}</p>}
+          {result && (
+            <p role={result.ok ? "status" : "alert"} className={cn("flex items-start gap-2 text-base", result.ok ? "text-link" : "text-[#C62828]")}>
+              {result.ok ? <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" /> : <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />} {result.text}
+            </p>
+          )}
 
           <Section title="Case actions">
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" disabled={busy || !data.isLatest} onClick={() => void rerun(false)}>Re-run checks</Button>
               <Button type="button" variant="outline" size="sm" disabled={busy || !data.isLatest} onClick={() => void rerun(true)}>Re-run and re-read documents with AI</Button>
             </div>
-            <p className="text-xs text-muted-foreground">“Re-run checks” repeats every stage on the same files, reusing what the AI already read; documents the AI couldn&apos;t read are read again (e.g. after an outage, E13).</p>
+            <p className="text-xs text-soft">“Re-run checks” repeats every stage on the same files, reusing what the AI already read; documents the AI couldn&apos;t read are read again (e.g. after an outage, E13).</p>
             {data.me.role === "admin" && data.isOpen && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <label htmlFor="reassign">Reassign to</label>
-                <select id="reassign" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)} className="h-8 rounded-md border bg-transparent px-2">
+                <select id="reassign" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)} className="h-10 rounded-xl border border-line bg-white px-3">
                   <option value="">Choose…</option>
                   {data.staff.filter((s) => s.id !== data.assignedTo).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
@@ -468,9 +493,9 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                 </Button>
               </div>
             )}
-            {data.demoMode && data.isOpen && (
-              <div className="grid gap-1 rounded-md border border-dashed border-amber-600/60 bg-amber-500/5 p-2 text-sm">
-                <p><strong>Demo (E15):</strong> move this case along its SLA and run the 15-minute check now.</p>
+            {data.demoMode && dev && data.isOpen && (
+              <div className="hv-gradient grid gap-3 rounded-2xl p-5 text-base">
+                <p className="text-[#3F3F3F]"><span className="font-medium">Demo (E15)</span> – move this case along its SLA and run the 15-minute check now.</p>
                 <div className="flex flex-wrap gap-2">
                   {[["55 %", 0.55], ["85 %", 0.85], ["Breach (105 %)", 1.05]].map(([label, f]) => (
                     <Button key={String(label)} type="button" size="sm" variant="outline" disabled={busy} onClick={async () => { setBusy(true); const r = await demoAgeAction(data.runId, Number(f)); setBusy(false); setResult(r.ok ? { ok: true, text: `SLA check ran: ${r.report.reminders} reminder, ${r.report.urgent} urgent, ${r.report.breaches} escalation, ${r.report.duplicatesSkipped} already sent.` } : { ok: false, text: r.error }); router.refresh(); }}>

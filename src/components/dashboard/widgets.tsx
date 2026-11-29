@@ -29,11 +29,14 @@ export const OUTCOME_COLOR: Record<Outcome, string> = {
 };
 const STACK_ORDER: Outcome[] = ["approved", "pending", "needs_review", "rejected", "in_progress", "failed"];
 
-export function Panel({ title, action, children, className = "" }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ title, action, children, className = "", id }: { title: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`rounded-xl border bg-card p-4 ${className}`}>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section id={id} className={`scroll-mt-28 rounded-[28px] bg-lilac p-5 md:p-8 ${className}`}>
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <h2 className="flex flex-1 items-center gap-4 text-base font-medium tracking-wide text-ink uppercase md:text-lg">
+          <span className="shrink-0">{title}</span>
+          <span aria-hidden className="h-0 flex-1 border-t border-dashed border-[#BDBDBD]" />
+        </h2>
         {action}
       </div>
       {children}
@@ -43,13 +46,13 @@ export function Panel({ title, action, children, className = "" }: { title: stri
 
 export function Stat({ label, value, hint, dot }: { label: string; value: ReactNode; hint?: ReactNode; dot?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-3">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {dot && <span aria-hidden className="size-2 rounded-full" style={{ background: dot }} />}
+    <div className="rounded-3xl bg-lilac px-5 py-5">
+      <p className="flex items-center gap-2 text-sm text-soft md:text-base">
+        {dot && <span aria-hidden className="size-2.5 rounded-full" style={{ background: dot }} />}
         {label}
       </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+      <p className="mt-2 text-3xl font-semibold text-ink tabular-nums md:text-4xl">{value}</p>
+      {hint && <p className="mt-1 text-sm text-soft">{hint}</p>}
     </div>
   );
 }
@@ -227,8 +230,8 @@ export function TimeToDecisionPanel({ t }: { t: TimeToDecision }) {
 
 const SEV_BADGE: Record<string, string> = {
   blocker: "bg-red-600 text-white",
-  fixable: "bg-amber-500 text-black",
-  review: "bg-sky-600 text-white",
+  fixable: "bg-[#E08A00] text-black",
+  review: "bg-brand text-white",
   info: "bg-muted text-muted-foreground",
 };
 
@@ -306,8 +309,8 @@ export function PendingAgeingPanel({ items, buckets, expiryDays = 14 }: { items:
 
 const SLA_META = {
   breached: { icon: "✕", label: "Breached", cls: "text-red-700 dark:text-red-400" },
-  due_soon: { icon: "!", label: "Due soon", cls: "text-amber-700 dark:text-amber-400" },
-  on_track: { icon: "✓", label: "On track", cls: "text-emerald-700 dark:text-emerald-400" },
+  due_soon: { icon: "!", label: "Due soon", cls: "text-[#9A5B00]" },
+  on_track: { icon: "✓", label: "On track", cls: "text-link" },
   no_deadline: { icon: "–", label: "No deadline", cls: "text-muted-foreground" },
 } as const;
 

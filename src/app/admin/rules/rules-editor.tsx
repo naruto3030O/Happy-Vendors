@@ -50,7 +50,7 @@ function ListField({ id, label, value, onChange, hint }: { id: string; label: st
   return (
     <div className="grid gap-1">
       <Label htmlFor={id}>{label}</Label>
-      <textarea id={id} rows={3} className="rounded-md border bg-transparent p-2 text-sm" value={value.join(", ")} onChange={(e) => onChange(e.target.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean))} />
+      <textarea id={id} rows={3} className="w-full rounded-xl border border-line bg-white p-3 text-base" value={value.join(", ")} onChange={(e) => onChange(e.target.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean))} />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -190,10 +190,10 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
         ) : (
           <div className="grid gap-2">
             <textarea aria-label="Rules JSON" rows={16} className="rounded-md border bg-transparent p-2 font-mono text-xs" value={json} onChange={(e) => setJson(e.target.value)} />
-            {jsonError && <p className="text-sm text-destructive">✖ {jsonError}</p>}
+            {jsonError && <p className="text-sm text-[#C62828]">✖ {jsonError}</p>}
             <div className="flex gap-3 text-sm">
-              <button type="button" className="underline" onClick={() => { try { const parsed = JSON.parse(json); setDraft(parsed); setJsonError(null); setJson(null); } catch (e) { setJsonError(e instanceof Error ? e.message : "Invalid JSON"); } }}>Apply JSON to the form</button>
-              <button type="button" className="underline" onClick={() => { setJson(null); setJsonError(null); }}>Cancel</button>
+              <button type="button" className="font-medium text-link underline underline-offset-4" onClick={() => { try { const parsed = JSON.parse(json); setDraft(parsed); setJsonError(null); setJson(null); } catch (e) { setJsonError(e instanceof Error ? e.message : "Invalid JSON"); } }}>Apply JSON to the form</button>
+              <button type="button" className="font-medium text-link underline underline-offset-4" onClick={() => { setJson(null); setJsonError(null); }}>Cancel</button>
             </div>
           </div>
         )}

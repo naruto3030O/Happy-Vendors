@@ -8,6 +8,7 @@ import { Panel } from "@/components/dashboard/widgets";
 import { VersionHistory } from "@/components/admin/versioned-save";
 import { restoreRulesAction } from "../actions";
 import { RulesEditor } from "./rules-editor";
+import { PageTitle } from "@/components/hv/ui";
 
 /** Rules editor (Section 11). The active version's data, overlaid on the code defaults like the pipeline does. */
 export default async function RulesPage() {
@@ -19,7 +20,7 @@ export default async function RulesPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Rules</h1>
+        <PageTitle green="rules">Verification</PageTitle>
         <p className="text-sm text-muted-foreground">Active: v{active?.version ?? "—"}. Every save is a new version; each run records the version it used. Changes affect new runs only.</p>
       </div>
       <RulesEditor current={current} nextVersion={(versions[0]?.version ?? 0) + 1} />

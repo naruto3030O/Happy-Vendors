@@ -7,6 +7,7 @@ import { daysAgoIso } from "@/lib/time";
 import { SlaSweepButton } from "./sla-sweep-button";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { RunHistoryTable } from "@/components/run-history-table";
+import { PageTitle } from "@/components/hv/ui";
 import {
   LaneSplit,
   OpenCasesTable,
@@ -35,17 +36,17 @@ export default async function AdminDashboard() {
   const breached = d.openCases.filter((c) => c.sla === "breached").length;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-10">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Admin dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Last {d.days} days · {d.totals.runs} runs · autonomy <code>{String(autonomy?.value ?? "assist")}</code> · rules v{rules?.version ?? "?"} · checklist v{checklist?.version ?? "?"}
+        <div className="grid gap-3">
+          <PageTitle green="dashboard">Admin</PageTitle>
+          <p className="text-base text-soft md:text-lg">
+            How onboarding is going: what was decided, how fast, and where cases wait. Last {d.days} days · {d.totals.runs} runs · autonomy <code>{String(autonomy?.value ?? "assist")}</code> · rules v{rules?.version ?? "?"} · checklist v{checklist?.version ?? "?"}
           </p>
         </div>
         <div className="ml-auto flex items-center gap-4 text-sm">
           <RealtimeRefresh channel="admin-dashboard" subs={[{ table: "runs" }]} debounceMs={800} />
-          <Link href="/reviewer/runs" className="underline">
+          <Link href="/reviewer/runs" className="font-medium text-link underline underline-offset-4">
             Run history →
           </Link>
         </div>
@@ -53,29 +54,29 @@ export default async function AdminDashboard() {
 
       <OutcomeTiles counts={d.byOutcome} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title="Runs over time (last 14 days, IST)" className="lg:col-span-2">
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel title="Applications checked · last 14 days" className="lg:col-span-2">
           <RunsOverTimeChart days={d.overTime} />
         </Panel>
-        <Panel title="Automatic vs human">
+        <Panel title="Decided by rules vs by a person">
           <LaneSplit {...d.lanes} />
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Average time to decision — overall and by priority tier (the fast lane should be faster)">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Time to decision · by priority">
           <TimeToDecisionPanel t={d.timeToDecision} />
         </Panel>
-        <Panel title="Top failing checks">
+        <Panel title="Checks that fail most">
           <TopChecks checks={d.topChecks} />
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title="Pending ageing (waiting on vendor)">
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel title="Waiting on vendors">
           <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
         </Panel>
-        <Panel title="Reviewer workload and SLA" action={<SlaSweepButton />}>
+        <Panel title="Reviewers and deadlines" action={<SlaSweepButton />}>
           <div className="mb-3 grid grid-cols-2 gap-3">
             <Stat label="Open human cases" value={d.openCases.length} />
             <Stat label="SLA breached (open)" value={breached} hint={breached ? "Open the case to reassign" : "All within SLA"} />
@@ -102,7 +103,7 @@ export default async function AdminDashboard() {
         </Panel>
       </div>
 
-      <Panel title="Vendor requests per requester (last 90 days)" action={<Link href="/admin/invites" className="text-xs underline">All invites →</Link>}>
+      <Panel title="Requests per requester · 90 days" action={<Link href="/admin/invites" className="text-sm font-medium text-link underline underline-offset-4">All invites</Link>}>
         {perRequester.length === 0 ? (
           <p className="text-sm text-muted-foreground">No vendor invites yet.</p>
         ) : (
@@ -115,7 +116,7 @@ export default async function AdminDashboard() {
                 <tr key={r.requestedBy} className="border-t">
                   <td className="py-1 pr-2">{staffName(r.requestedBy)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{r.sent}</td>
-                  <td className={`py-1 pr-2 text-right tabular-nums ${r.urgentPct >= 50 ? "font-medium text-amber-700" : ""}`}>{r.urgentPct} %</td>
+                  <td className={`py-1 pr-2 text-right tabular-nums ${r.urgentPct >= 50 ? "font-medium text-[#9A5B00]" : ""}`}>{r.urgentPct} %</td>
                   <td className="py-1 text-right tabular-nums">{r.avgLeadDays} days</td>
                 </tr>
               ))}
@@ -128,8 +129,8 @@ export default async function AdminDashboard() {
       <Panel
         title="Recent runs"
         action={
-          <Link href="/reviewer/runs" className="text-xs underline">
-            Filter all runs →
+          <Link href="/reviewer/runs" className="text-sm font-medium text-link underline underline-offset-4">
+            All runs
           </Link>
         }
       >

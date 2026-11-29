@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 
 type Audience = "vendor" | "staff";
 
@@ -32,17 +33,14 @@ export function authBanner(params: { signed_out?: string; error?: string }, audi
   return null;
 }
 
+/** A message line: icon + words, no box (Happy Vendors style). */
 export function Banner({ tone, children }: { tone: "info" | "warn" | "error"; children: ReactNode }) {
-  const cls = {
-    info: "border-sky-600/40 bg-sky-600/10",
-    warn: "border-amber-600/50 bg-amber-500/10",
-    error: "border-destructive/40 bg-destructive/10 text-destructive",
-  }[tone];
-  const icon = { info: "ℹ", warn: "⚠", error: "⛔" }[tone];
+  const cls = { info: "text-link", warn: "text-[#9A5B00]", error: "text-[#C62828]" }[tone];
+  const Icon = { info: Info, warn: TriangleAlert, error: CircleAlert }[tone];
   return (
-    <p role={tone === "info" ? "status" : "alert"} className={`rounded-lg border p-3 text-sm ${cls}`}>
-      <span aria-hidden>{icon} </span>
-      {children}
+    <p role={tone === "info" ? "status" : "alert"} className={`flex items-start gap-2 text-sm md:text-base ${cls}`}>
+      <Icon aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />
+      <span>{children}</span>
     </p>
   );
 }

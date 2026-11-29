@@ -4,6 +4,7 @@ import { Banner } from "@/components/auth/banners";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/dashboard/widgets";
 import { reviewSpendAction } from "../actions";
+import { PageTitle } from "@/components/hv/ui";
 
 const inr = (n: number) => (n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)} Cr` : n >= 1e5 ? `₹${+(n / 1e5).toFixed(2)} L` : `₹${n.toLocaleString("en-IN")}`);
 
@@ -37,7 +38,7 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
             <tr key={i.id} className="border-t align-top">
               <td className="py-2 pr-2"><span className="font-medium">{i.company_name}</span><span className="block text-xs text-muted-foreground">{i.contact_email} · {i.category}</span></td>
               <td className="py-2 pr-2">{name(i.requested_by)}</td>
-              <td className="py-2 pr-2">{i.needed_by}{i.urgent_justification && <span className="block text-xs text-amber-700">urgent: {i.urgent_justification}</span>}</td>
+              <td className="py-2 pr-2">{i.needed_by}{i.urgent_justification && <span className="block text-xs text-[#9A5B00]">urgent: {i.urgent_justification}</span>}</td>
               <td className="py-2 pr-2">
                 {inr(Number(i.expected_annual_spend_inr))}
                 <span className="block text-xs text-muted-foreground">{i.spend_status.replace("_", " ")}</span>
@@ -60,7 +61,7 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Vendor invites</h1>
+        <PageTitle green="invites">Vendor</PageTitle>
         <p className="text-sm text-muted-foreground">Spend above the admin threshold earns priority points only after you confirm it. Confirming updates an open case&apos;s priority at once.</p>
       </div>
       {typeof sp.error === "string" && <Banner tone="error">{sp.error}</Banner>}

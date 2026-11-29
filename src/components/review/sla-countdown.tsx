@@ -1,5 +1,6 @@
 "use client";
 
+import { Clock, OctagonAlert, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /** Live "3 h 12 m left" / "Overdue by 2 h" (Section 7.1). Text + icon, never colour alone. */
@@ -25,7 +26,8 @@ export function SlaCountdown({ enteredAt, dueAt }: { enteredAt: string | null; d
     const h = Math.floor((m % 1440) / 60);
     return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} m` : `${m % 60} m`;
   };
-  if (left <= 0) return <span className="font-medium text-destructive">⛔ Overdue by {fmt(left)}</span>;
-  if (used >= 0.8) return <span className="font-medium text-amber-700 dark:text-amber-400">▲ {fmt(left)} left</span>;
-  return <span>{fmt(left)} left</span>;
+  const cls = "inline-flex items-center gap-1.5";
+  if (left <= 0) return <span className={`${cls} font-medium text-[#C62828]`}><OctagonAlert aria-hidden className="size-[1.1em]" /> Overdue by {fmt(left)}</span>;
+  if (used >= 0.8) return <span className={`${cls} font-medium text-[#9A5B00]`}><TriangleAlert aria-hidden className="size-[1.1em]" /> {fmt(left)} left</span>;
+  return <span className={cls}><Clock aria-hidden className="size-[1.1em] text-soft" /> {fmt(left)} left</span>;
 }

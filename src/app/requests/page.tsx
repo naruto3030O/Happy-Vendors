@@ -1,39 +1,57 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import { CircleAlert, CircleCheck, CircleDashed, CircleX, Clock, Send } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { istToday } from "@/lib/time";
 import { DEFAULT_RULES } from "@/lib/config/defaults";
 import { loadActiveRules } from "@/lib/config/active";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { istDate } from "@/lib/vendor/status";
 import { Banner } from "@/components/auth/banners";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Panel } from "@/components/dashboard/widgets";
+import { PageTitle, SectionCard, SectionHeading } from "@/components/hv/ui";
+import { cn } from "@/lib/utils";
 import { cancelInviteAction, resendInviteAction } from "./actions";
 import { InviteForm } from "./invite-form";
 
 export const metadata: Metadata = { title: "My vendor requests · Happy Vendors" };
 
 type Row = { id: string; company_name: string; contact_email: string; needed_by: string; category: string; status: string; spend_status: string; expires_at: string; created_at: string; vendor_status: string | null; urgent_justification: string | null };
+type Tone = "muted" | "progress" | "action" | "ok" | "bad";
 
-function progress(r: Row): { text: string; tone: string } {
-  if (r.status === "cancelled") return { text: "Cancelled", tone: "text-muted-foreground" };
-  if (r.status === "sent") return new Date(r.expires_at) < new Date() ? { text: "Link expired — resend it", tone: "text-amber-700" } : { text: "Invite sent — waiting for the vendor", tone: "" };
-  const v: Record<string, { text: string; tone: string }> = {
-    draft: { text: "Vendor is filling in the application", tone: "" },
-    processing: { text: "Automated checks running", tone: "" },
-    needs_review: { text: "With a reviewer", tone: "" },
-    pending: { text: "Waiting for the vendor to fix something", tone: "text-amber-700" },
-    approved: { text: "✔ Approved — ready to use", tone: "text-emerald-700 dark:text-emerald-400" },
-    rejected: { text: "Not approved", tone: "text-destructive" },
+function progress(r: Row, now: number): { text: string; tone: Tone } {
+  if (r.status === "cancelled") return { text: "Cancelled", tone: "muted" };
+  if (r.status === "sent") return new Date(r.expires_at).getTime() < now ? { text: "Link expired — resend it", tone: "action" } : { text: "Invite sent — waiting for the vendor", tone: "progress" };
+  const v: Record<string, { text: string; tone: Tone }> = {
+    draft: { text: "Vendor is filling in the application", tone: "progress" },
+    processing: { text: "Automated checks running", tone: "progress" },
+    needs_review: { text: "With a reviewer", tone: "progress" },
+    pending: { text: "Waiting for the vendor to fix something", tone: "action" },
+    approved: { text: "Approved — ready to use", tone: "ok" },
+    rejected: { text: "Not approved", tone: "bad" },
   };
-  return v[r.vendor_status ?? "draft"] ?? { text: "In progress", tone: "" };
+  return v[r.vendor_status ?? "draft"] ?? { text: "In progress", tone: "progress" };
 }
 
+function ProgressText({ text, tone }: { text: string; tone: Tone }) {
+  const Icon = tone === "ok" ? CircleCheck : tone === "bad" ? CircleX : tone === "action" ? CircleAlert : tone === "muted" ? CircleDashed : Clock;
+  return (
+    <span className={cn("inline-flex items-start gap-2", tone === "ok" && "text-link", tone === "bad" && "text-[#C62828]", tone === "action" && "text-[#9A5B00]", tone === "muted" && "text-soft")}>
+      <Icon aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />
+      {text}
+    </span>
+  );
+}
+
+const STEPS = [
+  { n: "01", title: "You invite", text: "Tell us who, by when and why. The vendor gets a one-time link." },
+  { n: "02", title: "They apply", text: "Their form starts with your details. Our AI checks their documents." },
+  { n: "03", title: "A reviewer decides", text: "Urgent invites go first — with exactly the same checks as everyone." },
+];
+
 /**
- * Requester area (Phase 7.5): invite a vendor and follow your own invites. Requesters see only their
- * invites and the vendor's overall status (RLS view my_vendor_invites) — no findings, documents or
- * bank details. Admins see their own invites here and every invite under Admin → Vendor invites.
+ * Requester area: invite a vendor and follow your own invites. Requesters see only their invites and
+ * the vendor's overall status (RLS view my_vendor_invites) — no findings, documents or bank details.
  */
 export default async function RequestsPage({ searchParams }: PageProps<"/requests">) {
   const me = await requireRole(["requester", "admin"], "/requests");
@@ -52,74 +70,91 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
   const { rules } = await loadActiveRules(createAdminClient());
   const inv = { ...DEFAULT_RULES.invites, ...((rules as { invites?: object }).invites ?? {}) } as typeof DEFAULT_RULES.invites;
   const today = istToday();
+  const now = new Date(`${today}T12:00:00+05:30`).getTime();
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const firstName = (me.fullName ?? "").trim().split(/\s+/)[0];
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">My vendor requests</h1>
-        <p className="text-sm text-muted-foreground">Invite a vendor your team needs and follow where their application is. Reviewers check every vendor the same way; you can&apos;t review or approve a vendor you invited.</p>
-      </div>
+    <div className="grid gap-12 md:gap-16">
+      <PageTitle green="requests" sub={<>{firstName ? `Hi ${firstName}. ` : ""}Invite a vendor your team needs and follow where their application is. Reviewers check every vendor the same way; you can&apos;t review or approve a vendor you invited.</>}>
+        My vendor
+      </PageTitle>
       {str("error") && <Banner tone="error">{str("error")}</Banner>}
       {str("resent") && <Banner tone="info">A fresh invite link was sent; the old one no longer works.</Banner>}
       {str("demo_link") && (
-        <div className="rounded-md border border-dashed border-amber-600/60 bg-amber-500/5 p-2 text-sm">
-          <p>Demo mode — new invite link:</p>
-          <Input readOnly value={str("demo_link")} aria-label="New vendor invite link" />
+        <div className="hv-gradient grid gap-2 rounded-2xl p-5">
+          <p className="text-base text-[#3F3F3F]"><span className="font-medium">Demo</span> – the new invite link:</p>
+          <input readOnly value={str("demo_link")} aria-label="New vendor invite link" className="h-12 rounded-xl bg-white px-4" />
         </div>
       )}
-      <Panel title="Invite a vendor">
+
+      <SectionCard title="Invite a vendor" id="invite">
         <InviteForm urgentWithinDays={inv.urgent_within_days} spendThreshold={inv.spend_confirm_above_inr} today={today} />
-      </Panel>
-      <Panel title={`My invites (${list.length})`}>
+      </SectionCard>
+
+      <section aria-labelledby="mine-h" className="grid gap-8">
+        <SectionHeading id="mine-h">My invites ({list.length})</SectionHeading>
         {!list.length ? (
-          <p className="text-sm text-muted-foreground">No invites yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead className="text-left text-muted-foreground">
-                <tr>
-                  <th className="py-1 pr-2 font-medium">Vendor</th>
-                  <th className="py-1 pr-2 font-medium">Needed by</th>
-                  <th className="py-1 pr-2 font-medium">Category</th>
-                  <th className="py-1 pr-2 font-medium">Status</th>
-                  <th className="py-1 font-medium"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((r) => {
-                  const p = progress(r);
-                  return (
-                    <tr key={r.id} className="border-t align-top">
-                      <td className="py-2 pr-2">
-                        <span className="font-medium">{r.company_name}</span>
-                        <span className="block text-xs text-muted-foreground">{r.contact_email}</span>
-                      </td>
-                      <td className="py-2 pr-2">
-                        {r.needed_by}
-                        {r.urgent_justification && <span className="block text-xs text-amber-700">urgent</span>}
-                      </td>
-                      <td className="py-2 pr-2">
-                        {r.category}
-                        {r.spend_status === "unverified" && <span className="block text-xs text-amber-700">spend awaiting admin</span>}
-                      </td>
-                      <td className={`py-2 pr-2 ${p.tone}`}>{p.text}</td>
-                      <td className="py-2">
-                        {r.status === "sent" && (
-                          <div className="flex gap-2">
-                            <form action={resendInviteAction}><input type="hidden" name="id" value={r.id} /><Button type="submit" size="sm" variant="outline">Resend</Button></form>
-                            <form action={cancelInviteAction}><input type="hidden" name="id" value={r.id} /><Button type="submit" size="sm" variant="ghost">Cancel</Button></form>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="grid justify-items-center gap-3 py-6 text-center">
+            <Image src="/brand/empty-box.webp" alt="" width={180} height={187} className="h-auto w-[160px]" />
+            <p className="text-lg text-ink md:text-xl">No invites yet</p>
+            <p className="text-base text-soft">Invite your first vendor above — you’ll follow their progress here.</p>
           </div>
+        ) : (
+          <ul className="grid gap-4">
+            {list.map((r) => (
+              <li key={r.id} className="grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac px-6 py-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_auto] md:px-10">
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-medium text-ink md:text-xl">{r.company_name}</p>
+                  <p className="truncate text-sm text-soft md:text-base">{r.contact_email}</p>
+                </div>
+                <div className="text-base text-ink md:text-lg">
+                  <span className="text-sm text-soft md:hidden">Needed by </span>
+                  {istDate(`${r.needed_by}T00:00:00+05:30`)}
+                  {r.urgent_justification && <span className="block text-sm text-[#9A5B00]">Urgent</span>}
+                </div>
+                <div className="text-base text-ink md:text-lg">
+                  {r.category}
+                  {r.spend_status === "unverified" && <span className="block text-sm text-[#9A5B00]">Spend awaiting admin</span>}
+                  {r.spend_status === "confirmed" && <span className="block text-sm text-link">Spend confirmed</span>}
+                </div>
+                <div className="text-base md:text-lg">
+                  <ProgressText {...progress(r, now)} />
+                </div>
+                <div className="flex gap-5">
+                  {r.status === "sent" && (
+                    <>
+                      <form action={resendInviteAction}>
+                        <input type="hidden" name="id" value={r.id} />
+                        <button type="submit" className="inline-flex items-center gap-1.5 font-medium text-link underline underline-offset-4">
+                          <Send aria-hidden className="size-4" /> Resend<span className="sr-only"> invite to {r.company_name}</span>
+                        </button>
+                      </form>
+                      <form action={cancelInviteAction}>
+                        <input type="hidden" name="id" value={r.id} />
+                        <button type="submit" className="text-soft underline underline-offset-4 hover:text-ink">Cancel<span className="sr-only"> invite to {r.company_name}</span></button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
-      </Panel>
+      </section>
+
+      <section id="help" aria-labelledby="how-h" className="scroll-mt-28">
+        <h2 id="how-h" className="text-2xl font-semibold text-ink md:text-[30px]">How it works</h2>
+        <ol className="mt-8 grid gap-8 md:grid-cols-3">
+          {STEPS.map((s) => (
+            <li key={s.n}>
+              <span aria-hidden className="block text-5xl font-semibold text-brand md:text-[60px]">{s.n}</span>
+              <p className="mt-2 text-xl font-medium text-ink md:text-2xl">{s.title}</p>
+              <p className="mt-1 text-base text-ink md:text-xl">{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }

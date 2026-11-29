@@ -30,11 +30,11 @@ export function InviteStaffForm({ domain }: { domain: string | null }) {
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send invite"}</Button>
         <span className="text-xs text-muted-foreground">{domain ? `Only @${domain} addresses (Security settings).` : "Any email domain is allowed — set one under Security."} The link works once, for 48 hours.</span>
-        {state.error && <p className="text-sm text-destructive">✖ {state.error}</p>}
-        {state.ok && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">✔ Invite created ({state.email}).</p>}
+        {state.error && <p className="text-sm text-[#C62828]">✖ {state.error}</p>}
+        {state.ok && <p role="status" className="text-sm text-link">✔ Invite created ({state.email}).</p>}
       </div>
       {state.ok && state.link && (
-        <div className="rounded-md border border-dashed border-amber-600/60 bg-amber-500/5 p-2 text-sm sm:col-span-3">
+        <div className="rounded-md hv-gradient p-2 text-sm sm:col-span-3">
           <p>Demo mode — the invite link (email may not be set up):</p>
           <Input readOnly value={state.link} aria-label="Staff invite link" />
         </div>

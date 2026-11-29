@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/dashboard/widgets";
 import { cancelStaffInviteAction, deactivateStaffAction, reactivateStaffAction, resendStaffInviteAction, setOutOfOfficeAction, setRoleAction } from "../actions";
 import { InviteStaffForm } from "./invite-staff";
+import { PageTitle } from "@/components/hv/ui";
 
 const ist = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 
@@ -38,12 +39,12 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
+      <PageTitle green="users">Staff and</PageTitle>
       {str("error") && <Banner tone="error">{str("error")}</Banner>}
       {str("done") && <Banner tone="info">{str("done")}</Banner>}
       {str("resent") && <Banner tone="info">A fresh invite link was sent; the old one no longer works.</Banner>}
       {str("demo_link") && (
-        <div className="rounded-md border border-dashed border-amber-600/60 bg-amber-500/5 p-2 text-sm">
+        <div className="rounded-md hv-gradient p-2 text-sm">
           <p>Demo mode — new invite link:</p>
           <Input readOnly value={str("demo_link")} aria-label="New staff invite link" />
         </div>
@@ -72,7 +73,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 return (
                   <tr key={i.id} className="border-t align-middle">
                     <td className="py-2 pr-2">{i.full_name ?? "—"}<span className="block text-xs text-muted-foreground">{i.email}</span></td>
-                    <td className="py-2 pr-2">{expired ? <span className="text-amber-700">Invite expired</span> : <>Invited<span className="block text-xs text-muted-foreground">until {ist(i.expires_at)}</span></>}</td>
+                    <td className="py-2 pr-2">{expired ? <span className="text-[#9A5B00]">Invite expired</span> : <>Invited<span className="block text-xs text-muted-foreground">until {ist(i.expires_at)}</span></>}</td>
                     <td className="py-2 pr-2 capitalize">{i.role}</td>
                     <td className="py-2 pr-2 text-muted-foreground">—</td>
                     <td className="py-2 pr-2">—</td>
@@ -101,7 +102,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                       ) : (
                         <form action={setRoleAction} className="flex items-center gap-1">
                           <input type="hidden" name="id" value={p.id} />
-                          <select name="role" defaultValue={p.role} aria-label={`Role for ${p.full_name ?? p.email}`} className="h-8 rounded-md border bg-transparent px-1">
+                          <select name="role" defaultValue={p.role} aria-label={`Role for ${p.full_name ?? p.email}`} className="h-10 rounded-xl border border-line bg-white px-3">
                             <option value="requester">Requester</option>
                             <option value="reviewer">Reviewer</option>
                             <option value="admin">Admin</option>
@@ -125,7 +126,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                             </form>
                           )}
                           {p.id !== me.id && (
-                            <form action={deactivateStaffAction}><input type="hidden" name="id" value={p.id} /><Button type="submit" size="sm" variant="ghost" className="text-destructive">Deactivate</Button></form>
+                            <form action={deactivateStaffAction}><input type="hidden" name="id" value={p.id} /><Button type="submit" size="sm" variant="ghost" className="text-[#C62828]">Deactivate</Button></form>
                           )}
                         </div>
                       )}

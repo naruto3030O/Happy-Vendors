@@ -9,7 +9,6 @@ import { CircleAlert, Sparkles, TriangleAlert } from "lucide-react";
 import {
   detectConfusables,
   formatGstinForDisplay,
-  formatIndianMobile,
   gstinHints,
   IFSC_PATTERN,
   PAN_HOLDER_TYPES,
@@ -18,6 +17,7 @@ import {
   type Confusable,
 } from "@/lib/validators";
 import type { FieldIssue } from "@/lib/vendor/form";
+import { group4 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const fieldId = (key: string) => `f-${key.replace(/\./g, "-")}`;
@@ -251,6 +251,8 @@ type IfscState = { status: "idle" | "loading" | "found" | "not_found" | "unavail
 /** On 11 characters, look up bank + branch and ask the vendor to confirm it (Section 16). */
 export function IfscInput({ name, value, onChange, invalid, disabled, confirmed, onConfirm, chequeBank, onFound }: InputProps & { confirmed: boolean; onConfirm: (yes: boolean) => void; chequeBank?: string | null; onFound?: (found: boolean) => void }) {
   const v = sanitizeId(value);
+  const ref = useRef<HTMLInputElement>(null);
+  const remember = useFormattedCaret(ref);
   const [result, setResult] = useState<IfscState & { code: string }>({ code: "", status: "idle" });
   const found = detectConfusables(v, IFSC_PATTERN);
   const lookable = v.length === 11 && !found.length;
@@ -275,15 +277,19 @@ export function IfscInput({ name, value, onChange, invalid, disabled, confirmed,
   return (
     <>
       <Input
+        ref={ref}
         {...aria(name, invalid)}
-        value={v}
+        value={group4(v)}
         disabled={disabled}
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
-        placeholder="HDFC0000123"
+        placeholder="HDFC 0000 123"
         className="font-mono tracking-wider"
-        onChange={(e) => onChange(sanitizeId(e.target.value).slice(0, 11))}
+        onChange={(e) => {
+          remember(e.target);
+          onChange(sanitizeId(e.target.value).slice(0, 11));
+        }}
       />
       <ConfusableHints found={found} onApply={() => onChange(applyFixes(v, found))} />
       <div className="text-sm md:text-base" aria-live="polite">
@@ -339,6 +345,10 @@ export function AccountInputs({
   const setEditing = (on: boolean) => setEditingFor(on ? savedLast4 : undefined);
   const id = fieldId("bank.account_number");
   const digits = (s: string) => s.replace(/\D/g, "").slice(0, 18);
+  const refA = useRef<HTMLInputElement>(null);
+  const refB = useRef<HTMLInputElement>(null);
+  const rememberA = useFormattedCaret(refA);
+  const rememberB = useFormattedCaret(refB);
 
   if (savedLast4 && !editing && !number && !confirm) {
     return (
@@ -367,13 +377,17 @@ export function AccountInputs({
           type={masked("a") ? "password" : "text"}
           inputMode="numeric"
           autoComplete="off"
-          value={number}
+          ref={refA}
+          value={masked("a") ? number : group4(number)}
           disabled={disabled}
           aria-invalid={!!issue?.error || undefined}
           aria-describedby={`${id}-msg`}
           onFocus={() => setFocus("a")}
           onBlur={() => setFocus(null)}
-          onChange={(e) => onNumber(digits(e.target.value))}
+          onChange={(e) => {
+            rememberA(e.target);
+            onNumber(digits(e.target.value));
+          }}
           className="font-mono tracking-wider"
         />
       </div>
@@ -384,7 +398,8 @@ export function AccountInputs({
           type={masked("b") ? "password" : "text"}
           inputMode="numeric"
           autoComplete="off"
-          value={confirm}
+          ref={refB}
+          value={masked("b") ? confirm : group4(confirm)}
           disabled={disabled}
           aria-describedby={`${id}-msg`}
           onFocus={() => setFocus("b")}
@@ -393,7 +408,10 @@ export function AccountInputs({
             e.preventDefault();
             setPasteNote(true);
           }}
-          onChange={(e) => onConfirm(digits(e.target.value))}
+          onChange={(e) => {
+            rememberB(e.target);
+            onConfirm(digits(e.target.value));
+          }}
           className="font-mono tracking-wider"
         />
       </div>
@@ -426,13 +444,13 @@ export function PhoneInput({ name, value, onChange, invalid, disabled }: InputPr
         type="tel"
         inputMode="tel"
         autoComplete="tel-national"
-        placeholder="98765 43210"
+        placeholder="9876 5432 10"
         value={value}
         disabled={disabled}
         onChange={(e) => {
           const raw = e.target.value.replace(/[^\d\s+-]/g, "");
           const d = raw.replace(/\D/g, "");
-          onChange(d.length === 10 && /^[6-9]/.test(d) ? formatIndianMobile(d) : raw.slice(0, 16));
+          onChange(d.length >= 4 && d.length <= 11 && !/[+-]/.test(raw) ? group4(d) : raw.slice(0, 16));
         }}
       />
     </div>

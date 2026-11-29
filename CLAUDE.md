@@ -733,6 +733,27 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - Status wording is the supplier's (Checking / Under review / Action needed / Approved / Not approved). A blocker waiting for a human reads "Under review" like any other review.
     - The status timeline, fix list and messages moved to `/vendor/application`. Notifications and Help are their own pages.
     - Still one application per supplier account; "New application" exists only for the demo supplier in dev mode.
+60. **Staff design (Phase 8).**
+    - Requester, reviewer and admin screens use the same design system. The shadcn tokens in `globals.css` are remapped to the brand: black pill buttons, lilac cards with the dashed uppercase heading, white rounded inputs. Untouched staff pages pick the style up automatically.
+    - Messages are icon + text with at most a thin coloured rule on the left; no tinted boxes.
+    - The exceptions are deliberate: the red prompt-injection banner (E11, the spec's "red banner") and the gradient demo panels.
+    - Admin navigation groups pages under **People** (users, vendor invites, invite a vendor) and **Settings** (rules, checklist, autonomy/SLA/demo, security, partners, audit log).
+    - Each pipeline stage in the live run view says in plain words what it checks, so a non-technical viewer can follow a run.
+61. **Readable numbers.**
+    - Long numbers are shown in groups of 4 (`src/lib/format.ts`): IFSC `HDFC 0000 123`, phone `+91 9876 5432 10`, account `XXXX XXXX 4821` or the full number for admins, and CIN.
+    - The phone, IFSC and account-number inputs group as you type. Values are always stored without spaces.
+    - PAN stays one word. GSTIN keeps its meaningful grouping `27-AAPFU0939F-1ZV` (Section 16).
+62. **Dev mode on staff screens.**
+    - Demo staff accounts on `/staff`, and demo supplier accounts on `/` and on invite links.
+    - Test-case buttons on the requester's invite form: an urgent MSME supplier (E16), and a ₹80 lakh spend that needs an admin.
+    - The SLA "55 % / 85 % / breach" buttons on a case (E15).
+    - Demo links (staff invites, password resets, vendor invites) are shown in the gradient whenever admin demo mode is on, because without email the flow can't continue otherwise.
+63. **Illustration placeholders.** Dashed boxes (`ImageSlot`) mark where the designer's illustrations go:
+    - `staff-desk.webp` (staff sign-in)
+    - `welcome-requester.webp`, `welcome-reviewer.webp`, `welcome-admin.webp`
+    - `all-caught-up.webp` (empty review queue)
+
+    Drop the files into `public/brand/` and swap each `ImageSlot` for an `<Image>`.
 
 ---
 
@@ -972,4 +993,13 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
   - offline upload
   - required documents missing
   - review only ever shown as "Under review"
-- 241 tests pass. Still to style: the invite landing page `/invite/[token]`, then the staff screens.
+- 241 tests pass.
+
+**Staff side done (2026-11-30)** (Assumptions 60–63):
+- Staff sign-in with demo accounts in dev mode, and the create-password, forgot and reset pages.
+- The role welcome (also the staff Help page).
+- The requester's invite form and invite list with a "How it works" section.
+- Reviewer: the queue (priority rows with "why?", deadline countdown, filters, "All caught up"), the case view, and the live run / replay view.
+- Admin: the dashboard and every settings page.
+- The vendor invite landing page.
+- Number grouping everywhere.

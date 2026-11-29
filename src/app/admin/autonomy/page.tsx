@@ -6,6 +6,7 @@ import { Panel } from "@/components/dashboard/widgets";
 import { VersionHistory } from "@/components/admin/versioned-save";
 import { restoreSnapshotAction } from "../actions";
 import { SettingsEditor } from "../settings-editor";
+import { PageTitle } from "@/components/hv/ui";
 
 export default async function SettingsPage() {
   await requireRole(["admin"], "/admin/autonomy");
@@ -18,7 +19,7 @@ export default async function SettingsPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Autonomy, SLA and demo mode</h1>
+        <PageTitle green="demo mode">Autonomy, SLA and</PageTitle>
         <p className="text-sm text-muted-foreground">Security, autonomy, SLA and demo mode share one versioned settings record (v{versions[0]?.version ?? 1}).</p>
       </div>
       <SettingsEditor current={current} section="autonomy" nextVersion={(versions[0]?.version ?? 1) + 1} />

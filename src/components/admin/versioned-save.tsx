@@ -13,7 +13,7 @@ export function ChangeList({ changes }: { changes: Change[] }) {
     <ul className="grid gap-1 text-sm">
       {changes.map((c) => (
         <li key={c.path} className="break-words">
-          <span className="font-mono text-xs">{c.path}</span>: <del className="text-destructive">{show(c.before)}</del> → <ins className="text-emerald-700 no-underline dark:text-emerald-400">{show(c.after)}</ins>
+          <span className="font-mono text-xs">{c.path}</span>: <del className="text-[#C62828]">{show(c.before)}</del> → <ins className="text-link no-underline dark:text-emerald-400">{show(c.after)}</ins>
         </li>
       ))}
     </ul>
@@ -46,7 +46,7 @@ export function VersionedSave({
   const changes = diffJson(before, after);
   return (
     <div className="grid gap-2 rounded-lg border p-3">
-      {invalid && <p className="text-sm text-destructive">✖ {invalid}</p>}
+      {invalid && <p className="text-sm text-[#C62828]">✖ {invalid}</p>}
       {!reviewing ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" disabled={!changes.length || !!invalid} onClick={() => { setReviewing(true); setMsg(null); }}>
@@ -58,7 +58,7 @@ export function VersionedSave({
         <>
           <p className="text-sm font-medium">Changes in version {nextVersion}:</p>
           <ChangeList changes={changes} />
-          <p className="text-sm text-amber-700 dark:text-amber-400">▲ {note}</p>
+          <p className="text-sm text-[#9A5B00]">▲ {note}</p>
           <div className="flex gap-2">
             <Button
               type="button"
@@ -80,7 +80,7 @@ export function VersionedSave({
           </div>
         </>
       )}
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>{msg.ok ? "✔" : "✖"} {msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-link" : "text-[#C62828]"}`}>{msg.ok ? "✔" : "✖"} {msg.text}</p>}
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function VersionHistory({ versions, restore }: { versions: VersionEntry[]
           <li key={v.version} className="rounded-md border p-2">
             <div className="flex flex-wrap items-center gap-2">
               <strong>v{v.version}</strong>
-              {v.active && <span className="rounded bg-emerald-600 px-1.5 text-xs text-white">active</span>}
+              {v.active && <span className="rounded bg-brand px-1.5 text-xs text-white">active</span>}
               <span className="text-muted-foreground">{ist(v.createdAt)} · {v.by}</span>
               <button type="button" className="ml-auto underline" onClick={() => setOpen(open === v.version ? null : v.version)}>
                 {open === v.version ? "Hide changes" : i < versions.length - 1 ? `Changes from v${versions[i + 1].version}` : "Contents"}
@@ -109,7 +109,7 @@ export function VersionHistory({ versions, restore }: { versions: VersionEntry[]
               {!v.active && i !== 0 && (
                 <button
                   type="button"
-                  className="underline"
+                  className="font-medium text-link underline underline-offset-4"
                   onClick={async () => {
                     if (!confirm(`Restore v${v.version}? It is saved as a new version; earlier runs keep the version they used.`)) return;
                     const r = await restore(v.version);

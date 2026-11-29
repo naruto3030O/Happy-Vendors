@@ -43,7 +43,7 @@ export function RealtimeRefresh({ channel, subs, debounceMs = 400 }: { channel: 
 
 export function LiveBadge({ state }: { state: "connecting" | "live" | "offline" }) {
   const text = { connecting: "Connecting…", live: "Live", offline: "Offline — refresh the page" }[state];
-  const dot = { connecting: "bg-muted-foreground", live: "bg-emerald-600", offline: "bg-red-600" }[state];
+  const dot = { connecting: "bg-muted-foreground", live: "bg-brand", offline: "bg-red-600" }[state];
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status" aria-live="polite">
       <span aria-hidden className={`size-2 rounded-full ${dot} ${state === "live" ? "motion-safe:animate-pulse" : ""}`} />

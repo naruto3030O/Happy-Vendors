@@ -28,6 +28,7 @@ import type { Draft, DraftDocument } from "@/lib/vendor/draft";
 import type { QualityThresholds } from "@/lib/vendor/image-quality";
 import { applicableSuggestions, type PrefillResult } from "@/lib/vendor/prefill";
 import { cn } from "@/lib/utils";
+import { group4, maskedAccount, phoneDisplay } from "@/lib/format";
 import { attachDocumentAction, attachSampleDocumentsAction, loadSampleAction, readDocumentAction, removeDocumentAction, saveDraftAction, submitApplicationAction, viewDocumentAction } from "./actions";
 
 const SOURCE_LABEL: Record<DocumentSlot, string> = {
@@ -677,12 +678,13 @@ function ReviewStep({
   const [viewError, setViewError] = useState<string | null>(null);
   const show = (key: FieldKey) => {
     const v = values[key] ?? "";
-    if (key === "bank.account_number") return savedLast4 ? `XXXX XXXX ${savedLast4}` : "";
+    if (key === "bank.account_number") return maskedAccount(savedLast4);
+    if (key === "bank.ifsc" || key === "cin_or_llpin") return group4(v);
     if (key === "entity_type") return v ? ENTITY_LABELS[v as EntityType] : "";
     if (key === "gstin") return v ? formatGstinForDisplay(v) : "";
     if (key === "msme_class_claimed") return v ? v[0].toUpperCase() + v.slice(1) : "";
     if (key === "expected_annual_spend_inr") return inrInWords(v) ?? v;
-    if (key === "contact_phone") return v ? `+91 ${v}` : "";
+    if (key === "contact_phone") return phoneDisplay(v);
     return v;
   };
   async function view(id: string) {

@@ -7,6 +7,7 @@ import { Panel } from "@/components/dashboard/widgets";
 import { VersionHistory } from "@/components/admin/versioned-save";
 import { restoreChecklistAction } from "../actions";
 import { ChecklistEditor } from "./checklist-editor";
+import { PageTitle } from "@/components/hv/ui";
 
 export default async function ChecklistPage() {
   await requireRole(["admin"], "/admin/checklist");
@@ -16,7 +17,7 @@ export default async function ChecklistPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Reviewer checklist</h1>
+        <PageTitle green="checklist">Reviewer</PageTitle>
         <p className="text-sm text-muted-foreground">Active: v{active?.version ?? "—"}. Reviewers can&apos;t approve until every required item that applies is ticked; each tick is logged.</p>
       </div>
       <ChecklistEditor current={(active?.items ?? []) as ChecklistItem[]} nextVersion={(versions[0]?.version ?? 0) + 1} />

@@ -46,18 +46,36 @@ const STAGE_COLS = "order, key, label, status, summary, output, started_at, fini
 const FINDING_COLS = "id, stage_key, check_code, severity, field, expected, actual, evidence, internal_message, vendor_message, created_at";
 
 const STATUS_META: Record<StageRow["status"], { icon: string; text: string; ring: string; dot: string }> = {
-  waiting: { icon: "○", text: "Waiting", ring: "border-border", dot: "bg-muted text-muted-foreground" },
-  running: { icon: "◐", text: "Running", ring: "border-sky-500", dot: "bg-sky-600 text-white" },
-  passed: { icon: "✓", text: "Passed", ring: "border-emerald-600/50", dot: "bg-emerald-600 text-white" },
-  warning: { icon: "!", text: "Needs review", ring: "border-amber-500/60", dot: "bg-amber-500 text-black" },
-  failed: { icon: "✕", text: "Failed", ring: "border-red-600/60", dot: "bg-red-600 text-white" },
-  skipped: { icon: "–", text: "Skipped", ring: "border-border", dot: "bg-muted text-muted-foreground" },
+  waiting: { icon: "", text: "Waiting", ring: "border-l-[#D5D5D5]", dot: "border-2 border-[#D5D5D5] bg-white text-soft" },
+  running: { icon: "", text: "Running now", ring: "border-l-brand", dot: "border-2 border-brand bg-white text-brand" },
+  passed: { icon: "✓", text: "Passed", ring: "border-l-brand", dot: "bg-brand text-white" },
+  warning: { icon: "!", text: "Needs a person", ring: "border-l-[#E08A00]", dot: "bg-[#E08A00] text-white" },
+  failed: { icon: "✕", text: "Failed", ring: "border-l-[#C62828]", dot: "bg-[#C62828] text-white" },
+  skipped: { icon: "–", text: "Skipped", ring: "border-l-[#D5D5D5]", dot: "bg-fill text-soft" },
 };
 const SEV: Record<FindingRow["severity"], string> = {
-  blocker: "bg-red-600 text-white",
-  fixable: "bg-amber-500 text-black",
-  review: "bg-sky-600 text-white",
-  info: "bg-muted text-muted-foreground",
+  blocker: "bg-[#C62828] text-white",
+  fixable: "bg-[#E08A00] text-white",
+  review: "bg-ink text-white",
+  info: "bg-fill text-soft",
+};
+const SEV_WORD: Record<FindingRow["severity"], string> = { blocker: "Blocker", fixable: "Vendor can fix", review: "Needs a person", info: "Note" };
+/** What each stage does, in plain words (shown under the stage name until it has its own summary). */
+const STAGE_HELP: Record<string, string> = {
+  intake: "Are the files real PDFs or photos, not too big, not locked, not uploaded twice?",
+  document_quality: "Is each photo sharp and bright enough to read?",
+  classify: "AI: what is each document really — a GST certificate, a cheque…?",
+  extract: "AI: read the details printed on each document.",
+  completeness: "Is every required detail and document there?",
+  format: "Are GSTIN, PAN, IFSC and the rest written correctly (with checksums)?",
+  cross_field: "Do the typed details agree with each other — e.g. PAN inside the GSTIN?",
+  cross_document: "Does what was typed match what the documents say?",
+  registry: "Look up the GST registry and the bank's IFSC directory.",
+  bank_match: "Is the bank account in the company's own name?",
+  risk: "Fraud checks: shared bank account, duplicate GSTIN, impersonation, hidden instructions.",
+  priority: "How soon should a person look at this? (order only, never the checks)",
+  decision: "Rules in code turn the findings into approve / fix / human review.",
+  notify: "Tell the vendor exactly what to fix — or that we are reviewing.",
 };
 const TERMINAL = new Set(["passed", "warning", "failed", "skipped"]);
 
@@ -196,34 +214,34 @@ export function LiveRunView(props: {
   const totalMs = run.started_at ? (run.finished_at ? new Date(run.finished_at).getTime() : now) - new Date(run.started_at).getTime() : null;
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-base md:text-lg">
         <LiveBadge state={conn} />
         <span>
           Run <strong>{replay ? "replay" : run.status}</strong> · {done}/{ordered.length || 14} stages
           {!replay && totalMs !== null ? ` · ${formatDuration(totalMs)}` : ""}
         </span>
-        <span className="text-muted-foreground">
+        <span className="text-soft">
           {run.trigger} · rules v{run.config_version ?? "?"}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canReplay && !replay && (
-            <button className="rounded border px-3 py-1" onClick={() => setReplay({ index: 0, playing: true, speed: 1 })}>
+            <button className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#9A9A9A] bg-white px-5 text-sm hover:bg-fill md:text-base" onClick={() => setReplay({ index: 0, playing: true, speed: 1 })}>
               ▶ Replay run
             </button>
           )}
           {replay && (
             <>
-              <button className="rounded border px-3 py-1" onClick={() => setReplay((r) => (r ? { ...r, playing: !replayPlaying } : r))} disabled={replay.index >= ordered.length}>
+              <button className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#9A9A9A] bg-white px-5 text-sm hover:bg-fill md:text-base" onClick={() => setReplay((r) => (r ? { ...r, playing: !replayPlaying } : r))} disabled={replay.index >= ordered.length}>
                 {replay.index >= ordered.length ? "✓ Replay finished" : replayPlaying ? "❚❚ Pause" : "▶ Resume"}
               </button>
-              <button className="rounded border px-3 py-1" onClick={() => setReplay({ index: 0, playing: true, speed: replay.speed })}>
+              <button className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#9A9A9A] bg-white px-5 text-sm hover:bg-fill md:text-base" onClick={() => setReplay({ index: 0, playing: true, speed: replay.speed })}>
                 ↺ Restart
               </button>
-              <button className="rounded border px-3 py-1" onClick={() => setReplay((r) => (r ? { ...r, speed: r.speed === 4 ? 1 : ((r.speed * 2) as 2 | 4) } : r))}>
+              <button className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#9A9A9A] bg-white px-5 text-sm hover:bg-fill md:text-base" onClick={() => setReplay((r) => (r ? { ...r, speed: r.speed === 4 ? 1 : ((r.speed * 2) as 2 | 4) } : r))}>
                 {replay.speed}× speed
               </button>
-              <button className="rounded border px-3 py-1" onClick={() => setReplay(null)}>
+              <button className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#9A9A9A] bg-white px-5 text-sm hover:bg-fill md:text-base" onClick={() => setReplay(null)}>
                 ✕ Exit replay
               </button>
             </>
@@ -231,15 +249,15 @@ export function LiveRunView(props: {
         </div>
       </div>
 
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={ordered.length || 14} aria-valuenow={done} aria-label="Stages complete">
-        <div className="h-full rounded-full bg-sky-600 transition-[width] duration-500" style={{ width: `${(done / (ordered.length || 14)) * 100}%` }} />
+      <div className="h-3 w-full overflow-hidden rounded-full bg-track" role="progressbar" aria-valuemin={0} aria-valuemax={ordered.length || 14} aria-valuenow={done} aria-label="Stages complete">
+        <div className="hv-progress h-full rounded-full transition-[width] duration-500" style={{ width: `${(done / (ordered.length || 14)) * 100}%` }} />
       </div>
 
       {injection && (
         // E11: a document tried to instruct the system. Decisions are made in code, so it had no effect —
         // but a human must look, and this case can never be auto-approved.
-        <div role="alert" className="rounded-lg border-2 border-red-700 bg-red-50 p-3 text-sm text-red-900">
-          <p className="font-semibold">⚠ A document contains instructions aimed at the AI or the reviewer</p>
+        <div role="alert" className="rounded-2xl bg-[#C62828] px-5 py-4 text-base text-white md:text-lg">
+          <p className="font-semibold">A document contains instructions aimed at the AI or the reviewer</p>
           <p className="mt-1">
             “{injection.evidence?.snippet ?? (injection.internal_message ?? "").slice(0, 160)}”{injection.evidence?.slot ? ` — in the ${injection.evidence.slot.replace(/_/g, " ")}` : ""}. It was
             ignored: the AI only reads documents and every decision is made by rules in code. This case is never auto-approved.
@@ -248,13 +266,13 @@ export function LiveRunView(props: {
       )}
 
       {decisionOut?.recommendation && (
-        <div className="rounded-lg border p-3 text-sm">
+        <div className="border-l-8 border-brand py-2 pl-5 text-base md:text-lg">
           <p>
-            <strong>Decision:</strong> {run.decision ?? decisionOut.runDecision} · <strong>AI recommends:</strong> {decisionOut.recommendation.toUpperCase()}
+            <strong>Decision:</strong> {run.decision ?? decisionOut.runDecision} · <strong>AI recommends:</strong> {decisionOut.recommendation.replace("_", " ")}
             {decisionOut.assignedTo?.full_name ? ` · assigned to ${decisionOut.assignedTo.full_name}` : ""}
             {decisionOut.dueAt ? ` · due ${new Date(decisionOut.dueAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST` : ""}
           </p>
-          {decisionOut.reasons?.length ? <p className="mt-1 text-muted-foreground">{decisionOut.reasons.join(" ")}</p> : null}
+          {decisionOut.reasons?.length ? <p className="mt-1 text-soft">{decisionOut.reasons.join(" ")}</p> : null}
         </div>
       )}
 
@@ -262,7 +280,7 @@ export function LiveRunView(props: {
         {announce}
       </p>
 
-      <ol className="relative grid gap-2">
+      <ol className="relative grid gap-3">
         {view.map((s) => {
           const meta = STATUS_META[s.status];
           const ms = stageMs(s, now);
@@ -271,28 +289,28 @@ export function LiveRunView(props: {
           return (
             <li
               key={s.key}
-              className={`rounded-lg border-l-4 border bg-card p-3 transition-colors duration-700 ${meta.ring} ${flashing ? "bg-sky-500/10" : ""} ${s.status === "waiting" ? "opacity-60" : ""}`}
+              className={`rounded-r-3xl border-l-[6px] px-5 py-4 transition-colors duration-700 md:px-7 ${meta.ring} ${flashing ? "bg-mint" : "bg-lilac"} ${s.status === "waiting" ? "opacity-60" : ""}`}
             >
               <details>
                 <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span aria-hidden className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${meta.dot} ${s.status === "running" ? "motion-safe:animate-pulse" : ""}`}>
-                    {meta.icon}
+                  <span aria-hidden className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${meta.dot} ${s.status === "running" ? "motion-safe:animate-pulse" : ""}`}>
+                    {meta.icon || s.order}
                   </span>
-                  <span className="font-medium">
+                  <span className="text-lg font-medium text-ink">
                     {s.order}. {s.label}
                   </span>
-                  <span className="text-xs text-muted-foreground">{meta.text}</span>
-                  {ms !== null && <span className="font-mono text-xs text-muted-foreground">{formatDuration(ms)}</span>}
+                  <span className="text-xs text-soft">{meta.text}</span>
+                  {ms !== null && <span className="font-mono text-xs text-soft">{formatDuration(ms)}</span>}
                   {stageFindings.length > 0 && <span className="text-xs">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
-                  {s.summary && <span className="basis-full pl-9 text-sm text-muted-foreground">{s.summary}</span>}
+                  <span className="basis-full pl-11 text-sm text-soft md:text-base">{s.summary || STAGE_HELP[s.key] || ""}</span>
                 </summary>
-                <div className="mt-3 grid gap-2 pl-9">
+                <div className="mt-4 grid gap-3 pl-11">
                   {stageFindings.map((f) => (
-                    <div key={f.id} className="rounded border p-2 text-sm">
+                    <div key={f.id} className="rounded-2xl bg-white p-4 text-sm md:text-base">
                       <p className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${SEV[f.severity]}`}>{f.severity}</span>
+                        <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${SEV[f.severity]}`}>{SEV_WORD[f.severity]}</span>
                         <code className="text-xs">{f.check_code}</code>
-                        {f.field && <span className="text-xs text-muted-foreground">field: {f.field}</span>}
+                        {f.field && <span className="text-xs text-soft">field: {f.field}</span>}
                       </p>
                       <p className="mt-1">{f.internal_message}</p>
                       {(f.expected || f.actual) && (
@@ -301,21 +319,21 @@ export function LiveRunView(props: {
                         </p>
                       )}
                       {f.evidence?.snippet && (
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-soft">
                           Evidence ({f.evidence.slot ?? "document"}
                           {f.evidence.page ? ` p.${f.evidence.page}` : ""}): “{f.evidence.snippet}”
                         </p>
                       )}
-                      <p className="mt-1 text-xs text-muted-foreground">Vendor sees: {f.vendor_message || "(nothing)"}</p>
+                      <p className="mt-1 text-xs text-soft">Vendor sees: {f.vendor_message || "(nothing)"}</p>
                     </div>
                   ))}
                   {TERMINAL.has(s.status) && s.output != null && (
                     <details className="text-xs">
-                      <summary className="cursor-pointer text-muted-foreground">Stage output</summary>
-                      <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2">{JSON.stringify(s.output, null, 2)}</pre>
+                      <summary className="cursor-pointer text-soft">Stage output</summary>
+                      <pre className="mt-2 max-h-80 overflow-auto rounded-2xl bg-white p-3">{JSON.stringify(s.output, null, 2)}</pre>
                     </details>
                   )}
-                  {!TERMINAL.has(s.status) && <p className="text-xs text-muted-foreground">No output yet.</p>}
+                  {!TERMINAL.has(s.status) && <p className="text-xs text-soft">No output yet.</p>}
                 </div>
               </details>
             </li>

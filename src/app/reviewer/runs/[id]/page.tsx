@@ -33,23 +33,23 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
     <div className="grid gap-6">
       <div>
         <div className="flex flex-wrap gap-4 text-sm">
-          <Link href="/reviewer/runs" className="underline">← Run history</Link>
+          <Link href="/reviewer/runs" className="font-medium text-link underline underline-offset-4">← Run history</Link>
           <Link href={`/reviewer/cases/${id}`} className="font-medium underline">Open the case (documents, checklist, decision) →</Link>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold">{sub.vendors.legal_name}</h1>
-        <p className="text-sm text-muted-foreground">
-          <span className="font-mono">{sub.vendors.gstin}</span> · submission v{sub.version} · vendor status {sub.vendors.status.replace("_", " ")} · priority {sub.vendors.priority_score}
+        <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{sub.vendors.legal_name}</h1>
+        <p className="mt-2 text-base text-soft md:text-lg">
+          <span className="tracking-wider text-ink">{sub.vendors.gstin}</span> · submission v{sub.version} · vendor status {sub.vendors.status.replace("_", " ")} · priority {sub.vendors.priority_score}
         </p>
       </div>
       {!!flags?.length && (
-        <div role="alert" className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-sm text-amber-950">
-          <p className="font-semibold">⚑ Risk flag{flags.length > 1 ? "s" : ""} on this vendor — re-check before approving or paying</p>
+        <div role="alert" className="border-l-4 border-[#E08A00] py-1 pl-4 text-base text-ink">
+          <p className="font-semibold">Risk flag{flags.length > 1 ? "s" : ""} on this vendor — re-check before approving or paying</p>
           <ul className="mt-1 list-disc pl-5">
             {flags.map((f) => (
               <li key={f.id}>
                 <span className="font-mono text-xs">{f.code}</span> — {f.note}{" "}
                 {f.run_id && f.run_id !== id ? (
-                  <Link className="underline" href={`/reviewer/runs/${f.run_id}`}>
+                  <Link className="font-medium text-link underline underline-offset-4" href={`/reviewer/runs/${f.run_id}`}>
                     open the run that raised it
                   </Link>
                 ) : null}

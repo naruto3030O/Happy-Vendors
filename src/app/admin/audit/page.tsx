@@ -5,6 +5,7 @@ import { queryAudit } from "@/lib/audit/query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/dashboard/widgets";
+import { PageTitle } from "@/components/hv/ui";
 
 const ist = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
@@ -29,7 +30,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+          <PageTitle green="log">Audit</PageTitle>
           <p className="text-sm text-muted-foreground">Append-only: nobody, including admins, can edit or delete entries. Times in IST.</p>
         </div>
         <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="ml-auto text-sm underline">Export CSV (these filters)</a>
@@ -52,7 +53,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         <Input name="to" type="date" defaultValue={f.to} aria-label="To (IST)" />
         <div className="flex items-center gap-3 sm:col-span-6">
           <Button type="submit" size="sm">Filter</Button>
-          <Link href="/admin/audit" className="text-sm underline">Clear</Link>
+          <Link href="/admin/audit" className="text-base font-medium text-link underline underline-offset-4">Clear</Link>
         </div>
       </form>
       <Panel title={`Entries (${rows.length}${rows.length === 300 ? "+, newest first" : ""})`}>
@@ -80,7 +81,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
                     {r.entity_id ? (
                       <>
                         {" · "}
-                        {r.entity === "run" ? <Link className="underline" href={`/reviewer/cases/${r.entity_id}`}>{String(r.entity_id).slice(0, 8)}</Link> : String(r.entity_id).slice(0, 8)}
+                        {r.entity === "run" ? <Link className="font-medium text-link underline underline-offset-4" href={`/reviewer/cases/${r.entity_id}`}>{String(r.entity_id).slice(0, 8)}</Link> : String(r.entity_id).slice(0, 8)}
                       </>
                     ) : null}
                   </td>

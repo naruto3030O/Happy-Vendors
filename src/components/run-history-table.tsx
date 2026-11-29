@@ -6,7 +6,7 @@ const OUTCOME_DOT: Record<string, string> = {
   pending: "bg-[#fab219]",
   needs_review: "bg-[#ec835a]",
   rejected: "bg-[#d03b3b]",
-  in_progress: "bg-sky-600",
+  in_progress: "bg-brand",
   failed: "bg-zinc-500",
 };
 
@@ -56,7 +56,7 @@ export function RunHistoryTable({ runs, empty }: { runs: (RunRec & { version?: n
               <td className="pr-4 text-right tabular-nums">{r.vendor.priority_score}</td>
               <td className="pr-4 text-right tabular-nums">{formatDuration(r.duration_ms)}</td>
               <td className="whitespace-nowrap text-xs">
-                <Link href={`/reviewer/runs/${r.id}`} className="underline">
+                <Link href={`/reviewer/runs/${r.id}`} className="font-medium text-link underline underline-offset-4">
                   {r.status === "running" || r.status === "queued" ? "Watch live" : "Open"}
                 </Link>
                 {r.status === "completed" && (

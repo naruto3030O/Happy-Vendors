@@ -10,6 +10,9 @@ import { activeChecklist, applicableItems, loadTicks } from "@/lib/review/case";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SlaCountdown } from "@/components/review/sla-countdown";
+import { StatusText } from "@/components/hv/status-badge";
+import { TextLink } from "@/components/hv/ui";
+import { formatGstinForDisplay } from "@/lib/validators";
 import { CaseWorkspace, type CaseData } from "./case-workspace";
 
 export const metadata: Metadata = { title: "Case · Happy Vendors" };
@@ -100,19 +103,26 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
   };
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-        <div>
-          <Link href="/reviewer" className="text-sm underline">← Queue</Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{vendor.legal_name}</h1>
-          <p className="text-sm text-muted-foreground">
-            <span className="font-mono">{vendor.gstin}</span> · v{sub!.version} · {vendor.status.replace("_", " ")} · priority {vendor.priority_score} · {run.sla_tier ?? "standard"} · owner: {name(run.assigned_to)} · rules v{run.config_version ?? "?"}
-          </p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-4 text-sm">
-          <span>SLA: <SlaCountdown enteredAt={run.entered_review_at} dueAt={run.due_at} /></span>
-          <Link href={`/reviewer/runs/${id}`} className="underline">Live run view</Link>
-          <Link href={`/reviewer/runs/${id}?replay=1`} className="underline">Replay</Link>
+    <div className="grid gap-8">
+      <div className="grid gap-4">
+        <Link href="/reviewer" className="text-base text-soft hover:text-ink">← Review queue</Link>
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+          <div className="grid gap-2">
+            <h1 className="text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{vendor.legal_name}</h1>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-soft md:text-lg">
+              <span className="tracking-wider text-ink">{vendor.gstin ? formatGstinForDisplay(vendor.gstin) : "—"}</span>
+              <StatusText status={vendor.status} />
+              <span>Version {sub!.version}</span>
+              <span>Priority <span className="font-medium text-ink">{vendor.priority_score}</span> · {run.sla_tier === "tier1" ? "Tier 1" : run.sla_tier === "high" ? "High" : "Standard"}</span>
+              <span>Owner: <span className="text-ink">{name(run.assigned_to)}</span></span>
+              <span>Rules v{run.config_version ?? "?"}</span>
+            </p>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-6 text-base md:text-lg">
+            <span className="inline-flex items-center gap-2">Deadline: <SlaCountdown enteredAt={run.entered_review_at} dueAt={run.due_at} /></span>
+            <TextLink href={`/reviewer/runs/${id}`}>Live run view</TextLink>
+            <TextLink href={`/reviewer/runs/${id}?replay=1`}>Replay</TextLink>
+          </div>
         </div>
       </div>
       <CaseWorkspace data={data} />
