@@ -26,6 +26,8 @@ export type PrefillResult = {
   chequeAccountLast4: string | null;
   /** Bank name printed on the cheque, shown next to the IFSC lookup. */
   chequeBank: string | null;
+  /** Fields the document shows but the AI couldn't read confidently: the vendor types these ("please type it"). */
+  unsure?: FieldKey[];
 };
 
 export function entityFromConstitution(text: string | null | undefined): string | undefined {
@@ -86,9 +88,14 @@ export function suggestionsFromReading(reading: DocumentReading, slot: DocumentS
   if (result.wrongSlot || !reading.legible) return result;
 
   const out = new Map<FieldKey, Suggestion>();
+  const unsure = new Set<FieldKey>();
   const add = (key: FieldKey, value: string | null | undefined, confidence: number) => {
     const v = (value ?? "").trim();
-    if (!v || confidence < minConfidence || out.has(key)) return;
+    if (!v || out.has(key)) return;
+    if (confidence < minConfidence) {
+      unsure.add(key);
+      return;
+    }
     out.set(key, { key, value: v, confidence });
   };
 
@@ -139,6 +146,7 @@ export function suggestionsFromReading(reading: DocumentReading, slot: DocumentS
     if (f.bank_name.value && f.bank_name.confidence >= minConfidence) result.chequeBank = f.bank_name.value.trim();
   }
   result.suggestions = [...out.values()];
+  result.unsure = [...unsure].filter((k) => !out.has(k));
   return result;
 }
 

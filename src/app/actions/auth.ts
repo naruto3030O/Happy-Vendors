@@ -149,6 +149,13 @@ const DEMO_EMAILS: Record<Role, string> = {
  * involved: the server generates a one-time email-link token and redeems it immediately, exactly
  * as if the demo person had clicked the link in their inbox (the session's method is "otp").
  */
+/** The seeded supplier accounts a demo can open (same defaults as scripts/lib/seed-core.ts). */
+const DEMO_VENDOR_ACCOUNTS: Record<string, string> = {
+  vendor: DEMO_EMAILS.vendor,
+  msme: process.env.SEED_MSME_VENDOR_EMAIL ?? "orders@kaverispices.example",
+  existing: process.env.SEED_EXISTING_VENDOR_EMAIL ?? "sharma.traders@vendorgate.test",
+};
+
 export async function demoSignIn(formData: FormData) {
   const role = String(formData.get("role") ?? "");
   if (!isRole(role)) redirect("/");
@@ -156,7 +163,8 @@ export async function demoSignIn(formData: FormData) {
   if (!(await getAppSettings()).demo_mode) redirect(`${back}?error=demo_off`);
 
   const admin = createAdminClient();
-  const email = DEMO_EMAILS[role];
+  const account = String(formData.get("account") ?? "");
+  const email = role === "vendor" && DEMO_VENDOR_ACCOUNTS[account] ? DEMO_VENDOR_ACCOUNTS[account] : DEMO_EMAILS[role];
   const { data: profile } = await admin.from("profiles").select("role").eq("email", email).maybeSingle();
   if (profile?.role !== role) redirect(`${back}?error=demo_missing`);
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });

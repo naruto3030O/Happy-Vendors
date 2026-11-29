@@ -2,15 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Check } from "lucide-react";
 import { DocumentSlotCard, type SlotDoc } from "@/components/vendor/document-slot";
-import { AccountInputs, Field, fieldId, GstinInput, IfscInput, PanInput, PhoneInput, PincodeInput, SelectInput, TextInput } from "@/components/vendor/fields";
+import { AccountInputs, ErrorText, Field, fieldId, GstinInput, IfscInput, PanInput, PhoneInput, PincodeInput, SelectInput, TextInput } from "@/components/vendor/fields";
+import { DemoBox, useBottomBarSpace } from "@/components/hv/dev-mode";
+import { WorkingModal } from "@/components/hv/modal";
+import { SLOT_CARD } from "@/components/hv/brand";
+import { btn, PageTitle, TextButton } from "@/components/hv/ui";
 import { ENTITY_LABELS, sanitizeId, STATES, validateAccountNumber, type EntityType } from "@/lib/validators";
-import { ENTITY_TYPES, FIELD_LABELS, fieldIssue, SLOT_INFO, type DocumentSlot, type FieldKey, type RulesForForm, type WizardValues } from "@/lib/vendor/form";
+import { ENTITY_TYPES, FIELD_LABELS, fieldIssue, type DocumentSlot, type FieldKey, type RulesForForm, type WizardValues } from "@/lib/vendor/form";
 import type { FixTarget, FixView } from "@/lib/vendor/fix";
 import type { QualityThresholds } from "@/lib/vendor/image-quality";
-import { stageFixUploadAction, submitFixesAction } from "./actions";
+import { cn } from "@/lib/utils";
+import { stageFixUploadAction, stageSampleFixesAction, submitFixesAction } from "./actions";
 import { newIdempotencyKey } from "../apply/wizard";
 
 const tid = (t: FixTarget) => (t.kind === "field" ? t.key : `doc:${t.slot}`);
@@ -32,9 +36,20 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
   const [account, setAccount] = useState({ number: "", confirm: "" });
   const [staged, setStaged] = useState<Partial<Record<DocumentSlot, SlotDoc & { path: string }>>>({});
   const [busy, setBusy] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<{ message: string; issues: { key: string; error: string }[] } | null>(null);
   const [idempotencyKey] = useState(newIdempotencyKey);
+  // The test case loaded on the application form in this browser (dev mode), for its corrected files.
+  const [demo, setDemo] = useState<{ fixture: string | null; busy: boolean; note: string | null }>(() => {
+    let fixture: string | null = null;
+    try {
+      fixture = typeof window === "undefined" ? null : localStorage.getItem("hv-demo-fixture");
+    } catch {
+      // no storage: the demo shortcut just isn't offered
+    }
+    return { fixture, busy: false, note: null };
+  });
+  useBottomBarSpace(112);
 
   const changedFields = view.allowedFields.filter((k) => k !== "bank.account_number" && (values[k] ?? "") !== (view.values[k] ?? ""));
   const accountTyped = !!(account.number || account.confirm);
@@ -90,27 +105,33 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
       k === "state" ? <SelectInput {...common} placeholder="Choose your state…" options={STATES.map((s) => ({ value: s.name, label: s.name }))} /> :
       <TextInput {...common} />;
     return (
-      <Field name={k} label={FIELD_LABELS[k]} required issue={issue} hint={view.values[k] ? <>You entered: <span className="font-mono">{view.values[k]}</span></> : undefined}>
-        {input}
-      </Field>
+      <div className="max-w-[760px]">
+        <Field name={k} label={FIELD_LABELS[k]} required issue={issue} hint={view.values[k] ? <>You entered: <span className="font-mono">{view.values[k]}</span></> : undefined}>
+          {input}
+        </Field>
+      </div>
     );
   }
 
   async function resubmit() {
-    if (submitting || busy) return;
-    setSubmitting(true);
+    if (progress !== null || busy) return;
     setError(null);
+    setProgress(8);
+    const tick = setInterval(() => setProgress((p) => (p === null ? p : Math.min(88, p + (88 - p) * 0.12))), 300);
     const r = await submitFixesAction({
       values: Object.fromEntries(changedFields.map((k) => [k, k === "gstin" || k === "pan" || k === "bank.ifsc" ? sanitizeId(values[k]) : values[k] ?? ""])),
       account: accountTyped ? account : undefined,
       staged: Object.entries(staged).filter(([, v]) => v).map(([slot, v]) => ({ slot: slot as DocumentSlot, path: v!.path })),
       idempotencyKey,
     });
+    clearInterval(tick);
     if (r.ok) {
-      router.push("/vendor?resubmitted=1");
+      setProgress(100);
+      await new Promise((res) => setTimeout(res, 450));
+      router.push("/vendor/application?resubmitted=1");
       return;
     }
-    setSubmitting(false);
+    setProgress(null);
     setError({ message: r.error, issues: r.issues ?? [] });
     if (r.issues?.[0]) {
       setOpened((s) => new Set(s).add(r.issues![0].key));
@@ -118,79 +139,119 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
     }
   }
 
-  const labelOf = (t: FixTarget) => (t.kind === "slot" ? SLOT_INFO[t.slot].label : FIELD_LABELS[t.key]);
+  async function applySampleFixes() {
+    if (!demo.fixture) return;
+    setDemo((d) => ({ ...d, busy: true, note: null }));
+    const r = await stageSampleFixesAction(demo.fixture);
+    if (!r.ok) return setDemo((d) => ({ ...d, busy: false, note: r.error }));
+    setStaged((s) => ({ ...s, ...Object.fromEntries(r.staged.map((x) => [x.slot, { path: x.path, fileName: x.fileName, pageCount: x.pageCount, quality: x.quality, note: "From the test case." }])) }));
+    setOpened((o) => new Set([...o, ...r.staged.map((x) => `doc:${x.slot}`)]));
+    setDemo((d) => ({ ...d, busy: false, note: `Staged ${r.staged.length} corrected document${r.staged.length === 1 ? "" : "s"} from ${d.fixture}.` }));
+  }
+
+  const labelOf = (t: FixTarget) => (t.kind === "slot" ? SLOT_CARD[t.slot].title : FIELD_LABELS[t.key]);
   const extra = allTargets.slice(view.items.filter((i) => i.target).length);
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">What to fix</h1>
-        <p className="text-sm text-muted-foreground">
-          Change only these items — everything else on your application is saved and stays as it is. When you resubmit, we run all the checks again.
-        </p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{view.subject ?? "Items to fix"}</CardTitle>
-          <CardDescription>
-            {view.items.length} item{view.items.length === 1 ? "" : "s"} · application version {view.version}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ol className="grid gap-4">
-            {view.items.map((item, n) => {
-              const t = item.target;
-              const id = t ? tid(t) : item.id;
-              return (
-                <li key={item.id} className="grid gap-3 rounded-lg border p-3">
-                  <div className="flex flex-wrap items-start gap-3">
-                    <span className="font-medium">{n + 1}.</span>
-                    <p className="flex-1">{item.message}</p>
-                    {t ? (
-                      <div className="flex items-center gap-2">
-                        {done(t) && <span className="text-sm text-emerald-700 dark:text-emerald-400">✔ Changed</span>}
-                        <Button type="button" size="sm" variant={opened.has(id) ? "outline" : "default"} aria-expanded={opened.has(id)} aria-controls={`edit-${id}`} onClick={() => toggle(id)}>
-                          {opened.has(id) ? "Close" : `Fix ${labelOf(t).toLowerCase()}`}
-                        </Button>
-                      </div>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">Our team will contact you about this.</span>
-                    )}
-                  </div>
-                  {t && opened.has(id) && <div id={`edit-${id}`}>{editor(t)}</div>}
-                </li>
-              );
-            })}
-          </ol>
-          {extra.length > 0 && (
-            <div className="mt-4 grid gap-3">
-              <p className="text-sm text-muted-foreground">Related items you may also change:</p>
-              {extra.map((t) => (
-                <div key={tid(t)} className="grid gap-2 rounded-lg border p-3">
-                  <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => toggle(tid(t))}>
-                    {opened.has(tid(t)) ? "Close" : `Change ${labelOf(t).toLowerCase()}`}
-                  </Button>
-                  {opened.has(tid(t)) && editor(t)}
+    <div className="grid gap-10 pb-[200px] md:gap-12">
+      <PageTitle green="fix" sub="Change only these items — everything else on your application is saved and stays as it is. When you resubmit, we run all the checks again.">
+        What to
+      </PageTitle>
+
+      <DemoBox title="use the test case’s corrected documents">
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="button" disabled={!demo.fixture || demo.busy} onClick={() => void applySampleFixes()} className={btn("dark", "md")}>
+            {demo.busy ? "Loading…" : demo.fixture ? `Upload the fixes from ${demo.fixture}` : "No test case loaded in this browser"}
+          </button>
+          {demo.note && <p className="text-base text-[#3F3F3F]" role="status">{demo.note}</p>}
+        </div>
+      </DemoBox>
+
+      <section aria-labelledby="fix-list-h" className="grid gap-6">
+        <h2 id="fix-list-h" className="text-xl font-medium text-ink md:text-2xl">
+          {view.subject ?? "Items to fix"}
+          <span className="ml-3 text-base font-normal text-soft md:text-lg">
+            {view.items.length} item{view.items.length === 1 ? "" : "s"} · version {view.version}
+          </span>
+        </h2>
+        <ol className="grid gap-5">
+          {view.items.map((item, n) => {
+            const t = item.target;
+            const id = t ? tid(t) : item.id;
+            return (
+              <li key={item.id} className="grid gap-6 rounded-[28px] bg-lilac px-5 py-6 md:rounded-[36px] md:px-10 md:py-8">
+                <div className="flex flex-wrap items-start gap-x-5 gap-y-2 text-base md:text-xl">
+                  <span className="font-semibold text-ink">{n + 1}.</span>
+                  <p className="min-w-0 flex-1 text-ink">{item.message}</p>
+                  {t ? (
+                    <span className="flex items-center gap-4">
+                      {done(t) && (
+                        <span className="inline-flex items-center gap-1 text-base text-link">
+                          <Check aria-hidden className="size-5" /> Changed
+                        </span>
+                      )}
+                      <TextButton aria-expanded={opened.has(id)} aria-controls={`edit-${id}`} onClick={() => toggle(id)}>
+                        {opened.has(id) ? "Close" : "Fix"}
+                        <span className="sr-only"> {labelOf(t)}</span>
+                      </TextButton>
+                    </span>
+                  ) : (
+                    <span className="text-base text-soft">Our team will contact you about this.</span>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {t && opened.has(id) && (
+                  <div id={`edit-${id}`} className={cn(t.kind === "slot" && "max-w-[820px]")}>
+                    {editor(t)}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {extra.length > 0 && (
+          <div className="grid gap-4">
+            <p className="text-base text-soft md:text-lg">Related items you may also change:</p>
+            {extra.map((t) => (
+              <div key={tid(t)} className="grid gap-5 rounded-[28px] bg-lilac px-5 py-5 md:px-10">
+                <TextButton className="justify-self-start text-base md:text-lg" onClick={() => toggle(tid(t))}>
+                  {opened.has(tid(t)) ? "Close" : `Change ${labelOf(t).toLowerCase()}`}
+                </TextButton>
+                {opened.has(tid(t)) && editor(t)}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {error && (
-        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          <p className="text-destructive">✖ {error.message}</p>
-          {error.issues.length > 0 && <ul className="mt-1 list-disc pl-5">{error.issues.map((i) => <li key={i.key}>{FIELD_LABELS[i.key as FieldKey] ?? i.key}: {i.error}</li>)}</ul>}
+        <div role="alert" className="grid gap-1">
+          <ErrorText>{error.message}</ErrorText>
+          {error.issues.length > 0 && (
+            <ul className="grid gap-1 pl-6 text-sm md:text-base">
+              {error.issues.map((i) => (
+                <li key={i.key}>{FIELD_LABELS[i.key as FieldKey] ?? i.key}: {i.error}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={() => void resubmit()} disabled={submitting || busy > 0 || nothingChanged}>
-          {submitting ? "Resubmitting…" : busy ? "Waiting for uploads…" : "Resubmit for checking"}
-        </Button>
-        <span className="text-sm text-muted-foreground">{nothingChanged ? "Fix at least one item to resubmit." : "Automated checks usually take under a minute."}</span>
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-white">
+        <div aria-hidden className="h-3 bg-track">
+          <div className="h-full bg-brand" style={{ width: `${Math.round(((allTargets.filter(done).length || 0) / Math.max(1, allTargets.length)) * 100)}%` }} />
+        </div>
+        <div className="mx-auto flex max-w-[1776px] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
+          <p className="mr-auto text-sm text-soft md:text-base">{nothingChanged ? "Fix at least one item to resubmit." : "Automated checks usually take under a minute."}</p>
+          <button type="button" onClick={() => router.push("/vendor/application")} className={btn("outline", "lg", "h-14 w-36 border-[#9A9A9A] text-lg md:h-16 md:w-44 md:text-xl")}>
+            Back
+          </button>
+          <button type="button" onClick={() => void resubmit()} disabled={progress !== null || busy > 0 || nothingChanged} className={btn("dark", "lg", "h-14 min-w-44 text-lg md:h-16 md:min-w-[290px] md:text-xl")}>
+            {busy ? "Waiting for uploads…" : "Resubmit"}
+          </button>
+        </div>
       </div>
+
+      <WorkingModal open={progress !== null} image="/brand/robot-handoff.webp" title="Resubmitting your" green="application" text="This may take a few seconds, stay tuned…" progress={progress} />
     </div>
   );
 }

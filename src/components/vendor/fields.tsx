@@ -1,13 +1,11 @@
 "use client";
 
 /**
- * Form fields for the vendor wizard and the fix page (Section 16 "Typing tax and bank fields").
- * Plain styling (Phase 8 is design); behaviour is the point here.
+ * Form fields for the vendor wizard and the fix page (Section 16 "Typing tax and bank fields"),
+ * in the Happy Vendors style: label above, white rounded input, plain text messages below.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { forwardRef, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { CircleAlert, Sparkles, TriangleAlert } from "lucide-react";
 import {
   detectConfusables,
   formatGstinForDisplay,
@@ -20,10 +18,47 @@ import {
   type Confusable,
 } from "@/lib/validators";
 import type { FieldIssue } from "@/lib/vendor/form";
+import { cn } from "@/lib/utils";
 
 export const fieldId = (key: string) => `f-${key.replace(/\./g, "-")}`;
 
-/** Label, input, then (in this order) error, warning, hint, and the "filled from your document" mark. */
+export const inputClass =
+  "h-14 w-full rounded-xl border border-line bg-white px-4 text-base text-ink outline-none transition-colors placeholder:text-[#ADADAD] focus:border-ink focus:ring-2 focus:ring-brand/25 aria-invalid:border-[#C62828] disabled:bg-fill disabled:text-soft md:h-[60px] md:text-lg";
+
+const Input = forwardRef<HTMLInputElement, ComponentProps<"input">>(function Input({ className, ...props }, ref) {
+  return <input ref={ref} {...props} className={cn(inputClass, className)} />;
+});
+
+function Label({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
+  return (
+    <label htmlFor={htmlFor} className="text-base font-medium text-ink md:text-xl">
+      {children}
+    </label>
+  );
+}
+
+const msg = {
+  error: "flex items-start gap-1.5 text-[#C62828]",
+  warn: "flex items-start gap-1.5 text-[#9A5B00]",
+  hint: "text-ink/85",
+};
+
+export function ErrorText({ children }: { children: ReactNode }) {
+  return (
+    <p className={msg.error}>
+      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span>{children}</span>
+    </p>
+  );
+}
+export function WarnText({ children }: { children: ReactNode }) {
+  return (
+    <p className={msg.warn}>
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span>{children}</span>
+    </p>
+  );
+}
+
+/** Label, input, then (in this order) error, warning, "please type it", hint, and the "filled from your document" mark. */
 export function Field({
   name,
   label,
@@ -32,6 +67,7 @@ export function Field({
   hint,
   source,
   onConfirmSource,
+  unsure,
   children,
 }: {
   name: string;
@@ -41,25 +77,29 @@ export function Field({
   hint?: ReactNode;
   source?: string | null;
   onConfirmSource?: () => void;
+  /** The AI saw this field on `unsure` (a document name) but couldn't read it confidently. */
+  unsure?: string | null;
   children: ReactNode;
 }) {
   const id = fieldId(name);
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-2.5">
       <Label htmlFor={id}>
         {label}
-        {required ? <span aria-hidden className="text-destructive"> *</span> : <span className="font-normal text-muted-foreground"> (optional)</span>}
+        {required ? <span className="sr-only"> (required)</span> : <span className="font-normal text-soft"> (optional)</span>}
       </Label>
       {children}
-      <div id={`${id}-msg`} className="grid gap-0.5 text-sm" aria-live="polite">
-        {issue?.error && <p className="text-destructive">✖ {issue.error}</p>}
-        {issue?.warning && <p className="text-amber-700 dark:text-amber-400">▲ {issue.warning}</p>}
-        {(issue?.hint || hint) && <div className="text-muted-foreground">{issue?.hint ?? hint}</div>}
+      <div id={`${id}-msg`} className="grid gap-1 text-sm md:text-base" aria-live="polite">
+        {issue?.error && <ErrorText>{issue.error}</ErrorText>}
+        {issue?.warning && <WarnText>{issue.warning}</WarnText>}
+        {unsure && !issue?.error && <WarnText>We couldn’t read this clearly on your {unsure} — please type it.</WarnText>}
+        {(issue?.hint || hint) && <div className={msg.hint}>{issue?.hint ?? hint}</div>}
         {source && (
-          <p className="text-sky-700 dark:text-sky-400">
-            ✦ Filled from your {source} — please confirm.{" "}
+          <p className="flex flex-wrap items-center gap-x-2 text-link">
+            <Sparkles aria-hidden className="size-4 shrink-0" />
+            <span>Filled from your {source} — please confirm.</span>
             {onConfirmSource && (
-              <button type="button" className="underline" onClick={onConfirmSource}>
+              <button type="button" className="font-medium underline underline-offset-4" onClick={onConfirmSource}>
                 Looks right
               </button>
             )}
@@ -88,20 +128,19 @@ export function TextInput({ name, value, onChange, invalid, disabled, ...rest }:
 
 export function SelectInput({ name, value, onChange, invalid, disabled, options, placeholder }: InputProps & { options: { value: string; label: string }[]; placeholder: string }) {
   return (
-    <select
-      {...aria(name, invalid)}
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
-      className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none aria-invalid:border-destructive"
-    >
-      <option value="">{placeholder}</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    <div className="relative">
+      <select {...aria(name, invalid)} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "cursor-pointer appearance-none pr-12", !value && "text-[#ADADAD]")}>
+        <option value="">{placeholder}</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value} className="text-ink">
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 right-4 size-6 -translate-y-1/2 text-ink" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="m5 9 7 7 7-7" />
+      </svg>
+    </div>
   );
 }
 
@@ -109,9 +148,9 @@ export function SelectInput({ name, value, onChange, invalid, disabled, options,
 function ConfusableHints({ found, onApply }: { found: Confusable[]; onApply: () => void }) {
   if (!found.length) return null;
   return (
-    <p className="text-amber-700 dark:text-amber-400">
-      ▲ {found.map((c) => c.message).join(" ")}{" "}
-      <button type="button" className="underline" onClick={onApply}>
+    <p className="text-sm text-[#9A5B00] md:text-base">
+      {found.map((c) => c.message).join(" ")}{" "}
+      <button type="button" className="font-medium text-link underline underline-offset-4" onClick={onApply}>
         Fix {found.length === 1 ? "it" : "them"}
       </button>
     </p>
@@ -173,11 +212,11 @@ export function GstinInput({ name, value, onChange, invalid, disabled }: InputPr
           onChange(sanitizeId(e.clipboardData.getData("text")).slice(0, 15));
         }}
       />
-      <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" aria-live="polite">
+      <div className="flex flex-wrap gap-x-5 text-sm text-soft" aria-live="polite">
         <span>{h.length}/15</span>
         {h.stateName && <span>State: {h.stateName}</span>}
         {h.pan && <span>PAN detected: <span className="font-mono">{h.pan}</span></span>}
-        {h.checksum === "valid" && <span className="text-emerald-700 dark:text-emerald-400">✔ Checksum OK</span>}
+        {h.checksum === "valid" && <span className="text-link">✓ Checksum OK</span>}
       </div>
       <ConfusableHints found={h.confusables} onApply={() => onChange(applyFixes(sanitizeId(value), h.confusables))} />
     </>
@@ -201,7 +240,7 @@ export function PanInput({ name, value, onChange, invalid, disabled }: InputProp
         className="font-mono tracking-wider"
         onChange={(e) => onChange(sanitizeId(e.target.value).slice(0, 10))}
       />
-      {holder && <p className="text-xs text-muted-foreground">Holder type (4th character “{v[3]}”): {holder}</p>}
+      {holder && <p className="text-sm text-soft">Holder type (4th character “{v[3]}”): {holder}</p>}
       <ConfusableHints found={found} onApply={() => onChange(applyFixes(v, found))} />
     </>
   );
@@ -247,22 +286,22 @@ export function IfscInput({ name, value, onChange, invalid, disabled, confirmed,
         onChange={(e) => onChange(sanitizeId(e.target.value).slice(0, 11))}
       />
       <ConfusableHints found={found} onApply={() => onChange(applyFixes(v, found))} />
-      <div className="text-sm" aria-live="polite">
-        {s.status === "loading" && <p className="text-muted-foreground">Looking up your bank…</p>}
+      <div className="text-sm md:text-base" aria-live="polite">
+        {s.status === "loading" && <p className="text-soft">Looking up your bank…</p>}
         {s.status === "found" && (
-          <div className="grid gap-1 rounded-md border p-2">
-            <p>
-              <strong>{s.bank}</strong>, {s.branch}
+          <div className="mt-2 grid gap-3 rounded-xl border border-line bg-white px-5 py-4">
+            <p className="text-base text-ink uppercase md:text-lg">
+              <strong className="font-semibold">{s.bank},</strong> {s.branch}
             </p>
-            {chequeBank && <p className="text-xs text-muted-foreground">Your cheque says: {chequeBank}</p>}
-            <label htmlFor={cb} className="flex items-center gap-2">
-              <input id={cb} type="checkbox" checked={confirmed} disabled={disabled} onChange={(e) => onConfirm(e.target.checked)} />
+            {chequeBank && <p className="text-sm text-soft">Your cheque says: {chequeBank}</p>}
+            <label htmlFor={cb} className="flex cursor-pointer items-center gap-3 text-base text-ink md:text-lg">
+              <input id={cb} type="checkbox" checked={confirmed} disabled={disabled} onChange={(e) => onConfirm(e.target.checked)} className="size-5 accent-[#2B7000]" />
               Yes, this is my bank and branch
             </label>
           </div>
         )}
-        {s.status === "not_found" && <p className="text-amber-700 dark:text-amber-400">▲ We couldn&apos;t find this IFSC. Please check it against your cheque.</p>}
-        {s.status === "unavailable" && <p className="text-muted-foreground">We couldn&apos;t look up the bank right now — we&apos;ll check it after you submit.</p>}
+        {s.status === "not_found" && <WarnText>We couldn&apos;t find this IFSC. Please check it against your cheque.</WarnText>}
+        {s.status === "unavailable" && <p className="text-soft">We couldn&apos;t look up the bank right now — we&apos;ll check it after you submit.</p>}
       </div>
     </>
   );
@@ -303,28 +342,26 @@ export function AccountInputs({
 
   if (savedLast4 && !editing && !number && !confirm) {
     return (
-      <div className="grid gap-1.5">
+      <div className="grid gap-2.5">
         <Label htmlFor={id}>Account number</Label>
-        <div className="flex items-center gap-3 rounded-md border p-2 text-sm">
-          <span id={id} className="font-mono">•••• {savedLast4}</span>
-          <span className="text-emerald-700 dark:text-emerald-400">✔ Saved securely</span>
+        <div className="flex h-14 items-center gap-4 rounded-xl border border-line bg-white px-4 text-base md:h-[60px] md:text-lg">
+          <span id={id} className="font-mono tracking-wider">XXXX XXXX {savedLast4}</span>
+          <span className="text-sm text-link md:text-base">✓ Saved securely</span>
           {!disabled && (
-            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setEditing(true)}>
+            <button type="button" className="ml-auto font-medium text-link underline underline-offset-4" onClick={() => setEditing(true)}>
               Change
-            </Button>
+            </button>
           )}
         </div>
-        {chequeLast4 && chequeLast4 !== savedLast4 && <p className="text-sm text-amber-700 dark:text-amber-400">▲ Your cheque shows an account ending {chequeLast4}. Please check.</p>}
+        {chequeLast4 && chequeLast4 !== savedLast4 && <WarnText>Your cheque shows an account ending {chequeLast4}. Please check.</WarnText>}
       </div>
     );
   }
   const masked = (which: "a" | "b") => !show && focus !== which;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="grid gap-1.5">
-        <Label htmlFor={id}>
-          Account number<span aria-hidden className="text-destructive"> *</span>
-        </Label>
+    <div className="grid gap-x-12 gap-y-5 sm:grid-cols-2">
+      <div className="grid content-start gap-2.5">
+        <Label htmlFor={id}>Account number</Label>
         <Input
           id={id}
           type={masked("a") ? "password" : "text"}
@@ -337,13 +374,11 @@ export function AccountInputs({
           onFocus={() => setFocus("a")}
           onBlur={() => setFocus(null)}
           onChange={(e) => onNumber(digits(e.target.value))}
-          className="font-mono"
+          className="font-mono tracking-wider"
         />
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor={`${id}-confirm`}>
-          Type it again<span aria-hidden className="text-destructive"> *</span>
-        </Label>
+      <div className="grid content-start gap-2.5">
+        <Label htmlFor={`${id}-confirm`}>Confirm account number</Label>
         <Input
           id={`${id}-confirm`}
           type={masked("b") ? "password" : "text"}
@@ -359,18 +394,19 @@ export function AccountInputs({
             setPasteNote(true);
           }}
           onChange={(e) => onConfirm(digits(e.target.value))}
-          className="font-mono"
+          className="font-mono tracking-wider"
         />
       </div>
-      <div id={`${id}-msg`} className="grid gap-1 text-sm sm:col-span-2" aria-live="polite">
-        <label className="flex items-center gap-2 text-muted-foreground">
-          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show numbers
+      <div id={`${id}-msg`} className="grid gap-1.5 text-sm sm:col-span-2 md:text-base" aria-live="polite">
+        <label className="flex cursor-pointer items-center gap-2 text-ink">
+          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="size-4 accent-[#2B7000]" /> Show numbers
         </label>
-        {pasteNote && <p className="text-muted-foreground">Please type the number again rather than pasting it — that&apos;s how we catch typos.</p>}
-        {issue?.error && (number || confirm) && <p className="text-destructive">✖ {issue.error}</p>}
-        {chequeLast4 && number.length >= 4 && number.slice(-4) !== chequeLast4 && <p className="text-amber-700 dark:text-amber-400">▲ Your cheque shows an account ending {chequeLast4}. Please check.</p>}
+        {pasteNote && <p className="text-soft">Please type the number again rather than pasting it — that&apos;s how we catch typos.</p>}
+        {issue?.error && (number || confirm) && <ErrorText>{issue.error}</ErrorText>}
+        {chequeLast4 && number.length >= 4 && number.slice(-4) !== chequeLast4 && <WarnText>Your cheque shows an account ending {chequeLast4}. Please check.</WarnText>}
+        {chequeLast4 && !number && <p className="text-soft">Your cheque shows an account ending {chequeLast4}. Type the full number from your cheque.</p>}
         {savedLast4 && (
-          <button type="button" className="justify-self-start text-muted-foreground underline" onClick={() => { onNumber(""); onConfirm(""); setEditing(false); }}>
+          <button type="button" className="justify-self-start font-medium text-link underline underline-offset-4" onClick={() => { onNumber(""); onConfirm(""); setEditing(false); }}>
             Keep the saved account ending {savedLast4}
           </button>
         )}
@@ -383,7 +419,7 @@ export function AccountInputs({
 export function PhoneInput({ name, value, onChange, invalid, disabled }: InputProps) {
   return (
     <div className="flex">
-      <span className="inline-flex items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">+91</span>
+      <span className="inline-flex items-center rounded-l-xl border border-r-0 border-line bg-fill px-4 text-base text-soft md:text-lg">+91</span>
       <Input
         {...aria(name, invalid)}
         className="rounded-l-none"
@@ -433,7 +469,7 @@ export function PincodeInput({ name, value, onChange, invalid, disabled, onLooku
   return (
     <>
       <Input {...aria(name, invalid)} inputMode="numeric" autoComplete="postal-code" placeholder="110001" value={v} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))} />
-      {note && <p className="text-xs text-muted-foreground">PIN code area: {note}</p>}
+      {note && <p className="text-sm text-soft">PIN code area: {note}</p>}
     </>
   );
 }

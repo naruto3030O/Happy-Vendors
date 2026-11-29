@@ -1,194 +1,147 @@
+import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/session";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { RealtimeRefresh } from "@/components/realtime-refresh";
-import { Button } from "@/components/ui/button";
 import { isDemoVendor } from "@/lib/vendor/demo";
-import { startNewDemoApplication } from "./actions";
+import { applicationNo, istDate } from "@/lib/vendor/status";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { SiteFooter } from "@/components/hv/brand";
+import { HowItWorks, KeepTheseReady } from "@/components/hv/info-sections";
+import { StatusText } from "@/components/hv/status-badge";
+import { btn, linkText } from "@/components/hv/ui";
+import { NewTestApplication } from "./new-test-application";
 
 /**
- * Supplier status page (Section 14: status tracker, "What to fix", messages).
- * Everything here is read with the vendor's own session, so RLS limits it to their application:
- * vendors, submissions, runs (status + timestamps only) and messages. Never findings or stages —
- * the fix list is the template wording already sent to the vendor (messages.items).
+ * "My application": the empty state (nothing started yet) or the list of this supplier's
+ * applications. Read with the vendor's own session, so RLS limits it to their rows.
  */
-const IST: Intl.DateTimeFormatOptions = { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
-const ist = (iso: string | null | undefined) => (iso ? `${new Date(iso).toLocaleString("en-IN", IST)} IST` : "");
-
-type Step = { key: string; label: string; state: "done" | "current" | "todo" | "action"; detail: string };
-
-export default async function VendorHome({ searchParams }: PageProps<"/vendor">) {
-  const sp = await searchParams;
+export default async function VendorHome() {
   const profile = await getCurrentProfile();
   const supabase = await createClient();
+  const { data: vendors } = await supabase.from("vendors").select("id, legal_name, status, created_at").order("created_at", { ascending: false });
+  const firstName = (profile?.fullName ?? "").replace(/\(.*\)/, "").trim().split(/\s+/)[0] || "there";
+  const demoVendor = await isDemoVendor(profile?.email ?? null);
 
-  const { data: vendor } = await supabase.from("vendors").select("id, legal_name, status").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const { data: sub } = vendor
-    ? await supabase.from("submissions").select("id, version, submitted_at").eq("vendor_id", vendor.id).not("submitted_at", "is", null).order("version", { ascending: false }).limit(1).maybeSingle()
-    : { data: null };
-  const { data: run } = sub
-    ? await supabase.from("runs").select("id, status, started_at, finished_at, entered_review_at, due_at, created_at").eq("submission_id", sub.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
-    : { data: null };
-  const { data: messages } = vendor
-    ? await supabase.from("messages").select("id, run_id, channel, subject, body, items, sent_at, delivery_status").eq("vendor_id", vendor.id).order("sent_at", { ascending: false, nullsFirst: false }).limit(40)
-    : { data: [] };
+  if (!vendors?.length) {
+    return (
+      <div className="grid gap-16 md:gap-20">
+        <section className="grid items-center gap-8 md:grid-cols-[1fr_1.3fr] md:gap-16">
+          <div className="grid justify-items-center gap-4 text-center">
+            <Image src="/brand/empty-box.webp" alt="" width={260} height={270} priority className="h-auto w-[200px] md:w-[260px]" />
+            <p className="text-lg text-ink md:text-2xl">No applications submitted</p>
+          </div>
+          <div>
+            <h1 className="text-[34px] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px]">
+              Welcome, {firstName}! Let’s get you <span className="text-brand">verified</span>
+            </h1>
+            <p className="mt-6 max-w-[840px] text-base text-ink md:text-xl">It takes about 10 minutes. Your progress saves automatically, so you can finish on any device.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <Link href="/vendor/apply" className={btn("dark", "md", "px-9 text-lg md:text-xl")}>
+                Start application <ArrowRight aria-hidden className="size-6" strokeWidth={1.5} />
+              </Link>
+              <Secure />
+            </div>
+          </div>
+        </section>
+        <hr className="border-[#E6E6E6]" />
+        <KeepTheseReady />
+        <hr className="border-[#E6E6E6]" />
+        <HowItWorks />
+        <SiteFooter />
+      </div>
+    );
+  }
 
-  const portal = (messages ?? []).filter((m) => m.channel === "portal");
-  const emailed = new Set((messages ?? []).filter((m) => m.channel === "email" && String(m.delivery_status).startsWith("sent")).map((m) => `${m.run_id}|${m.subject}`));
-  const latestForRun = run ? portal.find((m) => m.run_id === run.id) : undefined;
-  const fixItems = vendor?.status === "pending" ? ((latestForRun?.items ?? []) as { field: string | null; slot: string | null; message: string }[]) : [];
-  const decisionMsg = vendor && ["approved", "rejected"].includes(vendor.status) ? portal[0] : undefined;
+  // The latest submitted version of each application (drafts have none yet).
+  const { data: subs } = await supabase.from("submissions").select("vendor_id, version, submitted_at").in("vendor_id", vendors.map((v) => v.id)).not("submitted_at", "is", null).order("version", { ascending: false });
+  const latest = new Map<string, { version: number; submitted_at: string }>();
+  for (const s of subs ?? []) if (!latest.has(s.vendor_id)) latest.set(s.vendor_id, s as { version: number; submitted_at: string });
+  const draft = vendors.find((v) => v.status === "draft");
 
-  const status = vendor?.status ?? "none";
-  const steps: Step[] = [
-    { key: "submitted", label: "Submitted", state: sub ? "done" : "todo", detail: sub ? `${ist(sub.submitted_at)}${sub.version > 1 ? ` · version ${sub.version}` : ""}` : "" },
-    {
-      key: "checking",
-      label: "Automated checks",
-      state: status === "processing" ? "current" : sub ? "done" : "todo",
-      detail: status === "processing" ? "Checking your documents now — usually under a minute. This page updates by itself." : run?.finished_at ? `Finished ${ist(run.finished_at)}` : "",
-    },
-    {
-      key: "review",
-      label: status === "pending" ? "Action needed" : "Under review",
-      state: status === "pending" ? "action" : status === "needs_review" ? "current" : ["approved", "rejected"].includes(status) ? "done" : "todo",
-      detail:
-        status === "pending"
-          ? `Please fix ${fixItems.length || "the"} item${fixItems.length === 1 ? "" : "s"} below and resubmit.`
-          : status === "needs_review"
-            ? `With our team${run?.due_at ? ` — expected by ${ist(run.due_at)}` : ""}.`
-            : "",
-    },
-    {
-      key: "decision",
-      label: status === "approved" ? "Approved" : status === "rejected" ? "Decision" : "Decision",
-      state: ["approved", "rejected"].includes(status) ? "done" : "todo",
-      detail: decisionMsg ? `${decisionMsg.subject} · ${ist(decisionMsg.sent_at)}` : "",
-    },
-  ];
+  const action = (v: (typeof vendors)[number]) =>
+    v.status === "draft" ? { href: "/vendor/apply", label: "Continue" } : v.status === "pending" ? { href: "/vendor/fix", label: "Fix now" } : { href: "/vendor/application", label: "View" };
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Welcome{profile?.fullName ? `, ${profile.fullName}` : ""}</h1>
-          <p className="text-muted-foreground">{vendor?.legal_name ?? "Your supplier application"}</p>
+    <div className="grid gap-10 md:gap-14">
+      <div className="flex flex-wrap items-end gap-4">
+        <h1 className="text-[34px] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px]">
+          Welcome, <span className="text-brand">{firstName}</span>
+        </h1>
+        <div className="ml-auto">
+          {/* Suppliers hear only their own runs and messages (RLS). */}
+          <RealtimeRefresh channel="vendor-home" subs={[{ table: "runs" }, { table: "messages" }]} />
         </div>
-        {/* Vendors hear only their own runs and messages (RLS), never stage or finding events. */}
-        {vendor && (
-          <div className="ml-auto">
-            <RealtimeRefresh channel="vendor-home" subs={[{ table: "runs" }, { table: "messages" }]} />
-          </div>
-        )}
       </div>
 
-      {(sp.submitted || sp.resubmitted) && (
-        <p role="status" className="rounded border border-emerald-600/40 bg-emerald-600/10 p-3 text-sm">
-          ✓ {sp.resubmitted ? "Resubmitted" : "Submitted"}. Automated checks usually take under a minute — this page updates by itself.
-        </p>
-      )}
+      <section aria-label="Your applications">
+        {/* Wide screens: a table. Phones: one block per application. */}
+        <table className="hidden w-full border-separate border-spacing-y-0 text-left md:table">
+          <thead>
+            <tr className="text-xl font-medium text-ink lg:text-2xl">
+              <th scope="col" className="px-6 pb-6 font-medium lg:px-12">S.No</th>
+              <th scope="col" className="px-4 pb-6 font-medium">Application No</th>
+              <th scope="col" className="px-4 pb-6 font-medium">Company</th>
+              <th scope="col" className="px-4 pb-6 font-medium">Submitted on</th>
+              <th scope="col" className="px-4 pb-6 font-medium">Status</th>
+              <th scope="col" className="px-4 pb-6 font-medium"><span className="sr-only">Action</span></th>
+            </tr>
+          </thead>
+          <tbody className="text-lg text-ink/90 lg:text-xl">
+            {vendors.map((v, n) => {
+              const s = latest.get(v.id);
+              const a = action(v);
+              return (
+                <tr key={v.id} className="bg-lilac [&>td]:py-10 [&>td:first-child]:rounded-l-3xl [&>td:last-child]:rounded-r-3xl">
+                  <td className="px-6 lg:px-12">{n + 1}</td>
+                  <td className="px-4 font-mono tracking-wide">{applicationNo(v.id)}</td>
+                  <td className="max-w-[340px] px-4">{v.legal_name || <span className="text-soft">Not filled in yet</span>}</td>
+                  <td className="px-4">{s ? <>{istDate(s.submitted_at)}{s.version > 1 ? <span className="block text-sm text-soft">Version {s.version}</span> : null}</> : <span className="text-soft">—</span>}</td>
+                  <td className="px-4"><StatusText status={v.status} /></td>
+                  <td className="px-4 pr-8 text-right">
+                    <Link href={a.href} className={linkText}>{a.label}<span className="sr-only"> application {applicationNo(v.id)}</span></Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <ul className="grid gap-4 md:hidden">
+          {vendors.map((v) => {
+            const s = latest.get(v.id);
+            const a = action(v);
+            return (
+              <li key={v.id} className="grid gap-2 rounded-3xl bg-lilac p-5 text-base">
+                <p className="font-mono text-sm tracking-wide text-soft">{applicationNo(v.id)}</p>
+                <p className="text-lg font-medium text-ink">{v.legal_name || "Not filled in yet"}</p>
+                <StatusText status={v.status} />
+                <p className="text-soft">{s ? `Submitted ${istDate(s.submitted_at)}` : "Not submitted yet"}</p>
+                <Link href={a.href} className={`${linkText} justify-self-start`}>{a.label}</Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
-      {(!vendor || status === "draft") && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{vendor ? "Continue your application" : "Start your application"}</CardTitle>
-            <CardDescription>
-              {vendor ? "Your draft is saved. Pick up where you left off." : "Company → Tax → Bank → Documents → Review. Upload your GST certificate and cheque first and we fill most of it in."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link href="/vendor/apply" className={buttonVariants()}>{vendor ? "Continue" : "Start"}</Link>
-          </CardContent>
-        </Card>
-      )}
-
-      {sub && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="grid gap-4" aria-label="Application progress">
-              {steps.map((s) => (
-                <li key={s.key} className="flex gap-3" aria-current={s.state === "current" || s.state === "action" ? "step" : undefined}>
-                  <span
-                    aria-hidden
-                    className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-xs ${
-                      s.state === "done" ? "border-emerald-600 bg-emerald-600 text-white" : s.state === "current" ? "border-sky-600 text-sky-700" : s.state === "action" ? "border-amber-600 bg-amber-500 text-white" : "text-muted-foreground"
-                    }`}
-                  >
-                    {s.state === "done" ? "✓" : s.state === "action" ? "!" : s.state === "current" ? "•" : ""}
-                  </span>
-                  <div>
-                    <p className="font-medium">
-                      {s.label}
-                      <span className="sr-only"> — {s.state === "done" ? "done" : s.state === "current" ? "in progress" : s.state === "action" ? "needs your action" : "not yet"}</span>
-                    </p>
-                    {s.detail && <p className="text-sm text-muted-foreground">{s.detail}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
-      )}
-
-      {status === "pending" && (
-        <Card className="border-amber-600/50">
-          <CardHeader>
-            <CardTitle>What to fix</CardTitle>
-            <CardDescription>Change only these items. Everything else is saved.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <ol className="grid gap-2">
-              {fixItems.map((i, n) => {
-                const target = i.slot ? `doc:${i.slot}` : i.field;
-                return (
-                  <li key={n} className="flex flex-wrap items-start gap-3 rounded-md border p-2 text-sm">
-                    <span className="font-medium">{n + 1}.</span>
-                    <span className="flex-1">{i.message}</span>
-                    {target && (
-                      <Link href={`/vendor/fix?open=${encodeURIComponent(target)}`} className={buttonVariants({ size: "sm" })}>
-                        Fix
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            <Link href="/vendor/fix" className="text-sm underline">Open all fixes</Link>
-          </CardContent>
-        </Card>
-      )}
-
-      {vendor && status !== "draft" && (await isDemoVendor(profile?.email ?? null)) && (
-        <form action={startNewDemoApplication} className="rounded-lg border border-dashed border-amber-600/60 bg-amber-500/5 p-3 text-sm">
-          <p className="mb-2 text-muted-foreground">Demo mode: clear this demo account&apos;s application to try another test case.</p>
-          <Button type="submit" variant="outline" size="sm">Start a new test application</Button>
-        </form>
-      )}
-
-      {portal.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Messages</CardTitle>
-            <CardDescription>Every email we send you also appears here.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 text-sm">
-            {portal.map((m) => (
-              <article key={m.id} className="grid gap-1 border-b pb-3 last:border-0">
-                <p className="font-medium">
-                  {m.subject}
-                  <span className="font-normal text-muted-foreground"> · {ist(m.sent_at)}{emailed.has(`${m.run_id}|${m.subject}`) ? " · ✉ emailed" : ""}</span>
-                </p>
-                <p className="whitespace-pre-line text-muted-foreground">{m.body}</p>
-              </article>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+      <div className="flex flex-wrap items-center gap-5">
+        {draft ? (
+          <Link href="/vendor/apply" className={btn("dark", "md", "px-9 text-lg md:text-xl")}>
+            Continue application <ArrowRight aria-hidden className="size-6" strokeWidth={1.5} />
+          </Link>
+        ) : (
+          demoVendor && <NewTestApplication />
+        )}
+        <Secure />
+      </div>
+      <SiteFooter />
     </div>
+  );
+}
+
+function Secure() {
+  return (
+    <span className="inline-flex items-center gap-2 text-base text-ink md:text-lg">
+      <LockKeyhole aria-hidden className="size-6 text-brand" strokeWidth={1.75} /> encrypted &amp; secure
+    </span>
   );
 }

@@ -708,6 +708,31 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - The payment-terms flag reflects MSMED Act s.15 and the Income-tax deduction rule for payments to micro and small enterprises.
     - **Traders may be treated differently under the tax rule.** We store `msme_activity` so finance can apply that; the app never blocks a payment.
     - Udyam's state letters (e.g. KR for Karnataka) differ from RoC letters, so the validator checks the format only.
+55. **Vendor design system (Phase 8).**
+    - The owner's design: brand green `#48BD00` (one green word per heading), buttons `#1C1C1C` pills, tappable text `#2B7000` underlined, lilac cards `#FAF5FF`, Poppins.
+    - No decorative boxes. Messages are icon + plain text; the only filled panels are the lilac section cards, the mint "check your inbox" box and the gradient dev-mode panels.
+    - Tokens live in `globals.css` (`brand`, `ink`, `link`, `lilac`, `mint`, `fill`, `line`, `track`, `soft`). Components live in `src/components/hv/`. Staff screens keep the old styling until their own pass.
+56. **Dev mode** (vendor screens).
+    - A switch at the bottom-right of every vendor screen. It exists only while the admin's demo mode is on. On/off is a per-browser preference (localStorage).
+    - When on, the screens show the demo helpers: demo supplier accounts on sign-in, test cases on the form, the corrected files on "What to fix", and "New application" for the demo supplier.
+    - Turning it off hides the helpers but keeps what they filled in, because that data is saved in the draft like anything typed.
+    - Every demo action re-checks demo mode on the server.
+57. **Application order: Documents → Details → Review and submit.**
+    - Each document is read by the AI as soon as it is uploaded. "Next" waits for any reading still running ("I am checking your documents").
+    - The details page marks each filled field "Filled from your … — please confirm". A field the AI saw but couldn't read confidently is left empty with "We couldn't read this clearly on your … — please type it" (`PrefillResult.unsure`).
+    - **Required documents are mandatory.** GST certificate, PAN card and cancelled cheque are required before the business type is known; once it is, the incorporation certificate is required as the rules say (companies and LLPs).
+    - Only dev mode may skip a missing document. The server allows it only with demo mode on (E5).
+    - The fourth card is the incorporation certificate only. Udyam is a separate optional card, because the two are not interchangeable.
+58. **Test cases in dev mode.**
+    - Choosing a test case on the Documents step uploads that case's fixture files into the draft through the normal checks, fills the typed fields, then reads the documents with the live AI.
+    - Optionally the recorded readings are used instead (no API calls, labelled in the panel).
+    - On "What to fix", the case's corrected files (`resubmit/`) can be staged with one click. The case loaded in the browser is remembered in localStorage.
+    - On Vercel, the `fixtures/` folder must be included in the server bundle for this to work.
+59. **Supplier home.**
+    - "My application" lists the account's application(s). The reference is `HV-` plus the first 8 characters of the vendor id.
+    - Status wording is the supplier's (Checking / Under review / Action needed / Approved / Not approved). A blocker waiting for a human reads "Under review" like any other review.
+    - The status timeline, fix list and messages moved to `/vendor/application`. Notifications and Help are their own pages.
+    - Still one application per supplier account; "New application" exists only for the demo supplier in dev mode.
 
 ---
 
@@ -931,3 +956,20 @@ Pure TypeScript in `src/lib/validators/` (no I/O; usable in browser and server).
 ### ⏭ Next — Phase 8: UI/UX pass
 
 Design system screen by screen, the remaining Section 16 micro-interactions (case-view keyboard shortcuts, loading skeletons), then Phase 9 hardening and deploy.
+
+**Vendor side done (2026-11-30)**, built to the owner's screens (Assumptions 55–59):
+- Landing page with the illustration carousel, How it works / What you'll need / FAQs / Help, and the sign-in modal. The modal covers entering an email, "Check your inbox" (Open Gmail / Outlook, resend countdown, change email) and every arrival banner.
+- Signed-in header (My application, Notifications, Help, profile menu) and the dev-mode switch with demo supplier accounts.
+- The empty state and the applications table, and the Documents → Details → Review wizard with the "checking your documents" and "submitting" screens and a fixed progress bar.
+- The status page, notifications, help, the restyled "What to fix", and Privacy / Terms.
+- Every vendor edge-case state is handled:
+  - reading in progress
+  - "please type it" for unreadable fields
+  - AI unavailable
+  - wrong document in a slot
+  - blurry photo: retake or use anyway
+  - wrong type, too large or password-protected file
+  - offline upload
+  - required documents missing
+  - review only ever shown as "Under review"
+- 241 tests pass. Still to style: the invite landing page `/invite/[token]`, then the staff screens.

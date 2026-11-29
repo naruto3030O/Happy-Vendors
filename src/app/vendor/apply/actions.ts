@@ -7,7 +7,10 @@ import { loadActiveRules } from "@/lib/config/active";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { runPipeline } from "@/lib/pipeline/orchestrator";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { attachFixtureDocuments } from "@/lib/vendor/demo-fixtures";
+import { BUCKET } from "@/lib/pipeline/stages/util";
 import {
+  applicationState,
   attachDocument,
   DraftError,
   readDocumentForPrefill,
@@ -84,7 +87,10 @@ export async function submitApplicationAction(idempotencyKey: string, acceptMiss
   let existing: boolean;
   try {
     const { rules } = await loadActiveRules(db);
-    ({ runId, existing } = await submitDraft(db, me.id, rules, { idempotencyKey: String(idempotencyKey).slice(0, 100), acceptMissingDocuments: acceptMissingDocuments === true }));
+    // Required documents are mandatory. Only the demo (admin demo mode on) may submit without them,
+    // so E5 "missing incorporation certificate" can be shown from the browser.
+    const allowMissing = acceptMissingDocuments === true && (await getAppSettings()).demo_mode;
+    ({ runId, existing } = await submitDraft(db, me.id, rules, { idempotencyKey: String(idempotencyKey).slice(0, 100), acceptMissingDocuments: allowMissing }));
   } catch (e) {
     return failure(e, "We couldn't submit your application. Please try again.");
   }
@@ -121,4 +127,35 @@ export async function loadSampleAction(fixtureId: string): Promise<{ ok: true; v
       // For the fix step afterwards (E5): what to upload from "What to fix".
       ...(fx.resubmit?.documents ?? []).map((d) => ({ slot: `${d.slot} (when asked to fix)`, path: `fixtures/${d.path}` })),
     ] };
+}
+
+/**
+ * Demo mode only: put a test case's documents into this supplier's draft, as if uploaded from the
+ * browser. `recorded` attaches the stored real AI reading of each file (no API request).
+ */
+export async function attachSampleDocumentsAction(fixtureId: string, recorded: boolean): Promise<{ ok: true; docs: DraftDocument[] } | Fail> {
+  const me = await requireRole(["vendor"], "/vendor/apply");
+  if (!(await getAppSettings()).demo_mode) return { ok: false, error: "Test cases are only available in demo mode." };
+  const db = createAdminClient();
+  try {
+    const state = await applicationState(db, me.id);
+    if (state.kind !== "draft") return { ok: false, error: "This application can't be edited any more." };
+    const { rules } = await loadActiveRules(db);
+    return { ok: true, docs: await attachFixtureDocuments(db, me.id, rules, state.draft, String(fixtureId), { recorded: recorded === true }) };
+  } catch (e) {
+    return failure(e, "We couldn't load the test case's documents.");
+  }
+}
+
+/** A 5-minute link to one of this supplier's own draft documents ("View" on the review step). */
+export async function viewDocumentAction(documentId: string): Promise<{ ok: true; url: string } | Fail> {
+  const me = await requireRole(["vendor"], "/vendor/apply");
+  const db = createAdminClient();
+  const state = await applicationState(db, me.id);
+  if (state.kind !== "draft") return { ok: false, error: "This application can't be viewed here." };
+  const { data: doc } = await db.from("documents").select("storage_path, submission_id").eq("id", String(documentId)).maybeSingle();
+  if (!doc || doc.submission_id !== state.draft.submissionId) return { ok: false, error: "Document not found." };
+  const { data, error } = await db.storage.from(BUCKET).createSignedUrl(doc.storage_path, 300);
+  if (error || !data) return { ok: false, error: "We couldn't open this document just now." };
+  return { ok: true, url: data.signedUrl };
 }

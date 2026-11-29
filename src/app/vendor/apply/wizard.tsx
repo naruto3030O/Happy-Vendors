@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AccountInputs, Field, fieldId, GstinInput, IfscInput, PanInput, PhoneInput, PincodeInput, SelectInput, TextInput } from "@/components/vendor/fields";
+import { Eye, Mail } from "lucide-react";
+import { AccountInputs, ErrorText, Field, fieldId, GstinInput, IfscInput, PanInput, PhoneInput, PincodeInput, SelectInput, TextInput, WarnText } from "@/components/vendor/fields";
 import { DocumentSlotCard, type SlotDoc } from "@/components/vendor/document-slot";
-import { ENTITY_LABELS, findState, sanitizeId, STATES, validateAccountNumber, validateGstin, type EntityType } from "@/lib/validators";
+import { DemoBox, DemoSelect, useBottomBarSpace, useDevMode } from "@/components/hv/dev-mode";
+import { FileTypeIcon, SLOT_CARD } from "@/components/hv/brand";
+import { WorkingModal } from "@/components/hv/modal";
+import { btn, Note, PageTitle, SectionCard, SectionHeading, TextButton } from "@/components/hv/ui";
+import { ENTITY_LABELS, findState, formatGstinForDisplay, sanitizeId, STATES, validateAccountNumber, validateGstin, type EntityType } from "@/lib/validators";
 import {
-  DOCUMENT_SLOTS,
   ENTITY_TYPES,
   FIELD_LABELS,
   fieldIssue,
@@ -16,19 +18,17 @@ import {
   requiredDocuments,
   requiredFields,
   SLOT_INFO,
-  STEPS,
   stepErrors,
-  stepOfField,
   type DocumentSlot,
   type FieldKey,
   type RulesForForm,
-  type StepKey,
   type WizardValues,
 } from "@/lib/vendor/form";
 import type { Draft, DraftDocument } from "@/lib/vendor/draft";
 import type { QualityThresholds } from "@/lib/vendor/image-quality";
 import { applicableSuggestions, type PrefillResult } from "@/lib/vendor/prefill";
-import { attachDocumentAction, loadSampleAction, readDocumentAction, removeDocumentAction, saveDraftAction, submitApplicationAction } from "./actions";
+import { cn } from "@/lib/utils";
+import { attachDocumentAction, attachSampleDocumentsAction, loadSampleAction, readDocumentAction, removeDocumentAction, saveDraftAction, submitApplicationAction, viewDocumentAction } from "./actions";
 
 const SOURCE_LABEL: Record<DocumentSlot, string> = {
   gst_certificate: "GST certificate",
@@ -39,6 +39,22 @@ const SOURCE_LABEL: Record<DocumentSlot, string> = {
   other: "document",
 };
 const CATEGORIES = ["Logistics", "Raw materials", "Packaging", "Electricals", "IT services", "Food and catering", "Office supplies", "Facilities", "Professional services", "Other"];
+const MAIN_SLOTS: DocumentSlot[] = ["gst_certificate", "pan_card", "cancelled_cheque", "incorporation_certificate"];
+
+type WStep = "documents" | "details" | "review";
+const W_STEPS: { key: WStep; label: string }[] = [
+  { key: "documents", label: "Upload documents" },
+  { key: "details", label: "Details" },
+  { key: "review", label: "Review and submit" },
+];
+
+/** The details page and the review page share these sections. */
+const SECTIONS: { key: string; title: string; fields: FieldKey[] }[] = [
+  { key: "company", title: "Company details", fields: ["legal_name", "trade_name", "entity_type", "cin_or_llpin", "address_line", "pincode", "city", "state"] },
+  { key: "contact", title: "Contact details", fields: ["contact_name", "contact_email", "contact_phone", "website", "category", "expected_annual_spend_inr"] },
+  { key: "tax", title: "Tax registration", fields: ["gstin", "pan", "udyam_number", "msme_class_claimed"] },
+  { key: "bank", title: "Bank details", fields: ["bank.holder_name", "bank.ifsc", "bank.account_number"] },
+];
 
 type SaveState = { kind: "idle" | "saving" | "saved" | "error"; at?: string; message?: string };
 type DocState = SlotDoc & { id: string };
@@ -50,13 +66,21 @@ export function newIdempotencyKey() {
   return typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 const istTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+const DEMO_FIXTURE_KEY = "hv-demo-fixture";
 
+/**
+ * The application wizard: Upload documents → Details → Review and submit.
+ *
+ * Each document is read by the AI as soon as it is uploaded; "Next" waits for any reading still in
+ * progress ("I am checking your documents"), then the details page shows what was filled from which
+ * document ("please confirm") and what the AI couldn't read ("please type it"). Everything autosaves.
+ * Required documents are mandatory; only dev mode (admin demo mode) may submit without them (E5).
+ */
 export function ApplicationWizard({
   draft,
   ownerId,
   rules,
   thresholds,
-  demoMode,
   samples,
 }: {
   draft: Draft;
@@ -67,8 +91,10 @@ export function ApplicationWizard({
   samples: { id: string; title: string }[];
 }) {
   const router = useRouter();
+  const { on: dev } = useDevMode();
   const [values, setValues] = useState<WizardValues>(draft.values);
   const [prefilledFrom, setPrefilledFrom] = useState(draft.prefilledFrom);
+  const [unsureFrom, setUnsureFrom] = useState<Partial<Record<FieldKey, DocumentSlot>>>({});
   const [panFromGstin, setPanFromGstin] = useState(false);
   const [account, setAccount] = useState({ number: "", confirm: "" });
   const [savedLast4, setSavedLast4] = useState(draft.accountLast4);
@@ -79,20 +105,30 @@ export function ApplicationWizard({
     const p = draft.documents.find((d) => d.slot === "cancelled_cheque")?.prefill;
     return { last4: p?.chequeAccountLast4 ?? null, bank: p?.chequeBank ?? null };
   });
-  const [step, setStep] = useState<StepKey>("company");
-  const [attempted, setAttempted] = useState<Set<StepKey>>(new Set());
+  const [step, setStep] = useState<WStep>(draft.documents.length ? "details" : "documents");
+  const [attempted, setAttempted] = useState<Set<WStep>>(new Set());
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [save, setSave] = useState<SaveState>(draft.savedAt ? { kind: "saved", at: draft.savedAt } : { kind: "idle" });
   const [busySlots, setBusySlots] = useState<Set<DocumentSlot>>(new Set());
-  const [submitting, setSubmitting] = useState(false);
+  const [reading, setReading] = useState<Set<DocumentSlot>>(new Set());
+  const [checkingDocs, setCheckingDocs] = useState(false);
+  const [docsError, setDocsError] = useState<string | null>(null);
+  const [submitProgress, setSubmitProgress] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<{ message: string; issues: { key: string; error: string }[] } | null>(null);
-  const [sampleFiles, setSampleFiles] = useState<{ slot: string; path: string }[] | null>(null);
   const [acceptMissing, setAcceptMissing] = useState(false);
+  const [sample, setSample] = useState<{ busy: boolean; note: string | null; recorded: boolean }>({ busy: false, note: null, recorded: false });
   const [idempotencyKey] = useState(newIdempotencyKey); // one per page load: a double click submits once
+  const readPromises = useRef(new Map<DocumentSlot, Promise<void>>());
 
   const accountInput = { number: account.number, confirm: account.confirm, savedLast4 };
   const required = useMemo(() => new Set(requiredFields(rules, values.entity_type)), [rules, values.entity_type]);
   const requiredDocs = useMemo(() => new Set(requiredDocuments(rules, values.entity_type)), [rules, values.entity_type]);
+  // Before the business type is known, only the documents every business type needs are required.
+  const alwaysRequired = useMemo(() => {
+    const lists = Object.values(rules.required_documents);
+    return new Set(lists.length ? lists.reduce((a, b) => a.filter((x) => b.includes(x))) : []);
+  }, [rules.required_documents]);
+  const docRequired = (slot: DocumentSlot) => (values.entity_type ? requiredDocs.has(slot) : alwaysRequired.has(slot));
 
   // ── autosave (debounced). The account number is saved only once typed twice and matching.
   const latest = useRef({ values, prefilledFrom, ifscConfirmed });
@@ -153,6 +189,7 @@ export function ApplicationWizard({
     });
     if (key === "pan") setPanFromGstin(false);
     if (prefilledFrom[key]) setPrefilledFrom((p) => ({ ...p, [key]: undefined }));
+    if (unsureFrom[key]) setUnsureFrom((p) => ({ ...p, [key]: undefined }));
     if (key === "bank.ifsc") setIfscConfirmed(null);
   };
   const confirmSource = (key: FieldKey) => setPrefilledFrom((p) => ({ ...p, [key]: undefined }));
@@ -160,36 +197,60 @@ export function ApplicationWizard({
   const applyPrefill = (slot: DocumentSlot, p: PrefillResult) => {
     const apply = applicableSuggestions(p.suggestions, slot, latest.current.values, latest.current.prefilledFrom);
     if (apply.length) {
+      latest.current = { ...latest.current, values: { ...latest.current.values, ...Object.fromEntries(apply.map((s) => [s.key, s.value])) } };
       setValues((prev) => ({ ...prev, ...Object.fromEntries(apply.map((s) => [s.key, s.value])) }));
       setPrefilledFrom((prev) => ({ ...prev, ...Object.fromEntries(apply.map((s) => [s.key, slot])) }));
       if (apply.some((s) => s.key === "pan")) setPanFromGstin(false);
     }
+    const unsure = (p.unsure ?? []).filter((k) => !(latest.current.values[k] ?? "").trim());
+    if (unsure.length) setUnsureFrom((prev) => ({ ...Object.fromEntries(unsure.map((k) => [k, slot])), ...prev }));
     if (slot === "cancelled_cheque") setCheque({ last4: p.chequeAccountLast4, bank: p.chequeBank });
     return apply.length;
+  };
+
+  /** Read one uploaded document with the AI (or reuse its stored reading). Tracked so "Next" can wait. */
+  const startRead = (slot: DocumentSlot, docId: string) => {
+    setReading((s) => new Set(s).add(slot));
+    const p = readDocumentAction(docId)
+      .then((res) => {
+        let note: string;
+        let warning: string | null = null;
+        if (!res.ok) note = res.error;
+        else if (res.error) note = res.error;
+        else if (res.skipped) note = "Not read automatically — the photo isn't clear enough. You can type the details on the next step.";
+        else if (!res.prefill) note = "";
+        else if (res.prefill.wrongSlot) {
+          warning = res.prefill.wrongSlot;
+          note = "";
+        } else if (!res.prefill.legible) {
+          note = "";
+          warning = "We couldn't read this document. Please upload a clearer copy, or type the details on the next step.";
+        } else {
+          const n = applyPrefill(slot, res.prefill);
+          note = n ? `Filled ${n} detail${n === 1 ? "" : "s"} from this document — please check them on the next step.` : "Read — nothing new to fill in.";
+        }
+        setDocs((d) => (d[slot]?.id === docId ? { ...d, [slot]: { ...d[slot]!, note, warning } } : d));
+      })
+      .catch(() => {
+        setDocs((d) => (d[slot]?.id === docId ? { ...d, [slot]: { ...d[slot]!, note: "We couldn't read this document automatically. You can type the details on the next step." } } : d));
+      })
+      .finally(() => {
+        setReading((s) => {
+          const n = new Set(s);
+          n.delete(slot);
+          return n;
+        });
+        if (readPromises.current.get(slot) === p) readPromises.current.delete(slot);
+      });
+    readPromises.current.set(slot, p);
   };
 
   const onUploaded = (slot: DocumentSlot) => async (path: string): Promise<{ ok: true } | { ok: false; error: string }> => {
     const r = await attachDocumentAction({ slot, path });
     if (!r.ok) return r;
-    setDocs((d) => ({ ...d, [slot]: toSlotDoc(r.doc, r.doc.quality.ok ? "Reading your document…" : "Not read automatically — the photo isn't clear enough. You can still submit it, or retake it.") }));
-    if (r.doc.quality.ok) {
-      void readDocumentAction(r.doc.id).then((res) => {
-        let note: string;
-        let warning: string | null = null;
-        if (!res.ok) note = res.error;
-        else if (res.error) note = res.error;
-        else if (res.skipped) note = "Not read automatically — the photo isn't clear enough.";
-        else if (!res.prefill) note = "";
-        else if (res.prefill.wrongSlot) {
-          warning = res.prefill.wrongSlot;
-          note = "";
-        } else {
-          const n = applyPrefill(slot, res.prefill);
-          note = n ? `✦ Filled ${n} field${n === 1 ? "" : "s"} from this document — please check them.` : "Read — nothing new to fill in.";
-        }
-        setDocs((d) => (d[slot]?.id === r.doc.id ? { ...d, [slot]: { ...d[slot]!, note, warning } } : d));
-      });
-    }
+    setDocsError(null);
+    setDocs((d) => ({ ...d, [slot]: toSlotDoc(r.doc, r.doc.quality.ok ? null : "Not read automatically — the photo isn't clear enough. You can still submit it, or upload a clearer one.") }));
+    if (r.doc.quality.ok) startRead(slot, r.doc.id);
     return { ok: true };
   };
   const onRemove = (slot: DocumentSlot) => async () => {
@@ -211,90 +272,129 @@ export function ApplicationWizard({
   // ── validation + navigation
   const issueFor = (key: FieldKey) => {
     const i = fieldIssue(key, values, rules, accountInput);
-    const showError = attempted.has(stepOfField(key)) || touched.has(key);
+    const showError = attempted.has("details") || attempted.has("review") || touched.has(key);
     if (key === "bank.ifsc" && !i.error && ifscFound && ifscConfirmed !== sanitizeId(values["bank.ifsc"]) && showError) return { error: "Please confirm your bank and branch below." };
     return showError ? i : { warning: i.warning, hint: i.hint };
   };
-  const errorsFor = (s: StepKey): { key: string; error: string }[] => {
-    // Missing documents never block moving on: on Review the vendor either uploads them or says
-    // they'll send them later (the checks then ask for each one — E5).
-    if (s === "documents") return [];
-    if (s === "review") return STEPS.filter((x) => x.key !== "review").flatMap((x) => errorsFor(x.key));
-    const e = stepErrors(s, values, rules, accountInput);
-    if (s === "bank") {
-      if (ifscFound && !e.some((x) => x.key === "bank.ifsc") && ifscConfirmed !== sanitizeId(values["bank.ifsc"])) e.push({ key: "bank.ifsc", error: "Please confirm your bank and branch." });
-    }
-    return e;
+  const detailErrors = (): { key: string; error: string }[] => {
+    const e: { key: string; error: string }[] = [...stepErrors("company", values, rules, accountInput), ...stepErrors("tax", values, rules, accountInput), ...stepErrors("bank", values, rules, accountInput)];
+    if (ifscFound && !e.some((x) => x.key === "bank.ifsc") && ifscConfirmed !== sanitizeId(values["bank.ifsc"])) e.push({ key: "bank.ifsc", error: "Please confirm your bank and branch." });
+    const order = SECTIONS.flatMap((s) => s.fields) as string[];
+    return e.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   };
   const focusField = (key: string) =>
     setTimeout(() => {
       const el = document.getElementById(fieldId(key));
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
       el?.focus({ preventScroll: true });
-    }, 50);
-  const goTo = (s: StepKey, focus?: string) => {
+    }, 60);
+  const goTo = (s: WStep, focus?: string) => {
     setStep(s);
     if (focus) focusField(focus);
     else window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const idx = STEPS.findIndex((s) => s.key === step);
-  const next = () => {
-    const errs = errorsFor(step);
-    setAttempted((a) => new Set(a).add(step));
-    if (errs.length) return focusField(errs[0].key);
-    goTo(STEPS[idx + 1].key);
-  };
+  const idx = W_STEPS.findIndex((s) => s.key === step);
 
-  async function submit() {
-    if (submitting) return;
-    const errs = errorsFor("review");
-    setAttempted(new Set(STEPS.map((s) => s.key)));
-    if (errs.length) {
-      setSubmitError({ message: "A few things still need your attention:", issues: errs });
+  async function nextFromDocuments() {
+    setAttempted((a) => new Set(a).add("documents"));
+    if (busySlots.size) {
+      setDocsError("Please wait for your uploads to finish.");
       return;
     }
-    if (missingDocs.length && !acceptMissing) {
-      setSubmitError({ message: "Upload the missing documents, or tick “Submit without them” below.", issues: missingDocs });
+    const missing = MAIN_SLOTS.filter((s) => docRequired(s) && !docs[s]);
+    if (missing.length && !dev) {
+      setDocsError(`Upload your ${missing.map((s) => SOURCE_LABEL[s]).join(", ").replace(/, ([^,]*)$/, " and $1")} to continue.`);
+      focusField(`doc:${missing[0]}`);
       return;
     }
-    setSubmitting(true);
-    setSubmitError(null);
-    const typedAccount = validateAccountNumber(account.number, account.confirm).ok ? account : undefined;
-    if (!(await doSave(typedAccount))) {
-      setSubmitting(false);
-      setSubmitError({ message: "We couldn't save your latest changes. Check your connection and try again.", issues: [] });
-      return;
+    setDocsError(null);
+    if (readPromises.current.size) {
+      setCheckingDocs(true);
+      // Wait for every reading, and show the screen long enough to read (never a flash).
+      await Promise.all([Promise.allSettled([...readPromises.current.values()]), new Promise((r) => setTimeout(r, 900))]);
+      setCheckingDocs(false);
     }
-    const r = await submitApplicationAction(idempotencyKey, missingDocs.length > 0 && acceptMissing);
-    if (r.ok) {
-      router.push("/vendor?submitted=1");
-      return;
-    }
-    setSubmitting(false);
-    setSubmitError({ message: r.error, issues: r.issues ?? [] });
-    if (r.issues?.[0]) goTo(r.issues[0].key.startsWith("doc:") ? "documents" : stepOfField(r.issues[0].key), r.issues[0].key);
+    goTo("details");
   }
 
-  async function loadSample(id: string) {
+  function nextFromDetails() {
+    setAttempted((a) => new Set(a).add("details"));
+    const errs = detailErrors();
+    if (errs.length) return focusField(errs[0].key);
+    goTo("review");
+  }
+
+  async function submit() {
+    if (submitProgress !== null) return;
+    const errs = detailErrors();
+    setAttempted(new Set<WStep>(["documents", "details", "review"]));
+    if (errs.length) {
+      setSubmitError({ message: "A few details still need your attention:", issues: errs });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (missingDocs.length && !(dev && acceptMissing)) {
+      setSubmitError({ message: "Upload these documents before you submit:", issues: missingDocs });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setSubmitError(null);
+    setSubmitProgress(8);
+    const tick = setInterval(() => setSubmitProgress((p) => (p === null ? p : Math.min(88, p + (88 - p) * 0.12))), 300);
+    const typedAccount = validateAccountNumber(account.number, account.confirm).ok ? account : undefined;
+    const fail = (message: string, issues: { key: string; error: string }[] = []) => {
+      clearInterval(tick);
+      setSubmitProgress(null);
+      setSubmitError({ message, issues });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    if (!(await doSave(typedAccount))) return fail("We couldn't save your latest changes. Check your connection and try again.");
+    const r = await submitApplicationAction(idempotencyKey, missingDocs.length > 0 && dev && acceptMissing);
+    if (!r.ok) return fail(r.error, r.issues ?? []);
+    clearInterval(tick);
+    setSubmitProgress(100);
+    await new Promise((res) => setTimeout(res, 450));
+    router.push("/vendor/application?submitted=1");
+  }
+
+  // ── dev mode: test cases
+  async function loadSample(id: string, withDocuments: boolean) {
     if (!id) return;
+    setSample((s) => ({ ...s, busy: true, note: null }));
     const r = await loadSampleAction(id);
-    if (!r.ok) return;
+    if (!r.ok) return setSample((s) => ({ ...s, busy: false, note: r.error }));
+    latest.current = { ...latest.current, values: r.values };
     setValues(r.values);
     setPrefilledFrom({});
+    setUnsureFrom({});
     setPanFromGstin(false);
+    setIfscConfirmed(null);
     setAccount({ number: r.accountNumber, confirm: r.accountNumber });
-    setSampleFiles(r.files);
+    try {
+      localStorage.setItem(DEMO_FIXTURE_KEY, id);
+    } catch {
+      // only used to offer the fix-step files later
+    }
+    if (!withDocuments) return setSample((s) => ({ ...s, busy: false, note: `Typed fields filled from ${id}.` }));
+    const d = await attachSampleDocumentsAction(id, sample.recorded);
+    if (!d.ok) return setSample((s) => ({ ...s, busy: false, note: d.error }));
+    readPromises.current.clear();
+    setCheque({ last4: null, bank: null });
+    setDocs(Object.fromEntries(d.docs.map((doc) => [doc.slot, toSlotDoc(doc, doc.quality.ok ? null : "Not read automatically — the photo isn't clear enough.")])));
+    for (const doc of d.docs) if (doc.quality.ok) startRead(doc.slot, doc.id);
+    setSample((s) => ({ ...s, busy: false, note: d.docs.length ? `Loaded ${id}: ${d.docs.length} document${d.docs.length === 1 ? "" : "s"} and the typed fields.${s.recorded ? " Using recorded AI readings." : ""}` : `Loaded ${id}: this case has no documents (it is caught from the form alone).` }));
   }
 
   // ── rendering helpers
-  const field = (key: FieldKey, input: ReactNode, opts: { hint?: ReactNode; source?: string | null } = {}) => (
-    <div onBlurCapture={() => setTouched((t) => (t.has(key) ? t : new Set(t).add(key)))}>
+  const field = (key: FieldKey, input: ReactNode, opts: { hint?: ReactNode; source?: string | null; className?: string } = {}) => (
+    <div className={opts.className} onBlurCapture={() => setTouched((t) => (t.has(key) ? t : new Set(t).add(key)))}>
       <Field
         name={key}
         label={FIELD_LABELS[key]}
         required={required.has(key)}
         issue={issueFor(key)}
         hint={opts.hint}
+        unsure={unsureFrom[key] && !(values[key] ?? "").trim() ? SOURCE_LABEL[unsureFrom[key]!] : null}
         source={opts.source !== undefined ? opts.source : prefilledFrom[key] ? SOURCE_LABEL[prefilledFrom[key]!] : null}
         onConfirmSource={() => (key === "pan" && panFromGstin ? setPanFromGstin(false) : confirmSource(key))}
       >
@@ -309,7 +409,7 @@ export function ApplicationWizard({
     <DocumentSlotCard
       key={slot}
       slot={slot}
-      required={requiredDocs.has(slot)}
+      required={docRequired(slot)}
       doc={docs[slot] ?? null}
       ownerId={ownerId}
       folder={draft.submissionId}
@@ -317,112 +417,88 @@ export function ApplicationWizard({
       onUploaded={onUploaded(slot)}
       onRemove={onRemove(slot)}
       onBusy={onBusy(slot)}
-      highlight={attempted.has("documents") && requiredDocs.has(slot) && !docs[slot]}
+      reading={reading.has(slot)}
+      highlight={attempted.has("documents") && !dev && docRequired(slot) && !docs[slot]}
     />
   );
-
-  const stepErrorsShown = attempted.has(step) ? errorsFor(step) : [];
+  const anyPrefilled = Object.values(prefilledFrom).some(Boolean);
+  const detailErrorsShown = attempted.has("details") ? detailErrors() : [];
+  const saveText =
+    save.kind === "saving" ? <span className="text-soft">Saving…</span> : save.kind === "saved" && save.at ? <span className="text-link">✓ Saved {istTime(save.at)}</span> : save.kind === "error" ? <span className="text-[#C62828]">{save.message}</span> : null;
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Your supplier application</h1>
-          <p className="text-sm text-muted-foreground">Saved as you type — you can stop and continue later on any device.</p>
-        </div>
-        <p className="ml-auto text-sm" role="status" aria-live="polite">
-          {save.kind === "saving" && <span className="text-muted-foreground">Saving…</span>}
-          {save.kind === "saved" && save.at && <span className="text-emerald-700 dark:text-emerald-400">✔ Saved {istTime(save.at)}</span>}
-          {save.kind === "error" && <span className="text-destructive">⚠ {save.message}</span>}
-        </p>
-      </div>
+    <div className="grid gap-10 pb-[200px] md:gap-14">
+      {step === "documents" && <PageTitle green="documents" sub={<>Saved as you go — you can stop and continue later on any device. <span role="status" aria-live="polite" className="ml-2 text-sm md:text-base">{saveText}</span></>}>Upload</PageTitle>}
+      {step === "details" && (
+        <PageTitle green="details" sub={<>{anyPrefilled ? "Fill up your company details, some details have been filled by our AI from your uploaded documents." : "Fill up your company, tax and bank details."} <span role="status" aria-live="polite" className="ml-2 text-sm md:text-base">{saveText}</span></>}>
+          Company
+        </PageTitle>
+      )}
+      {step === "review" && <PageTitle green="submit" sub="Check everything once. Use edit to change anything.">Review and</PageTitle>}
 
-      {draft.invite && (
-        <p role="status" className="rounded-lg border border-sky-600/40 bg-sky-500/10 p-3 text-sm">
-          ✉ {draft.invite.requester} invited {draft.invite.company} — needed by {new Date(`${draft.invite.needed_by}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}. We filled in your company name and contact email from the invite; please check them.
-        </p>
+      {draft.invite && step !== "review" && (
+        <Note tone="link" icon={<Mail />} role="status">
+          {draft.invite.requester} invited {draft.invite.company} — needed by {new Date(`${draft.invite.needed_by}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}. We filled in your company name and contact email from the invite; please check them.
+        </Note>
       )}
 
-      {demoMode && (
-        <div className="rounded-lg border border-dashed border-amber-600/60 bg-amber-500/5 p-3 text-sm">
-          <label className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">Demo:</span> fill the typed fields from a test case
-            <select className="h-8 rounded-md border bg-transparent px-2" defaultValue="" onChange={(e) => void loadSample(e.target.value)}>
-              <option value="">Choose…</option>
-              {samples.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.id} — {s.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {sampleFiles && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Then upload: {sampleFiles.length ? sampleFiles.map((f) => <code key={f.slot} className="mr-2">{f.slot}: {f.path}</code>) : "no documents (this case is caught from the form alone)"}
-            </p>
+      {step !== "review" && (
+        <DemoBox title={step === "documents" ? "load a test case (its documents and typed fields)" : "fill the typed fields from a test case"}>
+          <DemoSelect
+            label="Test case"
+            placeholder={sample.busy ? "Loading…" : "Choose test case…"}
+            disabled={sample.busy}
+            value=""
+            options={samples.map((s) => ({ value: s.id, label: `${s.id} — ${s.title}` }))}
+            onChange={(v) => void loadSample(v, step === "documents")}
+          />
+          {step === "documents" && (
+            <label className="flex cursor-pointer items-center gap-2 text-base text-[#3F3F3F]">
+              <input type="checkbox" checked={sample.recorded} onChange={(e) => setSample((s) => ({ ...s, recorded: e.target.checked }))} className="size-4 accent-[#1C1C1C]" />
+              Use recorded AI readings (no API calls) — for a slow or rate-limited AI
+            </label>
           )}
-        </div>
+          {sample.note && <p className="text-base text-[#3F3F3F]" role="status">{sample.note}</p>}
+        </DemoBox>
       )}
 
-      <nav aria-label="Application steps">
-        <ol className="flex flex-wrap gap-2 text-sm">
-          {STEPS.map((s, i) => {
-            const bad = attempted.has(s.key) && s.key !== "review" && errorsFor(s.key).length > 0;
-            return (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  onClick={() => goTo(s.key)}
-                  aria-current={s.key === step ? "step" : undefined}
-                  className={`rounded-full border px-3 py-1 ${s.key === step ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-                >
-                  {i + 1}. {s.label}
-                  {bad && <span className="sr-only"> (needs attention)</span>}
-                  {bad && <span aria-hidden> ⚠</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-
-      {step === "documents" && attempted.has("documents") && missingDocs.length > 0 && (
-        <p role="status" className="rounded-md border border-amber-600/50 bg-amber-500/10 p-2 text-sm">
-          ▲ Still to upload: {missingDocs.map((m) => SLOT_INFO[m.key.slice(4) as DocumentSlot].label).join(", ")}. You can carry on and decide on the Review step.
-        </p>
+      {step === "documents" && (
+        <section aria-label="Documents" className="grid gap-6">
+          <div className="grid gap-6 lg:grid-cols-2 lg:gap-x-[72px] lg:gap-y-10">{MAIN_SLOTS.map((s) => slotCard(s))}</div>
+          <div className="lg:w-[calc(50%-36px)]">{slotCard("msme_certificate")}</div>
+          <p className="text-base text-ink md:text-xl">
+            Documents marked with <span className="text-[#E53935]">*</span> are mandatory to upload.
+            {!values.entity_type && " The incorporation certificate is required for companies and LLPs."}
+          </p>
+          {docsError && (
+            <div role="alert">
+              <ErrorText>{docsError}</ErrorText>
+            </div>
+          )}
+          {dev && attempted.has("documents") && MAIN_SLOTS.some((s) => docRequired(s) && !docs[s]) && <p className="text-base text-soft">Dev mode: you can continue without the missing documents to test E5.</p>}
+        </section>
       )}
 
-      {stepErrorsShown.length > 0 && step !== "review" && (
-        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
-          ✖ {stepErrorsShown.length} thing{stepErrorsShown.length === 1 ? "" : "s"} to fix on this step before you continue.
-        </p>
-      )}
-
-      {step === "company" && (
+      {step === "details" && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Save typing: upload your documents first</CardTitle>
-              <CardDescription>Upload your GST certificate and a cancelled cheque — we read them and fill in the form. You check and confirm every value.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-2">
-              {slotCard("gst_certificate")}
-              {slotCard("cancelled_cheque")}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Company</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="md:col-span-2">{field("legal_name", text("legal_name", { autoComplete: "organization" }), { hint: "Exactly as on your GST certificate." })}</div>
+          {detailErrorsShown.length > 0 && (
+            <div role="alert">
+              <ErrorText>
+                {detailErrorsShown.length} thing{detailErrorsShown.length === 1 ? "" : "s"} to fix before you continue — marked below.
+              </ErrorText>
+            </div>
+          )}
+          <SectionCard title="Company details" id="sec-company">
+            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+              {field("legal_name", text("legal_name", { autoComplete: "organization" }), { hint: "Exactly as on your GST certificate.", className: "md:col-span-2" })}
               {field("trade_name", text("trade_name"))}
               {field(
                 "entity_type",
                 <SelectInput name="entity_type" value={values.entity_type ?? ""} onChange={(v) => set("entity_type", v)} invalid={!!issueFor("entity_type").error} placeholder="Choose…" options={ENTITY_TYPES.map((t) => ({ value: t, label: ENTITY_LABELS[t as EntityType] }))} />,
               )}
-              {(required.has("cin_or_llpin") || values.cin_or_llpin) && field("cin_or_llpin", text("cin_or_llpin", { placeholder: values.entity_type === "llp" ? "AAB-1234" : "U51909DL2016PTC301245" }), { hint: values.entity_type === "llp" ? "Your LLPIN, e.g. AAB-1234." : "21 characters, on your certificate of incorporation." })}
-              <div className="md:col-span-2">{field("address_line", text("address_line", { autoComplete: "street-address" }))}</div>
+              {(required.has("cin_or_llpin") || values.cin_or_llpin) &&
+                field("cin_or_llpin", text("cin_or_llpin", { placeholder: values.entity_type === "llp" ? "AAB-1234" : "U51909DL2016PTC301245" }), { hint: values.entity_type === "llp" ? "Your LLPIN, e.g. AAB-1234." : "21 characters, on your certificate of incorporation.", className: "md:col-span-2" })}
+              {field("address_line", text("address_line", { autoComplete: "street-address" }), { className: "md:col-span-2" })}
               {field(
                 "pincode",
                 <PincodeInput
@@ -441,91 +517,62 @@ export function ApplicationWizard({
                 "state",
                 <SelectInput name="state" value={findState(values.state)?.name ?? values.state ?? ""} onChange={(v) => set("state", v)} invalid={!!issueFor("state").error} placeholder="Choose your state…" options={STATES.map((s) => ({ value: s.name, label: s.name }))} />,
               )}
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Contact details" id="sec-contact">
+            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
               {field("contact_name", text("contact_name", { autoComplete: "name" }))}
               {field("contact_email", text("contact_email", { type: "email", inputMode: "email", autoComplete: "email" }), { hint: "Use your company email address if you have one." })}
               {field("contact_phone", <PhoneInput name="contact_phone" value={values.contact_phone ?? ""} onChange={(v) => set("contact_phone", v)} invalid={!!issueFor("contact_phone").error} />)}
               {field("website", text("website", { type: "url", inputMode: "url", placeholder: "https://" }))}
-              {field("expected_annual_spend_inr", text("expected_annual_spend_inr", { inputMode: "numeric", placeholder: "e.g. 2500000" }), { hint: inrInWords(values.expected_annual_spend_inr) ?? "Roughly how much business you expect with us per year." })}
               {field("category", <>{text("category", { list: "categories" })}<datalist id="categories">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist></>)}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>MSME (Udyam) — optional</CardTitle>
-              <CardDescription>If you&apos;re registered as a micro, small or medium enterprise, add your Udyam number and upload the Udyam certificate on the Documents step. Verified micro and small enterprises are paid on MSME terms.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              {field("udyam_number", text("udyam_number", { placeholder: "UDYAM-MH-26-0012345" }))}
+              {field("expected_annual_spend_inr", text("expected_annual_spend_inr", { inputMode: "numeric", placeholder: "e.g. 2500000" }), { hint: inrInWords(values.expected_annual_spend_inr) ?? "Roughly how much business you expect with us per year." })}
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Tax registration" id="sec-tax">
+            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+              {field("gstin", <GstinInput name="gstin" value={values.gstin ?? ""} onChange={(v) => set("gstin", v)} invalid={!!issueFor("gstin").error} />)}
+              {field("pan", <PanInput name="pan" value={values.pan ?? ""} onChange={(v) => set("pan", v)} invalid={!!issueFor("pan").error} />, { source: panFromGstin ? "GSTIN (characters 3–12)" : undefined })}
+              {field("udyam_number", text("udyam_number", { placeholder: "UDYAM-MH-26-0012345" }), { hint: "Only if you are registered as a micro, small or medium enterprise." })}
               {field(
                 "msme_class_claimed",
                 <SelectInput name="msme_class_claimed" value={values.msme_class_claimed ?? ""} onChange={(v) => set("msme_class_claimed", v)} invalid={!!issueFor("msme_class_claimed").error} placeholder="Not an MSME / not sure" options={[{ value: "micro", label: "Micro" }, { value: "small", label: "Small" }, { value: "medium", label: "Medium" }]} />,
               )}
-            </CardContent>
-          </Card>
-        </>
-      )}
-
-      {step === "tax" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tax registration</CardTitle>
-            <CardDescription>Your GSTIN is 15 characters. We show it in groups (state – PAN – entity, Z, check) to make typos easy to spot.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
-            {field("gstin", <GstinInput name="gstin" value={values.gstin ?? ""} onChange={(v) => set("gstin", v)} invalid={!!issueFor("gstin").error} />)}
-            {field("pan", <PanInput name="pan" value={values.pan ?? ""} onChange={(v) => set("pan", v)} invalid={!!issueFor("pan").error} />, {
-              source: panFromGstin ? "GSTIN (characters 3–12)" : undefined,
-            })}
-          </CardContent>
-        </Card>
-      )}
-
-      {step === "bank" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Bank account</CardTitle>
-            <CardDescription>Where we&apos;ll pay you. The account must be in your company&apos;s name. We store the number encrypted and only ever show the last 4 digits.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
-            <div className="md:col-span-2">{field("bank.holder_name", text("bank.holder_name"), { hint: "As printed on your cheque." })}</div>
-            {field(
-              "bank.ifsc",
-              <IfscInput
-                name="bank.ifsc"
-                value={values["bank.ifsc"] ?? ""}
-                onChange={(v) => set("bank.ifsc", v)}
-                invalid={!!issueFor("bank.ifsc").error}
-                confirmed={!!ifscConfirmed && ifscConfirmed === sanitizeId(values["bank.ifsc"])}
-                onConfirm={(yes) => setIfscConfirmed(yes ? sanitizeId(values["bank.ifsc"]) : null)}
-                chequeBank={cheque.bank}
-                onFound={setIfscFound}
-              />,
-            )}
-            <div className="md:col-span-2" onBlurCapture={() => setTouched((t) => new Set(t).add("bank.account_number"))}>
-              <AccountInputs
-                number={account.number}
-                confirm={account.confirm}
-                onNumber={(v) => setAccount((a) => ({ ...a, number: v }))}
-                onConfirm={(v) => setAccount((a) => ({ ...a, confirm: v }))}
-                savedLast4={savedLast4}
-                issue={issueFor("bank.account_number")}
-                chequeLast4={cheque.last4}
-              />
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </SectionCard>
 
-      {step === "documents" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Documents</CardTitle>
-            <CardDescription>
-              Required for a {values.entity_type ? ENTITY_LABELS[values.entity_type as EntityType]?.toLowerCase() : "business"}: {[...requiredDocs].map((s) => SLOT_INFO[s as DocumentSlot].label).join(", ")}. A clear phone photo is fine — we check it as soon as you choose it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-2">{DOCUMENT_SLOTS.map((s) => slotCard(s))}</CardContent>
-        </Card>
+          <SectionCard title="Bank details" id="sec-bank" description="Where we’ll pay you. The account must be in your company’s name. We store the number encrypted and only ever show the last 4 digits.">
+            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+              {field("bank.holder_name", text("bank.holder_name"), { hint: "As printed on your cheque.", className: "md:col-span-2" })}
+              {field(
+                "bank.ifsc",
+                <IfscInput
+                  name="bank.ifsc"
+                  value={values["bank.ifsc"] ?? ""}
+                  onChange={(v) => set("bank.ifsc", v)}
+                  invalid={!!issueFor("bank.ifsc").error}
+                  confirmed={!!ifscConfirmed && ifscConfirmed === sanitizeId(values["bank.ifsc"])}
+                  onConfirm={(yes) => setIfscConfirmed(yes ? sanitizeId(values["bank.ifsc"]) : null)}
+                  chequeBank={cheque.bank}
+                  onFound={setIfscFound}
+                />,
+              )}
+              <div className="md:col-span-2" onBlurCapture={() => setTouched((t) => new Set(t).add("bank.account_number"))}>
+                <AccountInputs
+                  number={account.number}
+                  confirm={account.confirm}
+                  onNumber={(v) => setAccount((a) => ({ ...a, number: v }))}
+                  onConfirm={(v) => setAccount((a) => ({ ...a, confirm: v }))}
+                  savedLast4={savedLast4}
+                  issue={issueFor("bank.account_number")}
+                  chequeLast4={cheque.last4}
+                />
+              </div>
+            </div>
+          </SectionCard>
+        </>
       )}
 
       {step === "review" && (
@@ -534,58 +581,55 @@ export function ApplicationWizard({
           savedLast4={savedLast4}
           docs={docs}
           requiredDocs={requiredDocs}
-          problems={errorsFor("review")}
-          onEdit={(key) => goTo(key.startsWith("doc:") ? "documents" : stepOfField(key), key)}
+          problems={detailErrors()}
+          submitError={submitError}
+          dev={dev}
+          acceptMissing={acceptMissing}
+          onAcceptMissing={setAcceptMissing}
+          missingDocs={missingDocs}
+          onEdit={(key) => (key.startsWith("doc:") ? goTo("documents", key) : goTo("details", key))}
         />
       )}
 
-      {step === "review" && missingDocs.length > 0 && (
-        <div className="grid gap-2 rounded-md border border-amber-600/50 bg-amber-500/10 p-3 text-sm">
-          <p>▲ Required document{missingDocs.length === 1 ? "" : "s"} not uploaded yet: {missingDocs.map((m) => SLOT_INFO[m.key.slice(4) as DocumentSlot].label).join(", ")}.</p>
-          <p className="text-muted-foreground">Best is to upload {missingDocs.length === 1 ? "it" : "them"} now. If you don&apos;t have {missingDocs.length === 1 ? "it" : "them"} to hand, you can still submit — we&apos;ll check everything else and ask you for {missingDocs.length === 1 ? "it" : "them"} in your fix list.</p>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={acceptMissing} onChange={(e) => setAcceptMissing(e.target.checked)} />
-            Submit without {missingDocs.length === 1 ? "it" : "them"} — I&apos;ll upload {missingDocs.length === 1 ? "it" : "them"} when you ask
-          </label>
-        </div>
-      )}
+      <BottomBar
+        stepIndex={idx}
+        onBack={idx > 0 ? () => goTo(W_STEPS[idx - 1].key) : undefined}
+        primary={
+          step === "review"
+            ? { label: submitProgress !== null ? "Submitting…" : busySlots.size ? "Waiting for uploads…" : "Submit", onClick: () => void submit(), disabled: submitProgress !== null || busySlots.size > 0 }
+            : { label: "Next", onClick: () => void (step === "documents" ? nextFromDocuments() : nextFromDetails()), disabled: checkingDocs }
+        }
+      />
 
-      {submitError && (
-        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          <p className="text-destructive">✖ {submitError.message}</p>
-          {submitError.issues.length > 0 && (
-            <ul className="mt-1 list-disc pl-5">
-              {submitError.issues.map((i) => (
-                <li key={i.key}>
-                  {i.error}{" "}
-                  <button type="button" className="underline" onClick={() => goTo(i.key.startsWith("doc:") ? "documents" : stepOfField(i.key), i.key)}>
-                    Fix
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      <WorkingModal open={checkingDocs} image="/brand/robot-reading.webp" title="I am" green="checking" after="your documents" text="This may take a few seconds, stay tuned…" />
+      <WorkingModal open={submitProgress !== null} image="/brand/robot-handoff.webp" title="Submitting your" green="application" text="This may take a few seconds, stay tuned…" progress={submitProgress} />
+    </div>
+  );
+}
 
-      <div className="flex flex-wrap items-center gap-3">
-        {idx > 0 && (
-          <Button type="button" variant="outline" onClick={() => goTo(STEPS[idx - 1].key)}>
-            ← Back
-          </Button>
+/** Fixed bottom bar: the segmented progress line, then Back / Next. */
+function BottomBar({ stepIndex, onBack, primary }: { stepIndex: number; onBack?: () => void; primary: { label: string; onClick: () => void; disabled?: boolean } }) {
+  useBottomBarSpace(112);
+  const segments = W_STEPS.length + 1; // the last segment is "submitted"
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-white">
+      <div className="flex gap-3" aria-hidden>
+        {Array.from({ length: segments }, (_, i) => (
+          <span key={i} className={cn("h-3 flex-1", i <= stepIndex ? "bg-brand" : "bg-track")} />
+        ))}
+      </div>
+      <p className="sr-only">
+        Step {stepIndex + 1} of {W_STEPS.length}: {W_STEPS[stepIndex].label}
+      </p>
+      <div className="mx-auto flex max-w-[1776px] items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
+        {onBack && (
+          <button type="button" onClick={onBack} className={btn("outline", "lg", "h-14 w-36 border-[#9A9A9A] text-lg md:h-16 md:w-44 md:text-xl")}>
+            Back
+          </button>
         )}
-        {step !== "review" ? (
-          <Button type="button" onClick={next}>
-            Next: {STEPS[idx + 1].label} →
-          </Button>
-        ) : (
-          <>
-            <Button type="button" onClick={() => void submit()} disabled={submitting || busySlots.size > 0}>
-              {submitting ? "Submitting…" : busySlots.size ? "Waiting for uploads…" : "Submit application"}
-            </Button>
-            <span className="text-sm text-muted-foreground">Automated checks usually take under a minute.</span>
-          </>
-        )}
+        <button type="button" onClick={primary.onClick} disabled={primary.disabled} className={btn("dark", "lg", "h-14 min-w-44 text-lg md:h-16 md:min-w-[290px] md:text-xl")}>
+          {primary.label}
+        </button>
       </div>
     </div>
   );
@@ -597,6 +641,11 @@ function ReviewStep({
   docs,
   requiredDocs,
   problems,
+  submitError,
+  dev,
+  acceptMissing,
+  onAcceptMissing,
+  missingDocs,
   onEdit,
 }: {
   values: WizardValues;
@@ -604,62 +653,131 @@ function ReviewStep({
   docs: Partial<Record<DocumentSlot, DocState>>;
   requiredDocs: Set<string>;
   problems: { key: string; error: string }[];
+  submitError: { message: string; issues: { key: string; error: string }[] } | null;
+  dev: boolean;
+  acceptMissing: boolean;
+  onAcceptMissing: (v: boolean) => void;
+  missingDocs: { key: string; error: string }[];
   onEdit: (key: string) => void;
 }) {
   const bad = new Map(problems.map((p) => [p.key, p.error]));
+  const [viewError, setViewError] = useState<string | null>(null);
   const show = (key: FieldKey) => {
-    if (key === "bank.account_number") return savedLast4 ? `•••• ${savedLast4}` : "";
-    if (key === "entity_type") return values.entity_type ? ENTITY_LABELS[values.entity_type as EntityType] : "";
-    return values[key] ?? "";
+    const v = values[key] ?? "";
+    if (key === "bank.account_number") return savedLast4 ? `XXXX XXXX ${savedLast4}` : "";
+    if (key === "entity_type") return v ? ENTITY_LABELS[v as EntityType] : "";
+    if (key === "gstin") return v ? formatGstinForDisplay(v) : "";
+    if (key === "msme_class_claimed") return v ? v[0].toUpperCase() + v.slice(1) : "";
+    if (key === "expected_annual_spend_inr") return inrInWords(v) ?? v;
+    if (key === "contact_phone") return v ? `+91 ${v}` : "";
+    return v;
   };
+  async function view(id: string) {
+    setViewError(null);
+    const w = window.open("about:blank", "_blank");
+    const r = await viewDocumentAction(id);
+    if (r.ok && w) w.location.href = r.url;
+    else {
+      w?.close();
+      setViewError(r.ok ? "Your browser blocked the new tab. Allow pop-ups for this site and try again." : r.error);
+    }
+  }
+  const mono = (k: FieldKey) => ["gstin", "pan", "bank.ifsc", "cin_or_llpin", "udyam_number", "bank.account_number"].includes(k);
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Review &amp; submit</CardTitle>
-        <CardDescription>Check everything once. Use Edit to change anything.</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-6">
-        {problems.length > 0 && (
-          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
-            ✖ {problems.length} thing{problems.length === 1 ? "" : "s"} to fix before you can submit — marked below.
-          </p>
-        )}
-        {STEPS.filter((s) => s.fields.length).map((s) => (
+    <div className="grid gap-14 md:px-[76px]">
+      {submitError && (
+        <div role="alert" className="grid gap-2">
+          <ErrorText>{submitError.message}</ErrorText>
+          {submitError.issues.length > 0 && (
+            <ul className="grid gap-1 pl-6 text-sm md:text-base">
+              {submitError.issues.map((i) => (
+                <li key={i.key} className="flex flex-wrap gap-x-3">
+                  <span className="text-ink">{i.error}</span>
+                  <TextButton onClick={() => onEdit(i.key)}>{i.key.startsWith("doc:") ? "Upload" : "Fix"}</TextButton>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {SECTIONS.map((s) => {
+        const keys = s.fields.filter((k) => show(k) || bad.has(k));
+        if (!keys.length) return null;
+        return (
           <section key={s.key} aria-labelledby={`rev-${s.key}`}>
-            <h3 id={`rev-${s.key}`} className="mb-2 font-medium">{s.label}</h3>
-            <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[12rem_1fr_auto]">
-              {(s.fields as readonly FieldKey[]).filter((k) => show(k) || bad.has(k)).map((k) => (
+            <SectionHeading id={`rev-${s.key}`}>{s.title.replace("registration", "details")}</SectionHeading>
+            <dl className="mt-8 grid gap-x-6 gap-y-5 text-base md:grid-cols-[minmax(0,490px)_minmax(0,1fr)_auto] md:text-xl">
+              {keys.map((k) => (
                 <div key={k} className="contents">
-                  <dt className="text-muted-foreground">{FIELD_LABELS[k]}</dt>
-                  <dd className={`break-words ${["gstin", "pan", "bank.ifsc", "cin_or_llpin"].includes(k) ? "font-mono" : ""}`}>
-                    {show(k) || <span className="text-muted-foreground">—</span>}
-                    {bad.has(k) && <span className="block text-destructive">✖ {bad.get(k)}</span>}
+                  <dt className="text-soft">{FIELD_LABELS[k]}</dt>
+                  <dd className={cn("min-w-0 break-words text-ink", mono(k) && "tracking-wider")}>
+                    {show(k) || <span className="text-soft">—</span>}
+                    {bad.has(k) && (
+                      <span className="mt-1 block text-sm md:text-base">
+                        <ErrorText>{bad.get(k)}</ErrorText>
+                      </span>
+                    )}
                   </dd>
-                  <dd>
-                    <button type="button" className="text-sm underline" onClick={() => onEdit(k)}>
+                  <dd className="mb-3 md:mb-0 md:pl-20">
+                    <TextButton onClick={() => onEdit(k)}>
                       Edit<span className="sr-only"> {FIELD_LABELS[k]}</span>
-                    </button>
+                    </TextButton>
                   </dd>
                 </div>
               ))}
             </dl>
           </section>
-        ))}
-        <section aria-labelledby="rev-docs">
-          <h3 id="rev-docs" className="mb-2 font-medium">Documents</h3>
-          <ul className="grid gap-1 text-sm">
-            {DOCUMENT_SLOTS.filter((s) => docs[s] || requiredDocs.has(s)).map((s) => (
-              <li key={s} className="flex flex-wrap gap-2">
-                <span className="w-56 text-muted-foreground">{SLOT_INFO[s].label}</span>
-                {docs[s] ? <span className="break-all">✔ {docs[s]!.fileName}{!docs[s]!.quality.ok && <span className="text-amber-700 dark:text-amber-400"> · may be hard to read</span>}{docs[s]!.warning && <span className="text-amber-700 dark:text-amber-400"> · {docs[s]!.warning}</span>}</span> : <span className="text-destructive">✖ Missing</span>}
-                <button type="button" className="underline" onClick={() => onEdit(`doc:${s}`)}>
-                  {docs[s] ? "Replace" : "Upload"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </CardContent>
-    </Card>
+        );
+      })}
+
+      <section aria-labelledby="rev-docs">
+        <SectionHeading id="rev-docs">Uploaded documents</SectionHeading>
+        <ul className="mt-8 grid gap-5 text-base md:text-xl">
+          {(["gst_certificate", "pan_card", "cancelled_cheque", "incorporation_certificate", "msme_certificate", "other"] as DocumentSlot[])
+            .filter((s) => docs[s] || requiredDocs.has(s))
+            .map((s) => {
+              const d = docs[s];
+              return (
+                <li key={s} className="grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,450px)_minmax(0,1fr)_auto] md:items-center">
+                  <span className="text-soft">{SLOT_CARD[s].title}</span>
+                  {d ? (
+                    <span className="flex min-w-0 items-center gap-2 text-ink">
+                      <FileTypeIcon name={d.fileName} />
+                      <span className="truncate">{d.fileName}</span>
+                    </span>
+                  ) : (
+                    <span className="text-[#C62828]">Not uploaded</span>
+                  )}
+                  <span className="flex gap-6 md:pl-10">
+                    {d && (
+                      <TextButton onClick={() => void view(d.id)} className="inline-flex items-center gap-1.5">
+                        <Eye aria-hidden className="size-5" strokeWidth={1.75} /> View<span className="sr-only"> {SLOT_CARD[s].title}</span>
+                      </TextButton>
+                    )}
+                    <TextButton onClick={() => onEdit(`doc:${s}`)}>{d ? "Replace" : "Upload"}<span className="sr-only"> {SLOT_CARD[s].title}</span></TextButton>
+                  </span>
+                  {d && (!d.quality.ok || d.warning) && (
+                    <span className="text-sm md:col-span-3 md:text-base">
+                      <WarnText>{d.warning ?? "This photo may be hard to read. You can still submit it."}</WarnText>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+        </ul>
+        {viewError && (
+          <div className="mt-4" role="alert">
+            <ErrorText>{viewError}</ErrorText>
+          </div>
+        )}
+        {missingDocs.length > 0 && dev && (
+          <label className="mt-6 flex cursor-pointer items-center gap-3 text-base text-ink md:text-lg">
+            <input type="checkbox" checked={acceptMissing} onChange={(e) => onAcceptMissing(e.target.checked)} className="size-5 accent-[#2B7000]" />
+            Dev mode: submit without {missingDocs.length === 1 ? "it" : "them"} — the checks will ask for {missingDocs.length === 1 ? "it" : "them"} (E5)
+          </label>
+        )}
+      </section>
+    </div>
   );
 }

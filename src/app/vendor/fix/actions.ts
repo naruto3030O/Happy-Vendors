@@ -7,7 +7,9 @@ import { runPipeline } from "@/lib/pipeline/orchestrator";
 import { LockedItemError } from "@/lib/submissions/resubmit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DraftError } from "@/lib/vendor/draft";
-import { stageFixUpload, submitFixes, type FixSubmission } from "@/lib/vendor/fix";
+import { getFixView, stageFixUpload, submitFixes, type FixSubmission } from "@/lib/vendor/fix";
+import { fixtureFiles, uploadFixtureFile } from "@/lib/vendor/demo-fixtures";
+import { getAppSettings } from "@/lib/config/settings-cache";
 import type { DocumentSlot } from "@/lib/vendor/form";
 import { UploadRejected } from "@/lib/vendor/uploads";
 
@@ -53,4 +55,29 @@ export async function submitFixesAction(input: FixSubmission): Promise<{ ok: tru
     });
   }
   return { ok: true };
+}
+
+/**
+ * Demo mode only: stage the test case's corrected documents (fixtures/<case>/resubmit) for the
+ * slots on the fix list, as if the supplier had uploaded them here (E5 resubmission).
+ */
+export async function stageSampleFixesAction(fixtureId: string) {
+  const me = await requireRole(["vendor"], "/vendor/fix");
+  if (!(await getAppSettings()).demo_mode) return { ok: false as const, error: "Test cases are only available in demo mode." };
+  const files = fixtureFiles(String(fixtureId), "resubmit");
+  if (!files?.length) return { ok: false as const, error: "This test case has no corrected documents." };
+  const db = createAdminClient();
+  try {
+    const { rules } = await loadActiveRules(db);
+    const view = await getFixView(db, me.id);
+    if (!view) return { ok: false as const, error: "There's nothing to fix right now." };
+    const staged = [];
+    for (const f of files.filter((x) => view.allowedSlots.includes(x.slot))) {
+      const path = await uploadFixtureFile(db, me.id, view.submissionId, f);
+      staged.push(await stageFixUpload(db, me.id, rules, { slot: f.slot, path }));
+    }
+    return { ok: true as const, staged };
+  } catch (e) {
+    return failure(e, "We couldn't load the test case's corrected documents.");
+  }
 }
