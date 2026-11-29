@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth/session";
-import Image from "next/image";
+import { HeroArt, HeroLayout } from "@/components/hv/hero-art";
 import { btn, PageTitle } from "@/components/hv/ui";
 import { finishWelcomeAction } from "../staff/actions";
 
@@ -44,7 +44,7 @@ export default async function WelcomePage() {
   const c = COPY[me.role as keyof typeof COPY];
   const first = (me.fullName ?? "").trim().split(/\s+/)[0];
   return (
-    <div className="grid items-start gap-12 lg:grid-cols-[1.3fr_1fr] lg:gap-20">
+    <HeroLayout art={<HeroArt src={`/brand/${c.image.file}`} width={c.image.w} height={c.image.h} />}>
       <div className="grid gap-10">
         <PageTitle green={first ? `${first}!` : "aboard!"} sub={c.title}>
           Welcome{first ? "," : ""}
@@ -62,7 +62,6 @@ export default async function WelcomePage() {
           <button type="submit" className={btn("dark", "lg", "h-14 min-w-56 text-lg")}>Get started</button>
         </form>
       </div>
-      <Image src={`/brand/${c.image.file}`} alt="" width={c.image.w} height={c.image.h} priority className="hidden h-auto w-full max-w-[560px] lg:block" />
-    </div>
+    </HeroLayout>
   );
 }

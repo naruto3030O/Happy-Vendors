@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { HeroArt } from "@/components/hv/hero-art";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { lookupInvite } from "@/lib/invites/service";
@@ -29,7 +29,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
   const error = typeof sp.error === "string" ? sp.error : null;
 
   return (
-    <AuthPage logoHref="/" aside={<Image src="/brand/robot-handoff.webp" alt="" width={899} height={1000} className="h-auto w-full max-w-[560px]" priority />}>
+    <AuthPage logoHref="/" aside={<HeroArt src="/brand/robot-handoff.webp" width={899} height={1000} />}>
       <PageTitle green="invited" sub={invite ? <><span className="font-medium">{invite.requesterName}</span> invited <span className="font-medium">{invite.companyName}</span> to supply <span className="font-medium">{invite.category}</span>, needed by <span className="font-medium">{fmt(invite.neededBy)}</span>.</> : undefined}>
         You&apos;re
       </PageTitle>

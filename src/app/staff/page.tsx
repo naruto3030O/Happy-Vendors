@@ -5,7 +5,7 @@ import { authBanner, Banner } from "@/components/auth/banners";
 import { StaffForm } from "@/components/auth/staff-form";
 import { AuthPage } from "@/components/hv/auth-page";
 import { DemoAccounts } from "@/components/hv/demo-accounts";
-import Image from "next/image";
+import { HeroArt } from "@/components/hv/hero-art";
 import { PageTitle, TextLink } from "@/components/hv/ui";
 
 export const metadata: Metadata = { title: "Staff sign-in · Happy Vendors" };
@@ -19,7 +19,7 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/staff">)
   const banner = authBanner({ signed_out: str("signed_out"), error: str("error") }, "staff", settings.session_policy.idle_timeout_minutes);
 
   return (
-    <AuthPage aside={<Image src="/brand/staff-desk.webp" alt="" width={968} height={1000} priority className="h-auto w-full max-w-[600px]" />}>
+    <AuthPage aside={<HeroArt src="/brand/staff-desk.webp" width={968} height={1000} />}>
       <PageTitle green="sign in" sub="For Happy Vendors employees: requesters, reviewers and administrators. Accounts are created by invitation from an administrator.">
         Staff
       </PageTitle>
