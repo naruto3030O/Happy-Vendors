@@ -18,11 +18,18 @@ export function HeaderRule() {
   return <div aria-hidden className="border-b border-dotted border-[#9A9A9A]" />;
 }
 
+/**
+ * Pinned to the bottom of the window (like the Dev Mode switch, which sits on the same line), so it
+ * never jumps when content above it grows. An in-flow spacer of the same height keeps the last
+ * content from hiding behind it.
+ */
 export function SiteFooter({ staffHref = "/staff", helpHref = "/vendor/help" }: { staffHref?: string; helpHref?: string }) {
   return (
-    <footer className="px-4 pt-10 pb-24 text-center text-sm text-soft md:pb-10 md:text-lg">
-      <span className="mr-6 inline-block">© 2026 Happy Vendors</span>
-      <nav aria-label="Footer" className="inline-flex flex-wrap justify-center gap-x-1">
+    <>
+      <div aria-hidden className="h-[104px] shrink-0 md:h-[88px]" />
+      <footer className="fixed inset-x-0 bottom-0 z-20 flex h-[88px] flex-wrap content-center items-center gap-x-6 gap-y-1 border-t border-[#EFEFEF] bg-white/95 pr-[190px] pl-4 text-sm text-soft backdrop-blur-sm md:justify-center md:px-[200px] md:text-lg">
+      <span className="inline-block">© 2026 Happy Vendors</span>
+      <nav aria-label="Footer" className="inline-flex flex-wrap gap-x-1">
         <Link href="/privacy" className="hover:text-ink hover:underline">Privacy</Link>
         <span aria-hidden>·</span>
         <Link href="/terms" className="hover:text-ink hover:underline">Terms</Link>
@@ -31,7 +38,8 @@ export function SiteFooter({ staffHref = "/staff", helpHref = "/vendor/help" }: 
         <span aria-hidden>·</span>
         <Link href={staffHref} className="hover:text-ink hover:underline">Staff sign in</Link>
       </nav>
-    </footer>
+      </footer>
+    </>
   );
 }
 

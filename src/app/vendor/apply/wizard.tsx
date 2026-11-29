@@ -111,7 +111,7 @@ export function ApplicationWizard({
   const [save, setSave] = useState<SaveState>(draft.savedAt ? { kind: "saved", at: draft.savedAt } : { kind: "idle" });
   const [busySlots, setBusySlots] = useState<Set<DocumentSlot>>(new Set());
   const [reading, setReading] = useState<Set<DocumentSlot>>(new Set());
-  const [checkingDocs, setCheckingDocs] = useState(false);
+  const [checkProgress, setCheckProgress] = useState<number | null>(null);
   const [docsError, setDocsError] = useState<string | null>(null);
   const [submitProgress, setSubmitProgress] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<{ message: string; issues: { key: string; error: string }[] } | null>(null);
@@ -309,10 +309,23 @@ export function ApplicationWizard({
     }
     setDocsError(null);
     if (readPromises.current.size) {
-      setCheckingDocs(true);
+      // The bar moves as each document's reading finishes, easing toward the next step meanwhile.
+      const pending = [...readPromises.current.values()];
+      let done = 0;
+      const cap = () => 10 + (85 * Math.min(pending.length, done + 0.85)) / pending.length;
+      setCheckProgress(8);
+      const tick = setInterval(() => setCheckProgress((p) => (p === null ? p : p + (cap() - p) * 0.15)), 250);
+      for (const pr of pending)
+        void pr.finally(() => {
+          done++;
+          setCheckProgress((p) => (p === null ? p : Math.max(p, 10 + (85 * done) / pending.length)));
+        });
       // Wait for every reading, and show the screen long enough to read (never a flash).
-      await Promise.all([Promise.allSettled([...readPromises.current.values()]), new Promise((r) => setTimeout(r, 900))]);
-      setCheckingDocs(false);
+      await Promise.all([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 900))]);
+      clearInterval(tick);
+      setCheckProgress(100);
+      await new Promise((r) => setTimeout(r, 400));
+      setCheckProgress(null);
     }
     goTo("details");
   }
@@ -597,11 +610,11 @@ export function ApplicationWizard({
         primary={
           step === "review"
             ? { label: submitProgress !== null ? "Submitting…" : busySlots.size ? "Waiting for uploads…" : "Submit", onClick: () => void submit(), disabled: submitProgress !== null || busySlots.size > 0 }
-            : { label: "Next", onClick: () => void (step === "documents" ? nextFromDocuments() : nextFromDetails()), disabled: checkingDocs }
+            : { label: "Next", onClick: () => void (step === "documents" ? nextFromDocuments() : nextFromDetails()), disabled: checkProgress !== null }
         }
       />
 
-      <WorkingModal open={checkingDocs} image="/brand/robot-reading.webp" title="I am" green="checking" after="your documents" text="This may take a few seconds, stay tuned…" />
+      <WorkingModal open={checkProgress !== null} image="/brand/robot-reading.webp" title="I am" green="checking" after="your documents" text="This may take a few seconds, stay tuned…" progress={checkProgress} />
       <WorkingModal open={submitProgress !== null} image="/brand/robot-handoff.webp" title="Submitting your" green="application" text="This may take a few seconds, stay tuned…" progress={submitProgress} />
     </div>
   );
