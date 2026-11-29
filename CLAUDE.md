@@ -748,12 +748,10 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - Test-case buttons on the requester's invite form: an urgent MSME supplier (E16), and a ₹80 lakh spend that needs an admin.
     - The SLA "55 % / 85 % / breach" buttons on a case (E15).
     - Demo links (staff invites, password resets, vendor invites) are shown in the gradient whenever admin demo mode is on, because without email the flow can't continue otherwise.
-63. **Illustration placeholders.** Dashed boxes (`ImageSlot`) mark where the designer's illustrations go:
-    - `staff-desk.webp` (staff sign-in)
-    - `welcome-requester.webp`, `welcome-reviewer.webp`, `welcome-admin.webp`
-    - `all-caught-up.webp` (empty review queue)
-
-    Drop the files into `public/brand/` and swap each `ImageSlot` for an `<Image>`.
+63. **Illustrations.**
+    - The designer's 3D illustrations live in `public/brand/`, cropped and saved as WebP, at most 1000 px.
+    - In use: the landing carousel; `empty-box`; `staff-desk` (staff sign-in); `welcome-requester`, `welcome-reviewer`, `welcome-admin`; `all-caught-up` (empty review queue).
+    - For a new one, place an `ImageSlot` (a dashed box with a description) and ask the designer for it.
 
 ---
 

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { SlaCountdown } from "@/components/review/sla-countdown";
 import { OutcomeTiles, Panel, PendingAgeingPanel, Stat } from "@/components/dashboard/widgets";
-import { ImageSlot } from "@/components/hv/image-slot";
+import Image from "next/image";
 import { btn, PageTitle, SectionHeading, TextLink } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
 
@@ -97,7 +97,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
             <p className="text-base text-soft md:text-lg">Nothing matches these filters. <TextLink href="/reviewer">Show all cases</TextLink></p>
           ) : (
             <div className="grid items-center gap-8 md:grid-cols-[320px_1fr]">
-              <ImageSlot file="all-caught-up.webp" description="The robot relaxing with a cup of tea next to an empty in-tray — “all caught up”." className="aspect-square w-full max-w-[320px]" />
+              <Image src="/brand/all-caught-up.webp" alt="" width={1000} height={853} className="h-auto w-full max-w-[320px]" />
               <div>
                 <p className="text-2xl font-semibold text-ink md:text-3xl">All caught up</p>
                 <p className="mt-2 text-base text-soft md:text-lg">No application needs a person right now. New cases appear here by themselves.</p>
