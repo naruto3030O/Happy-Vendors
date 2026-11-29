@@ -288,10 +288,7 @@ export function PendingAgeingPanel({ items, buckets, expiryDays = 14 }: { items:
   const max = Math.max(1, ...Object.values(buckets));
   if (!items.length && Object.values(buckets).every((n) => !n)) {
     return (
-      <div className="grid gap-1 py-2">
-        <p className="text-base text-ink md:text-lg">No vendor is waiting to fix anything.</p>
-        <p className="text-sm text-soft">When a check asks a vendor for a fix, they appear here with how long they’ve been waiting. Applications expire after {expiryDays} days without a response.</p>
-      </div>
+      <p className="text-lg text-ink/90 md:text-xl">No vendor is waiting to fix anything right now.</p>
     );
   }
   return (

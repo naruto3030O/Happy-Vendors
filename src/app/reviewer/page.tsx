@@ -8,18 +8,18 @@ import { createClient } from "@/lib/supabase/server";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { SlaCountdown } from "@/components/review/sla-countdown";
 import { OutcomeTiles, PendingAgeingPanel, StatRow } from "@/components/dashboard/widgets";
-import { btn, PageTitle, SectionHeading, TextLink } from "@/components/hv/ui";
+import { btn, Lead, PageTitle, Section, TextLink } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
 import { QueueDropdowns } from "./queue-filters";
 
 const REC: Record<string, { label: string; tone: string; icon: typeof CircleCheck }> = {
   approve: { label: "Approve", tone: "text-link", icon: CircleCheck },
-  reject: { label: "Reject (needs your confirmation)", tone: "text-[#C62828]", icon: CircleAlert },
+  reject: { label: "Reject", tone: "text-[#C62828]", icon: CircleAlert },
   review: { label: "Your decision", tone: "text-ink", icon: UserRound },
   request_info: { label: "Ask the vendor", tone: "text-[#9A5B00]", icon: MessageCircleQuestion },
 };
 const TIER: Record<string, string> = { tier1: "Tier 1 · strategic", high: "High priority", standard: "Standard" };
-const COLS = "lg:grid-cols-[110px_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]";
+const COLS = "lg:grid-cols-[120px_minmax(0,2.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]";
 
 /**
  * Priority queue (Section 14 reviewer workspace): every open human case, highest trust-weighted
@@ -87,9 +87,9 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
 
         {rows.length === 0 ? (
           filtered ? (
-            <p className="py-6 text-base text-soft md:text-lg">
+            <Lead className="py-6">
               Nothing matches these filters. <TextLink href="/reviewer">Show all cases</TextLink>
-            </p>
+            </Lead>
           ) : (
             <div className="grid items-center gap-8 py-6 md:grid-cols-[minmax(0,360px)_1fr] md:gap-14">
               <Image src="/brand/all-caught-up.webp" alt="" width={1000} height={853} className="mx-auto h-auto w-full max-w-[300px]" />
@@ -100,8 +100,8 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
             </div>
           )
         ) : (
-          <div role="table" aria-label="Open cases" className="grid">
-            <div role="row" className={cn("hidden gap-x-8 px-2 pb-2 text-sm text-soft lg:grid", COLS)}>
+          <div role="table" aria-label="Open cases" className="grid gap-3">
+            <div role="row" className={cn("hidden gap-x-8 px-6 pb-2 text-sm text-soft lg:grid", COLS)}>
               <span role="columnheader">Priority</span>
               <span role="columnheader">Vendor</span>
               <span role="columnheader">AI suggestion</span>
@@ -113,11 +113,11 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
               const rec = REC[r.recommendation ?? ""];
               const RecIcon = rec?.icon;
               return (
-                <div role="row" key={r.runId} className={cn("relative grid items-center gap-x-8 gap-y-3 border-t border-dotted border-[#9A9A9A] px-2 py-5", COLS, r.sla === "breached" && "border-l-4 border-l-[#C62828] pl-4")}>
+                <div role="row" key={r.runId} className={cn("relative grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac py-4 pr-6 pl-6", COLS, r.sla === "breached" && "ring-2 ring-[#C62828]")}>
                   <div role="cell">
                     <details>
                       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                        <span className="text-2xl font-semibold text-ink tabular-nums">{r.effectivePriority}</span>
+                        <span className="text-[30px] leading-none font-semibold text-ink tabular-nums">{r.effectivePriority}</span>
                         <span className="ml-2 text-sm text-link underline underline-offset-4">why?</span>
                       </summary>
                       <ul className="mt-3 grid gap-1 text-sm text-ink lg:absolute lg:z-10 lg:mt-2 lg:w-[380px] lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
@@ -129,10 +129,10 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
                     </details>
                   </div>
                   <div role="cell" className="min-w-0">
-                    <p className="truncate text-base font-medium text-ink md:text-lg">{r.legalName}</p>
+                    <p className="text-lg font-medium text-ink">{r.legalName}</p>
                     <p className="text-sm text-soft">{TIER[r.tier]}</p>
                   </div>
-                  <p role="cell" className={cn("flex items-start gap-2 text-base", rec?.tone)}>
+                  <p role="cell" className={cn("flex items-center gap-2 text-base whitespace-nowrap", rec?.tone)}>
                     {RecIcon && <RecIcon aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />}
                     <span>AI suggests: {rec?.label ?? "—"}</span>
                   </p>
@@ -154,16 +154,12 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
         )}
       </section>
 
-      <div className="grid gap-12 lg:grid-cols-2">
-        <section aria-labelledby="wait-h" className="grid content-start gap-5">
-          <SectionHeading id="wait-h">Waiting on vendors</SectionHeading>
-          <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
-        </section>
-        <section aria-labelledby="out-h" className="grid content-start gap-5">
-          <SectionHeading id="out-h">Team outcomes · last {d.days} days</SectionHeading>
-          <OutcomeTiles counts={d.byOutcome} />
-        </section>
-      </div>
+      <Section title={`Team outcomes · last ${d.days} days`} id="outcomes">
+        <OutcomeTiles counts={d.byOutcome} />
+      </Section>
+      <Section title="Waiting on vendors" id="waiting">
+        <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
+      </Section>
     </div>
   );
 }
