@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SlaCountdown } from "@/components/review/sla-countdown";
 import { StatusText } from "@/components/hv/status-badge";
+import { DevOnly } from "@/components/hv/dev-mode";
 import { TextLink } from "@/components/hv/ui";
 import { formatGstinForDisplay } from "@/lib/validators";
 import { CaseWorkspace, type CaseData } from "./case-workspace";
@@ -115,7 +116,7 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
               <span>Version {sub!.version}</span>
               <span>Priority <span className="font-medium text-ink">{vendor.priority_score}</span> · {run.sla_tier === "tier1" ? "Tier 1" : run.sla_tier === "high" ? "High" : "Standard"}</span>
               <span>Owner: <span className="text-ink">{name(run.assigned_to)}</span></span>
-              <span>Rules v{run.config_version ?? "?"}</span>
+              <DevOnly><span>Rules v{run.config_version ?? "?"}</span></DevOnly>
             </p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-6 text-base md:text-lg">
