@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, RotateCcw } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions/auth";
-import { startNewDemoApplication } from "@/app/vendor/actions";
 import { cn } from "@/lib/utils";
 import { HeaderRule, Logo } from "./brand";
-import { useDevMode } from "./dev-mode";
 
 const NAV = [
   { href: "/vendor", label: "My application", match: (p: string) => p === "/vendor" || p.startsWith("/vendor/application") },
@@ -20,7 +18,7 @@ const NAV = [
  * Signed-in supplier header: logo, the three areas, and the profile pill (name + company) with
  * Sign out. The form steps (/vendor/apply, /vendor/fix) hide the nav to keep the vendor on task.
  */
-export function VendorHeader({ name, company, unread, canStartOver }: { name: string; company: string | null; unread: number; canStartOver: boolean }) {
+export function VendorHeader({ name, company, unread }: { name: string; company: string | null; unread: number }) {
   const path = usePathname();
   const focusMode = path.startsWith("/vendor/apply") || path.startsWith("/vendor/fix");
   return (
@@ -51,7 +49,7 @@ export function VendorHeader({ name, company, unread, canStartOver }: { name: st
             })}
           </nav>
         )}
-        <ProfileMenu name={name} company={company} canStartOver={canStartOver} />
+        <ProfileMenu name={name} company={company} />
       </div>
       {!focusMode && (
         <nav aria-label="Main (mobile)" className="flex gap-6 overflow-x-auto px-4 pb-3 md:hidden">
@@ -75,10 +73,9 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
 
-function ProfileMenu({ name, company, canStartOver }: { name: string; company: string | null; canStartOver: boolean }) {
+function ProfileMenu({ name, company }: { name: string; company: string | null }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const { on: dev } = useDevMode();
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -111,13 +108,6 @@ function ProfileMenu({ name, company, canStartOver }: { name: string; company: s
       {open && (
         <div role="menu" className="hv-fade-in absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
           <p className="px-4 py-2 text-sm text-soft sm:hidden">{name}{company ? ` · ${company}` : ""}</p>
-          {dev && canStartOver && (
-            <form action={startNewDemoApplication}>
-              <button role="menuitem" type="submit" className="flex w-full items-center gap-3 px-4 py-3 text-left text-base hover:bg-fill">
-                <RotateCcw aria-hidden className="size-5" strokeWidth={1.5} /> Start a new test application
-              </button>
-            </form>
-          )}
           <form action={signOut}>
             <button role="menuitem" type="submit" className="flex w-full items-center gap-3 px-4 py-3 text-left text-base hover:bg-fill">
               <LogOut aria-hidden className="size-5" strokeWidth={1.5} /> Sign out

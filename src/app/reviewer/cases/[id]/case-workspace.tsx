@@ -554,7 +554,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
             <Block title="Business need">
               {data.invite ? (
                 <div className="grid gap-2 text-base">
-                  <p>Requested by <strong>{data.invite.requester}</strong> for <strong>{data.invite.category}</strong>, needed by <strong>{data.invite.neededBy}</strong>.</p>
+                  <p>Requested by <strong>{data.invite.requester}</strong> for <strong>{data.invite.category}</strong>, needed by <strong>{plainText(data.invite.neededBy)}</strong>.</p>
                   <p className="text-soft">“{data.invite.reason}”</p>
                   {data.invite.urgent && <p className="text-[#9A5B00]">Urgent: “{data.invite.urgent}”</p>}
                   <p className="text-soft">Expected yearly spend ₹{data.invite.spend.toLocaleString("en-IN")} ({data.invite.spendStatus === "confirmed" ? "confirmed by an admin" : data.invite.spendStatus === "unverified" ? "waiting for an admin" : "no confirmation needed"}). The requester can’t review this vendor.</p>

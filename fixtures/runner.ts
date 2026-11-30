@@ -26,7 +26,10 @@ export type AiMode = "real" | "recorded";
 
 export type RunnerOptions = {
   db: Db;
+  /** The supplier account that submits the fixture (used when `ownerFor` isn't given). */
   ownerId: string;
+  /** One supplier account per fixture company (run:fixture), so fixtures never land on the demo supplier. */
+  ownerFor?: (fixtureId: string) => Promise<string>;
   reviewerId: string;
   ai: AiMode;
   ifscLookup?: (ifsc: string) => Promise<IfscLookup>;
@@ -239,6 +242,7 @@ export async function runFixture(fx: Fixture, opts: RunnerOptions, flags: { skip
   const removed = await resetFixtures(opts.db, groupOf(fx).map((x) => x.id));
   if (removed) opts.log?.(`Reset: removed ${removed} earlier fixture vendor(s) of this company.`);
 
+  if (opts.ownerFor) opts = { ...opts, ownerId: await opts.ownerFor(fx.id) };
   const docsBySlot = new Map(fx.documents.map((d) => [d.slot as string, d]));
   const { vendorId, submissionId } = await createSubmission(opts.db, { ownerProfileId: opts.ownerId, form: fx.form, files: loadFiles(fx.documents) });
   if (fx.invite) await attachFixtureInvite(opts, fx, vendorId);

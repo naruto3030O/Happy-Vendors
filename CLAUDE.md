@@ -620,7 +620,7 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 34. **Demo mode** (`settings.demo_mode`, or env `DEMO_MODE`).
     - It shows a one-click Demo accounts panel: the supplier on `/`, reviewer and admin on `/staff`. The server generates a one-time email-link token and redeems it at once; no password, no email.
     - `demo:reset` turns it on.
-    - The demo supplier can "Start a new test application" (this clears its own applications), and the wizard can fill the typed fields from a fixture.
+    - In Dev Mode the demo supplier can start a **New application** next to a submitted one (never deletes anything; not while fixes are pending), or **Clear my test applications** after a confirmation that states how many will be deleted (Assumption 72). The wizard can fill the typed fields from a fixture.
     - `demo:reset` approves F1 under a separate seeded "existing supplier" account, so the demo supplier starts with no application.
 35. **Session policy** (proxy). Two httpOnly cookies:
     - `hv_seen` holds the time of the last request. If it is older than the idle timeout, the session ends with the banner "expired, progress saved".
@@ -790,6 +790,11 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - On Vercel, put the functions in the region closest to Supabase (Project → Settings → Functions → Region).
 70. **Closed-case notifications** leave the inbox: they appear in a collapsed "Closed cases" list, never as "Action required". Opening the inbox also marks them read (`clearClosedCaseNotifications`), as does the 15-minute job.
 71. **Plain stored text.** Reasons and summaries saved by earlier runs pass through `plainText()`: "autonomy is assist" becomes "a person confirms every decision", and ISO dates become "Wed 2 Dec". New runs write plain words. CIN is grouped by meaning: `U 15122 KA 2019 PTC 128455`.
+72. **Demo supplier and fixture accounts (live-site test, 2026-11-30).**
+    - "New application" only opens `/vendor/apply?new=1`, which starts a fresh draft beside a submitted application (`ensureDraft(…, { allowNew })`, demo supplier only). It never deletes.
+    - "Clear my test applications" is a separate Dev Mode button. It asks first, names the count, and deletes nothing if the count changed since the page was shown. Audited as `demo.clear_applications`.
+    - `run:fixture` gives each fixture company its own supplier account (`f2@fixtures.vendorgate.test`, …). F1 and F17 use the accounts `demo:reset` gives them. The demo supplier never receives fixtures.
+    - Fixture companies never share a bank account except E3 (F4 reuses F1's on purpose); a unit test enforces it. Kaveri Spices (F17) had Bharat Logistics' account, which sent F3a to review as a shared account; it now has its own (`917020067341290`), with a regenerated and re-recorded cheque.
 
 ---
 
@@ -1079,3 +1084,10 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - `sla-cron.sql` is back to its placeholders.
 - Text roles and `DataTable` are used on the dashboard, run history, review queue, requester invites, admin invites, users, audit and the settings pages.
 - 242 tests and 57 RLS checks pass, and `next build` passes.
+
+**Live-site test fixes (2026-11-30)** (Assumption 72):
+- "New application" no longer deletes anything; clearing is a separate, confirmed Dev Mode action.
+- Fixture companies have their own supplier accounts, so the demo supplier stays clean.
+- F3a and F17 failed because both used the same bank account; F17 now has its own.
+- The case page's business need shows the date as "Wed 2 Dec".
+- 245 tests and 57 RLS checks pass.

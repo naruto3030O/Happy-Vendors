@@ -11,7 +11,8 @@
  * AI requests are paced by the provider's per-model limiter (free tier: 5/min per model). If the daily
  * free-tier quota runs out mid-way, the remaining AI fixtures are reported as SKIP, not FAIL.
  */
-import { createClient } from "@supabase/supabase-js";
+import { randomBytes } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { retryingFetch } from "../src/lib/supabase/retry-fetch";
 import { FIXTURES, getFixture, groupOf, type Fixture } from "../fixtures/definitions";
 import { resetFixtures, runFixture, type AiMode, type FixtureOutcome, type RunnerOptions } from "../fixtures/runner";
@@ -67,6 +68,43 @@ async function printDetail(o: FixtureOutcome, db: RunnerOptions["db"]) {
   if (o.steps.some((s) => s.check.problems.some((p) => p.includes("risk flag")))) console.log(`  ${C.yellow}Hint: apply supabase/migrations/20261128000400_risk_flags.sql${C.reset}`);
 }
 
+/**
+ * The supplier account for a fixture. F1 and F17 use the accounts demo:reset gives them (the existing
+ * supplier, the MSME supplier); every other fixture gets fN@fixtures.vendorgate.test, created on first
+ * use with the vendor role and an unguessable password (suppliers sign in by email link). `.test`
+ * addresses are never emailed.
+ */
+function fixtureOwners(db: SupabaseClient) {
+  const cache = new Map<string, string>();
+  const named: Record<string, { email: string; name: string }> = {
+    F1: { email: process.env.SEED_EXISTING_VENDOR_EMAIL ?? "sharma.traders@vendorgate.test", name: "Sharma Traders (existing supplier)" },
+    F17: { email: process.env.SEED_MSME_VENDOR_EMAIL ?? "orders@kaverispices.example", name: "Lakshmi Narayan (Kaveri Spices)" },
+  };
+  return async (id: string): Promise<string> => {
+    const hit = cache.get(id);
+    if (hit) return hit;
+    const fx = getFixture(id);
+    const who = named[fx.id] ?? { email: `${fx.id.toLowerCase()}@fixtures.vendorgate.test`, name: `${fx.form.legal_name} (fixture ${fx.id})` };
+    const { data: p } = await db.from("profiles").select("id, role").eq("email", who.email).maybeSingle();
+    let ownerId = p?.id as string | undefined;
+    if (p && p.role !== "vendor") throw new Error(`${who.email} exists but is not a supplier account.`);
+    if (!ownerId) {
+      const { data, error } = await db.auth.admin.createUser({
+        email: who.email,
+        password: randomBytes(32).toString("base64url"),
+        email_confirm: true,
+        app_metadata: { role: "vendor" },
+        user_metadata: { full_name: who.name },
+      });
+      if (error || !data.user) throw new Error(`Could not create the fixture account ${who.email}: ${error?.message}`);
+      ownerId = data.user.id;
+      await db.from("profiles").upsert({ id: ownerId, role: "vendor", full_name: who.name, email: who.email, status: "active" }, { onConflict: "id" });
+    }
+    cache.set(id, ownerId);
+    return ownerId;
+  };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const target = args.find((a) => !a.startsWith("--"));
@@ -81,10 +119,12 @@ async function main() {
   await seedReferenceData(db);
 
   const vendorEmail = process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test";
-  const { data: owner } = await db.from("profiles").select("id").eq("email", vendorEmail).maybeSingle();
   const { data: reviewer } = await db.from("profiles").select("id").eq("role", "reviewer").limit(1).maybeSingle();
-  if (!owner || !reviewer) throw new Error(`Seeded accounts not found — run "npm run seed" (or "npm run demo:reset") first.`);
-  const base: RunnerOptions = { db, ownerId: owner.id, reviewerId: reviewer.id, ai, log: (l) => console.log(`${C.dim}${l}${C.reset}`) };
+  if (!reviewer) throw new Error(`Seeded accounts not found — run "npm run seed" (or "npm run demo:reset") first.`);
+  // Each fixture company gets its own supplier account (f2@fixtures.vendorgate.test, …), so the demo
+  // supplier stays clean and clearing its test applications can never remove a fixture.
+  const ownerFor = fixtureOwners(db);
+  const base: RunnerOptions = { db, ownerId: await ownerFor("F1"), ownerFor, reviewerId: reviewer.id, ai, log: (l) => console.log(`${C.dim}${l}${C.reset}`) };
 
   if (args.includes("--reset-only")) {
     const fx = getFixture(target);

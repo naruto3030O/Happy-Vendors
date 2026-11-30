@@ -154,7 +154,7 @@ const KAVERI_FORM: FixtureForm = {
   category: "Raw materials",
   udyam_number: "UDYAM-KR-03-0045678",
   msme_class_claimed: "micro",
-  bank: { holder_name: "KAVERI SPICES PRIVATE LIMITED", account_number: "917020045678123", ifsc: "UTIB0000009" },
+  bank: { holder_name: "KAVERI SPICES PRIVATE LIMITED", account_number: "917020067341290", ifsc: "UTIB0000009" },
 };
 const KAVERI_DOCS: FixtureDocData = {
   legal_name: "KAVERI SPICES PRIVATE LIMITED",
@@ -171,7 +171,7 @@ const KAVERI_DOCS: FixtureDocData = {
   bank_branch: "Bangalore",
   bank_branch_address: "MG Road, Bengaluru - 560001",
   ifsc: "UTIB0000009",
-  account_number: "917020045678123",
+  account_number: "917020067341290",
   cheque_holder_name: "KAVERI SPICES PRIVATE LIMITED",
   cheque_number: "000417",
   udyam_number: "UDYAM-KR-03-0045678",

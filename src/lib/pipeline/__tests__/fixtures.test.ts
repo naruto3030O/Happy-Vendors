@@ -154,3 +154,18 @@ describe("fixtures run in any order on one database (run:fixture all, repeated)"
     }
   }, 120_000);
 });
+
+describe("fixture data: bank accounts", () => {
+  // Only E3 (F4) reuses another company's account on purpose. Any other sharing makes an unrelated
+  // fixture look like a shared account (live: F3a went to review because F17 used Bharat's account).
+  it("no two companies share a bank account unless the fixture is built for it", () => {
+    const owner = new Map<string, string>();
+    for (const f of FIXTURES) {
+      if (f.id === "F4") continue;
+      const company = f.group ?? f.id;
+      const acc = f.form.bank.account_number;
+      expect(`${f.id}: ${owner.get(acc) ?? company}`).toBe(`${f.id}: ${company}`);
+      owner.set(acc, company);
+    }
+  });
+});

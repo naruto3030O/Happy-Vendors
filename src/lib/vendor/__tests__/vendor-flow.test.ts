@@ -244,6 +244,28 @@ describe("draft → submit → pipeline (F1 through the wizard)", () => {
   });
 });
 
+describe("New application (Dev Mode, demo supplier)", () => {
+  it("starts a fresh draft next to a submitted application and never deletes anything", async () => {
+    await ensureDraft(db, OWNER);
+    mem.rows("vendors")[0].status = "approved";
+    mem.rows("submissions")[0].submitted_at = new Date().toISOString();
+    // Without the Dev Mode opt-in, a submitted application stays the only one.
+    await expect(ensureDraft(db, OWNER)).rejects.toThrow(DraftError);
+    const fresh = await ensureDraft(db, OWNER, { allowNew: true });
+    expect(mem.rows("vendors")).toHaveLength(2);
+    expect(mem.rows("vendors").some((v) => v.status === "approved")).toBe(true);
+    expect((await applicationState(db, OWNER)).kind).toBe("draft");
+    expect((await ensureDraft(db, OWNER, { allowNew: true })).vendorId).toBe(fresh.vendorId); // resumes it
+  });
+
+  it("does not start a new draft while fixes are pending", async () => {
+    await ensureDraft(db, OWNER);
+    mem.rows("vendors")[0].status = "pending";
+    await expect(ensureDraft(db, OWNER, { allowNew: true })).rejects.toThrow(DraftError);
+    expect(mem.rows("vendors")).toHaveLength(1);
+  });
+});
+
 describe("E9 from the browser: a cheque uploaded in the GST-certificate slot", () => {
   it("is flagged at upload, can still be submitted, and comes back as a fix item", async () => {
     const fx = getFixture("F13");

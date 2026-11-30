@@ -150,6 +150,7 @@ const AUDIT_LABEL: Record<string, string> = {
   "sla.breached": "Deadline missed",
   "demo.reset": "Demo data reset",
   "demo.new_application": "Demo application cleared",
+  "demo.clear_applications": "Demo applications cleared",
   "demo.case_aged": "Demo: case moved along its deadline",
   "audit.exported": "Audit log exported",
   "auth.step_up_failed": "Password re-check failed",

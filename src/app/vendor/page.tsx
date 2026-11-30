@@ -10,7 +10,7 @@ import { SiteFooter } from "@/components/hv/brand";
 import { HowItWorks, KeepTheseReady } from "@/components/hv/info-sections";
 import { StatusText } from "@/components/hv/status-badge";
 import { btn, linkText } from "@/components/hv/ui";
-import { NewTestApplication } from "./new-test-application";
+import { DemoApplicationActions } from "./new-test-application";
 
 /**
  * "My application": the empty state (nothing started yet) or the list of this supplier's
@@ -128,9 +128,8 @@ export default async function VendorHome() {
           <Link href="/vendor/apply" className={btn("dark", "md", "px-9 text-lg md:text-xl")}>
             Continue application <ArrowRight aria-hidden className="size-6" strokeWidth={1.5} />
           </Link>
-        ) : (
-          demoVendor && <NewTestApplication />
-        )}
+        ) : null}
+        {demoVendor && <DemoApplicationActions count={vendors.length} canStartNew={!draft && vendors[0]?.status !== "pending"} />}
         <Secure />
       </div>
       <SiteFooter />

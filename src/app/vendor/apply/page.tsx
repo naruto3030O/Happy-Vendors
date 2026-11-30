@@ -5,6 +5,7 @@ import { loadActiveRules } from "@/lib/config/active";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { applicationState, ensureDraft } from "@/lib/vendor/draft";
+import { isDemoVendor } from "@/lib/vendor/demo";
 import { FIXTURES } from "../../../../fixtures/definitions";
 import { ApplicationWizard } from "./wizard";
 
@@ -16,13 +17,15 @@ export const maxDuration = 60;
  * The application wizard. One application per supplier account: a draft opens here (on any device),
  * a pending application goes to "What to fix", anything else to the status page.
  */
-export default async function ApplyPage() {
+export default async function ApplyPage({ searchParams }: PageProps<"/vendor/apply">) {
   const me = await requireRole(["vendor"], "/vendor/apply");
   const db = createAdminClient();
   const state = await applicationState(db, me.id);
   if (state.kind === "pending") redirect("/vendor/fix");
-  if (state.kind === "locked") redirect("/vendor");
-  const draft = state.kind === "draft" ? state.draft : await ensureDraft(db, me.id);
+  // "New application" (Dev Mode, demo supplier): a fresh draft next to a submitted one.
+  const startNew = (await searchParams).new === "1" && state.kind === "locked" && (await isDemoVendor(me.email));
+  if (state.kind === "locked" && !startNew) redirect("/vendor");
+  const draft = state.kind === "draft" ? state.draft : await ensureDraft(db, me.id, { allowNew: startNew });
   const [{ rules }, settings] = await Promise.all([loadActiveRules(db), getAppSettings()]);
 
   return (
