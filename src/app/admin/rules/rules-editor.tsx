@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { DevOnly } from "@/components/hv/dev-mode";
+import { checkLabel, SEVERITY_LABEL } from "@/lib/labels";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/dashboard/widgets";
@@ -36,22 +38,25 @@ type Rules = Record<string, unknown> & {
 
 const SEVERITIES = ["blocker", "fixable", "review", "info"] as const;
 
-function Num({ id, label, value, onChange, step = "any", hint }: { id: string; label: string; value: number; onChange: (n: number) => void; step?: string; hint?: string }) {
+function Num({ id, label, value, onChange, step = "any", hint, unit }: { id: string; label: string; value: number; onChange: (n: number) => void; step?: string; hint?: string; unit?: string }) {
   return (
-    <div className="grid gap-1">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="number" step={step} value={Number.isFinite(value) ? value : ""} onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))} />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      <div className="flex items-center gap-2">
+        <Input id={id} type="number" step={step} value={Number.isFinite(value) ? value : ""} onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))} />
+        {unit && <span className="shrink-0 text-sm text-soft">{unit}</span>}
+      </div>
+      {hint && <p className="text-sm text-soft">{hint}</p>}
     </div>
   );
 }
 
 function ListField({ id, label, value, onChange, hint }: { id: string; label: string; value: string[]; onChange: (v: string[]) => void; hint?: ReactNode }) {
   return (
-    <div className="grid gap-1">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
       <textarea id={id} rows={3} className="w-full rounded-xl border border-line bg-white p-3 text-base" value={value.join(", ")} onChange={(e) => onChange(e.target.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean))} />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-sm text-soft">{hint}</p>}
     </div>
   );
 }
@@ -70,40 +75,40 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
   const invalid = check.success ? null : firstIssue(check.error);
 
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Bank holder name matching (Section 9.6)">
+    <div className="grid gap-10">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+        <Panel title="Bank holder name matching">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Num id="nm-pass" label="Pass at or above" value={draft.name_match.pass_at_or_above} onChange={(n) => set((d) => void (d.name_match.pass_at_or_above = n))} hint="Default 0.92" />
-            <Num id="nm-review" label="Human review at or above" value={draft.name_match.review_at_or_above} onChange={(n) => set((d) => void (d.name_match.review_at_or_above = n))} hint="Below this: blocker. Default 0.75" />
+            <Num id="nm-pass" label="Pass at or above" value={draft.name_match.pass_at_or_above} onChange={(n) => set((d) => void (d.name_match.pass_at_or_above = n))} unit="0–1" hint="Default 0.92" />
+            <Num id="nm-review" label="Human review at or above" value={draft.name_match.review_at_or_above} onChange={(n) => set((d) => void (d.name_match.review_at_or_above = n))} unit="0–1" hint="Below this the case is blocked. Default 0.75" />
           </div>
         </Panel>
         <Panel title="Photo quality and AI confidence">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Num id="q-blur" label="Blur score minimum" value={draft.quality.blur_min} onChange={(n) => set((d) => void (d.quality.blur_min = n))} hint="Clean photos ≈ 530, blurry ≈ 2" />
-            <Num id="q-dark" label="Too dark below (mean 0–255)" value={draft.quality.dark_mean_max} onChange={(n) => set((d) => void (d.quality.dark_mean_max = n))} />
-            <Num id="q-min" label="Smallest side (px)" step="1" value={draft.quality.min_dimension_px} onChange={(n) => set((d) => void (d.quality.min_dimension_px = n))} />
-            <Num id="ai-low" label="Low confidence below" value={draft.ai.low_confidence_below} onChange={(n) => set((d) => void (d.ai.low_confidence_below = n))} hint="Key fields below this go to a human" />
-            <Num id="ai-slot" label="Wrong-slot needs confidence ≥" value={draft.ai.wrong_slot_min_confidence} onChange={(n) => set((d) => void (d.ai.wrong_slot_min_confidence = n))} />
+            <Num id="q-blur" unit="score" label="Blur score minimum" value={draft.quality.blur_min} onChange={(n) => set((d) => void (d.quality.blur_min = n))} hint="Clean photos ≈ 530, blurry ≈ 2" />
+            <Num id="q-dark" unit="0–255" label="Too dark below (average brightness)" value={draft.quality.dark_mean_max} onChange={(n) => set((d) => void (d.quality.dark_mean_max = n))} />
+            <Num id="q-min" unit="px" label="Smallest side" step="1" value={draft.quality.min_dimension_px} onChange={(n) => set((d) => void (d.quality.min_dimension_px = n))} />
+            <Num id="ai-low" unit="0–1" label="Low confidence below" value={draft.ai.low_confidence_below} onChange={(n) => set((d) => void (d.ai.low_confidence_below = n))} hint="Key fields below this go to a human" />
+            <Num id="ai-slot" unit="0–1" label="Wrong document needs confidence of at least" value={draft.ai.wrong_slot_min_confidence} onChange={(n) => set((d) => void (d.ai.wrong_slot_min_confidence = n))} />
           </div>
         </Panel>
       </div>
 
       <Panel title="Required documents per business type">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[720px] text-base">
             <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="py-1 pr-2 font-medium">Business type</th>
-                {DOCUMENT_SLOTS.map((s) => <th key={s} className="py-1 pr-2 font-medium">{SLOT_INFO[s].label.replace(" (optional)", "")}</th>)}
+              <tr className="text-left text-sm text-soft">
+                <th className="py-2 pr-3 font-medium">Business type</th>
+                {DOCUMENT_SLOTS.map((s) => <th key={s} className="py-2 pr-3 font-medium">{SLOT_INFO[s].label.replace(" (optional)", "")}</th>)}
               </tr>
             </thead>
             <tbody>
               {ENTITY_TYPES.map((e) => (
-                <tr key={e} className="border-t">
-                  <td className="py-1 pr-2">{ENTITY_LABELS[e as EntityType]}</td>
+                <tr key={e} className="border-t border-[#E6E6E6]">
+                  <td className="py-3 pr-3">{ENTITY_LABELS[e as EntityType]}</td>
                   {DOCUMENT_SLOTS.map((s) => (
-                    <td key={s} className="py-1 pr-2">
+                    <td key={s} className="py-3 pr-3">
                       <input
                         type="checkbox"
                         aria-label={`${SLOT_INFO[s].label} required for ${ENTITY_LABELS[e as EntityType]}`}
@@ -119,45 +124,49 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
         </div>
       </Panel>
 
-      <Panel title="Severity per check (Section 10)">
-        <p className="mb-2 text-xs text-muted-foreground">Blocker → reject after a human confirms · Fixable → vendor gets a fix list · Review → human queue · Info → noted only.</p>
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.keys(draft.severity).sort().map((code) => (
-            <label key={code} className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-mono text-xs">{code}</span>
-              <select className="h-7 rounded-md border bg-transparent px-1" value={draft.severity[code]} onChange={(e) => set((d) => void (d.severity[code] = e.target.value))}>
-                {SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}
+      <Panel title="What each check does when it fails">
+        <p className="mb-4 text-base text-soft">Blocker → rejected after a person confirms · Vendor can fix → the vendor gets a fix list · Needs a person → goes to the review queue · Note → recorded only.</p>
+        <div className="grid gap-x-10 sm:grid-cols-2">
+          {Object.keys(draft.severity).sort((a, b) => checkLabel(a).localeCompare(checkLabel(b))).map((code) => (
+            <label key={code} className="flex items-center justify-between gap-4 border-b border-[#E6E6E6] py-2.5 text-base">
+              <span>
+                {checkLabel(code)}
+                <DevOnly><span className="block text-sm text-soft">{code}</span></DevOnly>
+              </span>
+              <select className="w-44 shrink-0" value={draft.severity[code]} onChange={(e) => set((d) => void (d.severity[code] = e.target.value))}>
+                {SEVERITIES.map((s) => <option key={s} value={s}>{SEVERITY_LABEL[s] ?? s}</option>)}
               </select>
             </label>
           ))}
         </div>
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <Panel title="Pending applications and large vendors">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Num id="p-exp" label="Pending expires after (days)" step="1" value={draft.pending.expiry_days} onChange={(n) => set((d) => void (d.pending.expiry_days = n))} />
+            <Num id="p-exp" unit="days" label="Pending expires after" step="1" value={draft.pending.expiry_days} onChange={(n) => set((d) => void (d.pending.expiry_days = n))} />
             <ListField id="p-rem" label="Vendor reminders on days" value={draft.pending.reminder_days.map(String)} onChange={(v) => set((d) => void (d.pending.reminder_days = v.map(Number)))} />
-            <Num id="large" label="'Large vendor' from (₹ per year)" step="1" value={draft.large_vendor_spend_inr} onChange={(n) => set((d) => void (d.large_vendor_spend_inr = n))} hint="Free-mail on a large vendor → review" />
+            <Num id="large" label="'Large vendor' from" unit="₹ / year" step="1" value={draft.large_vendor_spend_inr} onChange={(n) => set((d) => void (d.large_vendor_spend_inr = n))} hint="A large vendor using a free email address goes to a person" />
           </div>
         </Panel>
         <Panel title="Brands and email domains">
           <div className="grid gap-3">
-            <ListField id="brands" label="Protected brand names (E10)" value={draft.protected_brand_names} onChange={(v) => set((d) => void (d.protected_brand_names = v))} hint="A brand name without a verified partner match is an impersonation signal." />
+            <ListField id="brands" label="Protected brand names" value={draft.protected_brand_names} onChange={(v) => set((d) => void (d.protected_brand_names = v))} hint="A brand name without a verified partner match is an impersonation signal." />
             <ListField id="freemail" label="Free-mail domains" value={draft.free_mail_domains} onChange={(v) => set((d) => void (d.free_mail_domains = v))} />
           </div>
         </Panel>
       </div>
 
-      <Panel title="Priority score (Section 12) — changes queue order only, never the checks; total capped at 100">
+      <Panel title="Priority score">
+        <p className="mb-4 text-base text-soft">Changes the queue order only, never the checks. The total is capped at 100.</p>
         <div className="grid gap-4">
           <div>
-            <p className="mb-1 text-sm font-medium">Needed by (invited vendors only)</p>
+            <p className="mb-2 text-base font-medium">Needed by (invited vendors only)</p>
             <div className="grid gap-2 sm:grid-cols-4">
               {draft.priority_weights.need_by.bands_days.map((b, i) => (
-                <div key={i} className="grid grid-cols-2 gap-1 rounded-md border p-2">
+                <div key={i} className="grid grid-cols-2 gap-2 rounded-3xl bg-lilac p-4">
                   <Num id={`nb-d-${i}`} label="Within days" step="1" value={b.within} onChange={(n) => set((d) => void (d.priority_weights.need_by.bands_days[i].within = n))} />
-                  <Num id={`nb-p-${i}`} label="Points" step="1" value={b.points} onChange={(n) => set((d) => void (d.priority_weights.need_by.bands_days[i].points = n))} />
+                  <Num id={`nb-p-${i}`} label="Points" unit="pts" step="1" value={b.points} onChange={(n) => set((d) => void (d.priority_weights.need_by.bands_days[i].points = n))} />
                 </div>
               ))}
             </div>
@@ -178,19 +187,19 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
 
       <Panel title="Vendor invites (requesters)">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Num id="inv-urgent" label="Urgent if needed within (days)" step="1" value={draft.invites.urgent_within_days} onChange={(n) => set((d) => void (d.invites.urgent_within_days = n))} hint="Sooner than this needs a written justification" />
-          <Num id="inv-spend" label="Admin confirms spend above (₹)" step="1" value={draft.invites.spend_confirm_above_inr} onChange={(n) => set((d) => void (d.invites.spend_confirm_above_inr = n))} hint="Default ₹50 L" />
-          <Num id="inv-exp" label="Invite link valid for (days)" step="1" value={draft.invites.expiry_days} onChange={(n) => set((d) => void (d.invites.expiry_days = n))} />
+          <Num id="inv-urgent" unit="days" label="Urgent if needed within" step="1" value={draft.invites.urgent_within_days} onChange={(n) => set((d) => void (d.invites.urgent_within_days = n))} hint="Sooner than this needs a written justification" />
+          <Num id="inv-spend" unit="₹" label="An admin confirms spend above" step="1" value={draft.invites.spend_confirm_above_inr} onChange={(n) => set((d) => void (d.invites.spend_confirm_above_inr = n))} hint="Default ₹50 L" />
+          <Num id="inv-exp" unit="days" label="Invite link valid for" step="1" value={draft.invites.expiry_days} onChange={(n) => set((d) => void (d.invites.expiry_days = n))} />
         </div>
       </Panel>
 
       <Panel title="Advanced: edit as JSON">
         {json === null ? (
-          <button type="button" className="justify-self-start text-sm underline" onClick={() => setJson(JSON.stringify(draft, null, 2))}>Open the full rules as JSON (priority weights, everything else)</button>
+          <button type="button" className="justify-self-start text-base font-medium text-link underline underline-offset-4" onClick={() => setJson(JSON.stringify(draft, null, 2))}>Open the full rules as JSON (priority weights, everything else)</button>
         ) : (
           <div className="grid gap-2">
             <textarea aria-label="Rules JSON" rows={16} className="rounded-md border bg-transparent p-2 font-mono text-xs" value={json} onChange={(e) => setJson(e.target.value)} />
-            {jsonError && <p className="text-sm text-[#C62828]">✖ {jsonError}</p>}
+            {jsonError && <p className="text-base text-[#C62828]">{jsonError}</p>}
             <div className="flex gap-3 text-sm">
               <button type="button" className="font-medium text-link underline underline-offset-4" onClick={() => { try { const parsed = JSON.parse(json); setDraft(parsed); setJsonError(null); setJson(null); } catch (e) { setJsonError(e instanceof Error ? e.message : "Invalid JSON"); } }}>Apply JSON to the form</button>
               <button type="button" className="font-medium text-link underline underline-offset-4" onClick={() => { setJson(null); setJsonError(null); }}>Cancel</button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DevOnly } from "@/components/hv/dev-mode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VersionedSave } from "@/components/admin/versioned-save";
@@ -39,7 +40,7 @@ export function ChecklistEditor({ current, nextVersion }: { current: ChecklistIt
               <Button type="button" size="sm" variant="ghost" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Remove</Button>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="font-mono text-xs text-muted-foreground">{it.key}</span>
+              <DevOnly><span className="text-sm text-soft">{it.key}</span></DevOnly>
               <span className="text-muted-foreground">Applies to:</span>
               <label className="flex items-center gap-1"><input type="radio" checked={!it.applies_when} onChange={() => update(i, { applies_when: null })} /> every business</label>
               <label className="flex items-center gap-1"><input type="radio" checked={!!it.applies_when} onChange={() => update(i, { applies_when: { entity_types: ["private_limited", "public_limited"] } })} /> only:</label>

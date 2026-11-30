@@ -29,7 +29,7 @@ export function PartnersEditor({ current, nextVersion }: { current: Partner[]; n
             {list.map((p, i) => (
               <tr key={i} className="border-t">
                 <td className="py-1 pr-2"><Input aria-label="Legal name" value={p.legal_name} onChange={(e) => set(i, { legal_name: e.target.value })} /></td>
-                <td className="py-1 pr-2"><Input aria-label="GSTIN" className="font-mono" value={p.gstin} onChange={(e) => set(i, { gstin: e.target.value.toUpperCase().replace(/\s/g, "") })} /></td>
+                <td className="py-1 pr-2"><Input aria-label="GSTIN" className="tracking-wider" value={p.gstin} onChange={(e) => set(i, { gstin: e.target.value.toUpperCase().replace(/\s/g, "") })} /></td>
                 <td className="py-1 pr-2"><Input aria-label="Verified email domain" value={p.verified_domain} onChange={(e) => set(i, { verified_domain: e.target.value.toLowerCase().trim() })} /></td>
                 <td className="py-1 pr-2">
                   <select aria-label="Tier" className="h-9 rounded-md border bg-transparent px-2" value={p.tier} onChange={(e) => set(i, { tier: e.target.value as Partner["tier"] })}>
