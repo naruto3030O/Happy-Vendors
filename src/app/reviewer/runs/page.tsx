@@ -4,6 +4,8 @@ import { RunHistoryTable } from "@/components/run-history-table";
 import { DevOnly } from "@/components/hv/dev-mode";
 import { btn, PageTitle } from "@/components/hv/ui";
 import { loadRunHistory, type RunFilters } from "@/lib/dashboard/load";
+import { loadFinalDecisions } from "@/lib/dashboard/decisions";
+import { createClient } from "@/lib/supabase/server";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -12,6 +14,7 @@ export default async function RunsPage({ searchParams }: PageProps<"/reviewer/ru
   const sp = await searchParams;
   const filters: RunFilters = { status: one(sp.status), decision: one(sp.decision), from: one(sp.from), to: one(sp.to), q: one(sp.q) };
   const runs = await loadRunHistory(filters);
+  const decisions = await loadFinalDecisions(await createClient(), runs.map((r) => r.vendor.id));
   const active = Object.values(filters).some(Boolean);
   const field = "grid gap-1.5";
   const label = "text-sm text-soft";
@@ -75,6 +78,7 @@ export default async function RunsPage({ searchParams }: PageProps<"/reviewer/ru
         </p>
         <RunHistoryTable
           runs={runs}
+          decisions={decisions}
           empty={
             active ? (
               "No runs match these filters."

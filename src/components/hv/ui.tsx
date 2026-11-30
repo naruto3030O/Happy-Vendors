@@ -119,8 +119,10 @@ export function Lead({ children, className }: { children: ReactNode; className?:
 export function Section({ title, action, children, id, className, divider = true }: { title: ReactNode; action?: ReactNode; children: ReactNode; id?: string; className?: string; divider?: boolean }) {
   return (
     <section id={id} aria-labelledby={id ? `${id}-h` : undefined} className={cn("grid min-w-0 scroll-mt-28 content-start gap-5", divider && "border-t border-dotted border-[#9A9A9A] pt-8", className)}>
-      <H2 id={id ? `${id}-h` : undefined}>{title}</H2>
-      {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <H2 id={id ? `${id}-h` : undefined}>{title}</H2>
+        {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
+      </div>
       <div className="min-w-0">{children}</div>
     </section>
   );

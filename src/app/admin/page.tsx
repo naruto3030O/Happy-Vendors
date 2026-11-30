@@ -7,9 +7,11 @@ import { daysAgoIso } from "@/lib/time";
 import { SlaSweepButton } from "./sla-sweep-button";
 import { DevOnly } from "@/components/hv/dev-mode";
 import { AUTONOMY_LABEL } from "@/lib/labels";
+import { loadFinalDecisions } from "@/lib/dashboard/decisions";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { RunHistoryTable } from "@/components/run-history-table";
 import { PageTitle } from "@/components/hv/ui";
+import { DataTable, Insight } from "@/components/hv/text";
 import {
   LaneSplit,
   OpenCasesTable,
@@ -32,6 +34,7 @@ export default async function AdminDashboard() {
     supabase.from("settings").select("value").eq("key", "autonomy_level").maybeSingle(),
     supabase.from("vendor_invites").select("requested_by, created_at, needed_by, urgent_justification").gte("created_at", daysAgoIso(90)),
   ]);
+  const decisions = await loadFinalDecisions(supabase, d.runs.slice(0, 10).map((r) => r.vendor.id));
   const perRequester = requesterStats((invites ?? []) as Parameters<typeof requesterStats>[0]);
   const staffName = (id: string) => d.staff.find((s) => s.id === id)?.full_name ?? "—";
   const names = Object.fromEntries(d.staff.map((s) => [s.id, s.full_name ?? s.email ?? "—"]));
@@ -50,77 +53,90 @@ export default async function AdminDashboard() {
 
       <OutcomeTiles counts={d.byOutcome} />
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
-        <Panel title="Applications checked · last 14 days">
-          <RunsOverTimeChart days={d.overTime} />
-        </Panel>
-        <Panel title="Decided by rules or by a person">
-          <LaneSplit {...d.lanes} />
-        </Panel>
-        <Panel title="Time to decision by priority">
-          <TimeToDecisionPanel t={d.timeToDecision} />
-        </Panel>
-        <Panel title="Checks that fail most">
-          <TopChecks checks={d.topChecks} />
-        </Panel>
-        <Panel title="Waiting for a reviewer">
-          <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} />
-        </Panel>
-        <Panel title="Waiting on vendors">
-          <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
-        </Panel>
-      </div>
+      {(() => {
+        // Cards with data share a two-column grid; an empty card becomes one compact line below,
+        // so no row is left half empty.
+        const pendingEmpty = !d.pending.items.length && Object.values(d.pending.buckets).every((n) => !n);
+        const cards = [
+          { key: "chart", title: "Applications checked · last 14 days", empty: d.overTime.every((x) => !x.total), emptyText: "No applications were checked in the last 14 days.", node: <RunsOverTimeChart days={d.overTime} /> },
+          { key: "lanes", title: "Decided by rules or by a person", empty: !d.lanes.total, emptyText: "No application has finished its checks yet.", node: <LaneSplit {...d.lanes} /> },
+          { key: "ttd", title: "Time to decision by priority", empty: !d.timeToDecision.overall.n && !d.timeToDecision.awaitingHuman, emptyText: "Nothing has been decided yet.", node: <TimeToDecisionPanel t={d.timeToDecision} /> },
+          { key: "checks", title: "Checks that fail most", empty: !d.topChecks.length, emptyText: "No check has failed in this period.", node: <TopChecks checks={d.topChecks} /> },
+          { key: "reviewer", title: "Waiting for a reviewer", empty: !d.openCases.length, emptyText: "Nothing is waiting for a reviewer.", node: <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} /> },
+          { key: "vendors", title: "Waiting on vendors", empty: pendingEmpty, emptyText: "No vendor is waiting to fix anything.", node: <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} /> },
+        ];
+        const full = cards.filter((c) => !c.empty);
+        const empty = cards.filter((c) => c.empty);
+        return (
+          <>
+            {full.length > 0 && (
+              <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+                {full.map((c, i) => (
+                  <Panel key={c.key} title={c.title} className={full.length % 2 === 1 && i === full.length - 1 ? "lg:col-span-2" : ""}>
+                    {c.node}
+                  </Panel>
+                ))}
+              </div>
+            )}
+            {empty.length > 0 && (
+              <ul className="grid border-t border-dotted border-[#9A9A9A]">
+                {empty.map((c) => (
+                  <li key={c.key} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-[#E6E6E6] py-4 last:border-0">
+                    <span className="text-xl font-semibold text-ink">{c.title}</span>
+                    <span className="text-base text-ink/80">{c.emptyText}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        );
+      })()}
 
       <Panel title="Reviewers and deadlines" action={<SlaSweepButton />}>
-        <StatRow
-          items={[
-            { label: "Open cases with a person", value: d.openCases.length },
-            { label: "Past deadline (open)", value: breached, hint: breached ? "Open the case to reassign" : "All within the deadline" },
-            { label: "Decided on time", value: d.sla.pct === null ? "—" : `${d.sla.pct} %`, hint: `${d.sla.onTime} of ${d.sla.decided} decisions` },
-            { label: "Average time with a person", value: formatDuration(d.sla.avgInReviewMs) },
-          ]}
-        />
-        {d.sla.lateByReviewer.length > 0 && (
-          <p className="mt-4 text-base text-soft">Late decisions: {d.sla.lateByReviewer.map((l) => `${names[l.assignedTo ?? ""] ?? "Unassigned"} ${l.late}`).join(", ")}</p>
-        )}
-        <ul className="mt-4 grid text-base">
-          {d.workload.map((w) => (
-            <li key={w.assignedTo ?? "none"} className="flex justify-between border-t border-[#E6E6E6] py-2">
-              <span>{w.name}</span>
-              <span className="text-soft tabular-nums">
-                {w.open} open{w.breached ? ` · ${w.breached} past deadline` : ""}
-              </span>
-            </li>
-          ))}
-          {!d.workload.length && <li className="text-lg text-ink/90">No open cases.</li>}
-        </ul>
+        <div className="grid gap-6">
+          <StatRow
+            items={[
+              { label: "Open cases with a person", value: d.openCases.length },
+              { label: "Past deadline (open)", value: breached, hint: breached ? "Open the case to reassign" : "All within the deadline" },
+              { label: "Decided on time", value: d.sla.pct === null ? "—" : `${d.sla.pct} %`, hint: `${d.sla.onTime} of ${d.sla.decided} decisions` },
+              { label: "Average time with a person", value: formatDuration(d.sla.avgInReviewMs) },
+            ]}
+          />
+          <DataTable
+            rows={d.workload}
+            rowKey={(w) => w.assignedTo ?? "none"}
+            empty="No open cases."
+            columns={[
+              { key: "who", label: "Reviewer", width: "minmax(0,2fr)", primary: true, render: (w) => w.name },
+              { key: "open", label: "Open cases", width: "minmax(0,1fr)", align: "right", render: (w) => <span className="tabular-nums">{w.open}</span> },
+              { key: "late", label: "Past deadline", width: "minmax(0,1fr)", align: "right", render: (w) => <span className={`tabular-nums ${w.breached ? "font-medium text-[#C62828]" : ""}`}>{w.breached}</span> },
+            ]}
+          />
+          {d.sla.lateByReviewer.length > 0 && (
+            <Insight>Late decisions so far: {d.sla.lateByReviewer.map((l) => `${names[l.assignedTo ?? ""] ?? "Unassigned"} ${l.late}`).join(", ")}.</Insight>
+          )}
+        </div>
       </Panel>
 
-      <Panel title="Requests per requester · 90 days" action={<Link href="/admin/invites" className="text-base font-medium text-link underline underline-offset-4">All vendor invites</Link>}>
-        {perRequester.length === 0 ? (
-          <p className="text-lg text-ink/90 md:text-xl">No vendor invites yet.</p>
-        ) : (
-          <table className="w-full text-base">
-            <thead className="text-left text-sm text-soft">
-              <tr><th className="py-1 pr-2 font-medium">Requester</th><th className="py-1 pr-2 text-right font-medium">Invites sent</th><th className="py-1 pr-2 text-right font-medium">Marked urgent</th><th className="py-1 text-right font-medium">Average lead time</th></tr>
-            </thead>
-            <tbody>
-              {perRequester.map((r) => (
-                <tr key={r.requestedBy} className="border-t border-[#E6E6E6]">
-                  <td className="py-2 pr-2">{staffName(r.requestedBy)}</td>
-                  <td className="py-2 pr-2 text-right tabular-nums">{r.sent}</td>
-                  <td className={`py-2 pr-2 text-right tabular-nums ${r.urgentPct >= 50 ? "font-medium text-[#9A5B00]" : ""}`}>{r.urgentPct} %</td>
-                  <td className="py-2 text-right tabular-nums">{r.avgLeadDays} days</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <p className="mt-3 text-sm text-soft">A requester who marks most invites urgent, or always leaves little lead time, is worth a conversation: urgency moves vendors up the queue.</p>
+      <Panel title="Requests per requester · 90 days" action={<Link href="/admin/invites" className="text-base font-medium text-link underline underline-offset-4">All vendor invites →</Link>}>
+        <div className="grid gap-5">
+          <DataTable
+            rows={perRequester}
+            rowKey={(r) => r.requestedBy}
+            empty="No vendor invites yet."
+            columns={[
+              { key: "who", label: "Requester", width: "minmax(0,2fr)", primary: true, render: (r) => staffName(r.requestedBy) },
+              { key: "sent", label: "Invites sent", width: "minmax(0,1fr)", align: "right", render: (r) => <span className="tabular-nums">{r.sent}</span> },
+              { key: "urgent", label: "Marked urgent", width: "minmax(0,1fr)", align: "right", render: (r) => <span className={`tabular-nums ${r.urgentPct >= 50 ? "font-medium text-[#9A5B00]" : ""}`}>{r.urgentPct} %</span> },
+              { key: "lead", label: "Average lead time", width: "minmax(0,1fr)", align: "right", render: (r) => <span className="tabular-nums">{r.avgLeadDays} days</span> },
+            ]}
+          />
+          {perRequester.length > 0 && <Insight>A requester who marks most invites urgent, or always leaves little lead time, is worth a conversation: urgency moves vendors up the queue.</Insight>}
+        </div>
       </Panel>
 
-      <Panel title="Recent runs" action={<Link href="/reviewer/runs" className="text-base font-medium text-link underline underline-offset-4">All runs</Link>}>
-        <RunHistoryTable runs={d.runs.slice(0, 10)} empty="No runs yet." />
+      <Panel title="Recent runs" action={<Link href="/reviewer/runs" className="text-base font-medium text-link underline underline-offset-4">All runs →</Link>}>
+        <RunHistoryTable runs={d.runs.slice(0, 10)} decisions={decisions} empty="No runs yet." />
       </Panel>
     </div>
   );

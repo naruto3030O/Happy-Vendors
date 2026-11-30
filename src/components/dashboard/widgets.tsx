@@ -6,6 +6,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DevOnly } from "@/components/hv/dev-mode";
+import { DataTable, Insight, NumberTile } from "@/components/hv/text";
 import { checkLabel, SEVERITY_LABEL } from "@/lib/labels";
 import {
   AGE_BUCKETS,
@@ -38,8 +39,10 @@ const STACK_ORDER: Outcome[] = ["approved", "pending", "needs_review", "rejected
 export function Panel({ title, action, children, className = "", id }: { title: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
     <section id={id} className={`grid min-w-0 scroll-mt-28 content-start gap-5 border-t border-dotted border-[#9A9A9A] pt-8 ${className}`}>
-      <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">{title}</h2>
-      {action && <div className="flex flex-wrap items-center gap-3">{action}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">{title}</h2>
+        {action && <div className="flex flex-wrap items-center gap-3">{action}</div>}
+      </div>
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -47,13 +50,7 @@ export function Panel({ title, action, children, className = "", id }: { title: 
 
 /** A lilac number tile: 14px muted label on one line, 30px number. */
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode; dot?: string }) {
-  return (
-    <div className="grid content-between gap-2 rounded-3xl bg-lilac px-5 py-4">
-      <p className="text-sm text-soft">{label}</p>
-      <p className="text-[30px] leading-none font-semibold text-ink tabular-nums">{value}</p>
-      {hint && <p className="text-sm text-soft">{hint}</p>}
-    </div>
-  );
+  return <NumberTile label={label} value={value} meta={hint} />;
 }
 
 /**
@@ -62,17 +59,11 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
  */
 export function StatRow({ items, cols }: { items: { label: string; value: ReactNode; hint?: ReactNode }[]; cols?: string }) {
   return (
-    <dl className={`grid grid-cols-2 gap-4 ${cols ?? (items.length > 4 ? "md:grid-cols-3 2xl:grid-cols-6" : "md:grid-cols-4")}`}>
+    <div className={`grid grid-cols-2 gap-4 ${cols ?? (items.length > 4 ? "md:grid-cols-3 2xl:grid-cols-6" : "md:grid-cols-4")}`}>
       {items.map((i) => (
-        <div key={i.label} className="grid content-between gap-3 rounded-3xl bg-lilac px-5 py-4">
-          <dt className="text-sm text-soft">{i.label}</dt>
-          <dd className="text-[30px] leading-none font-semibold text-ink tabular-nums">
-            {i.value}
-            {i.hint && <span className="mt-1 block text-sm font-normal text-soft">{i.hint}</span>}
-          </dd>
-        </div>
+        <NumberTile key={i.label} label={i.label} value={i.value} meta={i.hint} />
       ))}
-    </dl>
+    </div>
   );
 }
 
@@ -190,53 +181,40 @@ export function RunsOverTimeChart({ days }: { days: DayBucket[] }) {
 export function LaneSplit({ auto, human, total }: { auto: number; human: number; total: number }) {
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
   return (
-    <div>
+    <div className="grid gap-4">
       <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
         {auto > 0 && <div className="h-full rounded-l-full bg-brand" style={{ width: `${pct(auto)}%` }} />}
         {human > 0 && <div className={`h-full bg-[#E08A00] ${auto ? "" : "rounded-l-full"} rounded-r-full`} style={{ width: `${pct(human)}%` }} />}
       </div>
-      <ul className="mt-3 grid gap-2 text-base">
-        <li className="flex items-center gap-2">
-          <span aria-hidden className="size-3 rounded-sm bg-brand" /> Decided by the rules <span className="ml-auto tabular-nums">{auto} · {pct(auto)}%</span>
-        </li>
-        <li className="flex items-center gap-2">
-          <span aria-hidden className="size-3 rounded-sm bg-[#E08A00]" /> Sent to a person <span className="ml-auto tabular-nums">{human} · {pct(human)}%</span>
-        </li>
-      </ul>
-      <p className="mt-3 text-sm text-soft">
-        Of {total} completed run{total === 1 ? "" : "s"}. While a person confirms every decision, every clean run is sent to a person too.
-      </p>
+      <div className="grid grid-cols-2 gap-4">
+        <NumberTile label="Decided by the rules" value={auto} meta={`${pct(auto)}% of ${total} finished`} />
+        <NumberTile label="Sent to a person" value={human} meta={`${pct(human)}% of ${total} finished`} />
+      </div>
+      <Insight>While a person confirms every decision, every clean application is sent to a person too.</Insight>
     </div>
   );
 }
 
 export function TimeToDecisionPanel({ t }: { t: TimeToDecision }) {
+  type TierRow = { key: keyof typeof TIER_LABEL; label: string; avg: number | null; n: number };
+  const rows: TierRow[] = (Object.keys(TIER_LABEL) as (keyof typeof TIER_LABEL)[]).map((k) => ({ key: k, label: TIER_LABEL[k], avg: t.byTier[k].avgMs, n: t.byTier[k].n }));
   return (
-    <div className="grid gap-3">
-      <div className="grid grid-cols-3 gap-3">
-        <Stat label="Overall" value={formatDuration(t.overall.avgMs)} hint={`${t.overall.n} decided`} />
-        <Stat label="Automatic" value={formatDuration(t.auto.avgMs)} hint={`${t.auto.n} runs`} />
-        <Stat label="With human review" value={formatDuration(t.human.avgMs)} hint={`${t.human.n} decided · ${t.awaitingHuman} waiting`} />
+    <div className="grid gap-5">
+      <div className="grid grid-cols-3 gap-4">
+        <NumberTile label="Overall" value={formatDuration(t.overall.avgMs)} meta={`${t.overall.n} decided`} />
+        <NumberTile label="By the rules" value={formatDuration(t.auto.avgMs)} meta={`${t.auto.n} decided`} />
+        <NumberTile label="With a person" value={formatDuration(t.human.avgMs)} meta={`${t.human.n} decided · ${t.awaitingHuman} waiting`} />
       </div>
-      <table className="w-full text-left text-base">
-        <thead className="text-sm text-soft">
-          <tr>
-            <th className="pb-1 font-medium">Priority tier</th>
-            <th className="pb-1 text-right font-medium">Avg time to decision</th>
-            <th className="pb-1 text-right font-medium">Decided</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(Object.keys(TIER_LABEL) as (keyof typeof TIER_LABEL)[]).map((k) => (
-            <tr key={k} className="border-t">
-              <td className="py-1">{TIER_LABEL[k]}</td>
-              <td className="py-1 text-right tabular-nums">{formatDuration(t.byTier[k].avgMs)}</td>
-              <td className="py-1 text-right tabular-nums">{t.byTier[k].n}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="text-sm text-soft">Times with a person fill in as reviewers decide. Cases still waiting aren’t counted. The fast lane should be the quickest.</p>
+      <DataTable
+        rowKey={(r) => r.key}
+        rows={rows}
+        columns={[
+          { key: "tier", label: "Priority tier", width: "minmax(0,1.4fr)", primary: true, render: (r) => r.label },
+          { key: "avg", label: "Average time to decision", width: "minmax(0,1fr)", align: "right", render: (r) => <span className="tabular-nums">{formatDuration(r.avg)}</span> },
+          { key: "n", label: "Decided", width: "minmax(0,0.6fr)", align: "right", render: (r) => <span className="tabular-nums">{r.n}</span> },
+        ]}
+      />
+      <Insight>The fast lane should be the quickest. Cases still waiting for a person aren’t counted.</Insight>
     </div>
   );
 }
@@ -249,41 +227,42 @@ const SEV_BADGE: Record<string, string> = {
 };
 
 export function TopChecks({ checks }: { checks: CheckStat[] }) {
-  if (!checks.length) return <p className="text-lg text-ink/90 md:text-xl">No check has failed in this period.</p>;
+  if (!checks.length) return <p className="text-base text-ink/90">No check has failed in this period.</p>;
   const max = Math.max(...checks.map((c) => c.runs));
   return (
-    <table className="w-full text-left text-base">
-      <thead className="text-sm text-soft">
-        <tr>
-          <th className="pb-1 font-medium">Check</th>
-          <th className="pb-1 font-medium">Severity</th>
-          <th className="w-2/5 pb-1 font-medium">Runs affected</th>
-        </tr>
-      </thead>
-      <tbody>
-        {checks.map((c) => (
-          <tr key={c.check_code} className="border-t">
-            <td className="py-1.5 pr-2">
+    <DataTable
+      rowKey={(c) => c.check_code}
+      rows={checks}
+      columns={[
+        {
+          key: "check",
+          label: "Check",
+          width: "minmax(0,2fr)",
+          primary: true,
+          render: (c) => (
+            <>
               {checkLabel(c.check_code)}
-              <DevOnly><span className="block text-sm text-soft">{c.check_code}</span></DevOnly>
-            </td>
-            <td className="py-1.5 pr-2">
-              <span className={`rounded-full px-2.5 py-0.5 text-sm whitespace-nowrap ${SEV_BADGE[c.severity]}`}>{SEVERITY_LABEL[c.severity] ?? c.severity}</span>
-            </td>
-            <td className="py-1.5">
-              <div className="flex items-center gap-2">
-                <div className="h-2 flex-1 rounded-r-[4px] bg-muted">
-                  <div className="h-2 rounded-r-[4px] bg-brand" style={{ width: `${(c.runs / max) * 100}%` }} />
-                </div>
-                <span className="w-16 text-right tabular-nums">
-                  {c.runs} · {Math.round(c.share * 100)}%
-                </span>
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+              <DevOnly><span className="block text-sm font-normal text-soft">{c.check_code}</span></DevOnly>
+            </>
+          ),
+        },
+        { key: "sev", label: "What happens", width: "minmax(0,1fr)", render: (c) => <span className={`rounded-full px-2.5 py-0.5 text-sm whitespace-nowrap ${SEV_BADGE[c.severity]}`}>{SEVERITY_LABEL[c.severity] ?? c.severity}</span> },
+        {
+          key: "runs",
+          label: "Runs affected",
+          width: "minmax(0,1.3fr)",
+          align: "right",
+          render: (c) => (
+            <span className="flex items-center justify-end gap-3">
+              <span className="h-2 w-full max-w-40 rounded-r-[4px] bg-muted">
+                <span className="block h-2 rounded-r-[4px] bg-brand" style={{ width: `${(c.runs / max) * 100}%` }} />
+              </span>
+              <span className="w-20 shrink-0 tabular-nums">{c.runs} · {Math.round(c.share * 100)}%</span>
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 }
 
