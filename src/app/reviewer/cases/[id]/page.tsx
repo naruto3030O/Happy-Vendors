@@ -112,7 +112,7 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
             <h1 className="text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{vendor.legal_name}</h1>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-soft md:text-lg">
               <span className="tracking-wider text-ink">{vendor.gstin ? formatGstinForDisplay(vendor.gstin) : "—"}</span>
-              <StatusText status={vendor.status} />
+              <StatusText staff status={vendor.status} />
               <span>Version {sub!.version}</span>
               <span>Priority <span className="font-medium text-ink">{vendor.priority_score}</span> · {run.sla_tier === "tier1" ? "Tier 1" : run.sla_tier === "high" ? "High" : "Standard"}</span>
               <span>Owner: <span className="text-ink">{name(run.assigned_to)}</span></span>

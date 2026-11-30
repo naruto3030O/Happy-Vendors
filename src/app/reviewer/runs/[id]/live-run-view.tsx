@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DevOnly } from "@/components/hv/dev-mode";
+import { checkLabel, decisionLabel, fieldLabel, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
 import { LiveBadge } from "@/components/realtime-refresh";
 import { formatDuration } from "@/lib/dashboard/metrics";
@@ -218,11 +220,12 @@ export function LiveRunView(props: {
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-base md:text-lg">
         <LiveBadge state={conn} />
         <span>
-          Run <strong>{replay ? "replay" : run.status}</strong> · {done}/{ordered.length || 14} stages
+          <strong>{replay ? "Replay" : RUN_STATUS_LABEL[run.status] ?? run.status}</strong> · {done} of {ordered.length || 14} stages
           {!replay && totalMs !== null ? ` · ${formatDuration(totalMs)}` : ""}
         </span>
         <span className="text-soft">
-          {run.trigger} · rules v{run.config_version ?? "?"}
+          {TRIGGER_LABEL[run.trigger] ?? run.trigger}
+          <DevOnly> · rules v{run.config_version ?? "?"}</DevOnly>
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canReplay && !replay && (
@@ -259,7 +262,7 @@ export function LiveRunView(props: {
         <div role="alert" className="rounded-2xl bg-[#C62828] px-5 py-4 text-base text-white md:text-lg">
           <p className="font-semibold">A document contains instructions aimed at the AI or the reviewer</p>
           <p className="mt-1">
-            “{injection.evidence?.snippet ?? (injection.internal_message ?? "").slice(0, 160)}”{injection.evidence?.slot ? ` — in the ${injection.evidence.slot.replace(/_/g, " ")}` : ""}. It was
+            “{injection.evidence?.snippet ?? (injection.internal_message ?? "").slice(0, 160)}”{injection.evidence?.slot ? ` — in the ${slotLabel(injection.evidence.slot).toLowerCase()}` : ""}. It was
             ignored: the AI only reads documents and every decision is made by rules in code. This case is never auto-approved.
           </p>
         </div>
@@ -268,7 +271,7 @@ export function LiveRunView(props: {
       {decisionOut?.recommendation && (
         <div className="border-l-8 border-brand py-2 pl-5 text-base md:text-lg">
           <p>
-            <strong>Decision:</strong> {run.decision ?? decisionOut.runDecision} · <strong>AI recommends:</strong> {decisionOut.recommendation.replace("_", " ")}
+            <strong>{decisionLabel(run.decision ?? decisionOut.runDecision)}</strong> · AI recommends: <strong>{recommendationLabel(decisionOut.recommendation)}</strong>
             {decisionOut.assignedTo?.full_name ? ` · assigned to ${decisionOut.assignedTo.full_name}` : ""}
             {decisionOut.dueAt ? ` · due ${new Date(decisionOut.dueAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST` : ""}
           </p>
@@ -299,41 +302,46 @@ export function LiveRunView(props: {
                   <span className="text-lg font-medium text-ink">
                     {s.order}. {s.label}
                   </span>
-                  <span className="text-xs text-soft">{meta.text}</span>
-                  {ms !== null && <span className="font-mono text-xs text-soft">{formatDuration(ms)}</span>}
-                  {stageFindings.length > 0 && <span className="text-xs">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
-                  <span className="basis-full pl-11 text-sm text-soft md:text-base">{s.summary || STAGE_HELP[s.key] || ""}</span>
+                  <span className="text-sm text-soft">{meta.text}</span>
+                  {ms !== null && <span className="text-sm text-soft tabular-nums">{formatDuration(ms)}</span>}
+                  {stageFindings.length > 0 && <span className="text-sm">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
+                  {STAGE_HELP[s.key] && <span className="basis-full pl-11 text-base text-soft">{STAGE_HELP[s.key]}</span>}
+                  {s.summary && <span className="basis-full pl-11 text-base text-ink">{s.summary}</span>}
                 </summary>
                 <div className="mt-4 grid gap-3 pl-11">
                   {stageFindings.map((f) => (
                     <div key={f.id} className="rounded-2xl bg-white p-4 text-sm md:text-base">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${SEV[f.severity]}`}>{SEV_WORD[f.severity]}</span>
-                        <code className="text-xs">{f.check_code}</code>
-                        {f.field && <span className="text-xs text-soft">field: {f.field}</span>}
+                        <strong className="text-ink">{checkLabel(f.check_code)}</strong>
+                        {f.field && <span className="text-sm text-soft">· {fieldLabel(f.field)}</span>}
+                        <DevOnly><span className="text-sm text-soft">· {f.check_code}</span></DevOnly>
                       </p>
                       <p className="mt-1">{f.internal_message}</p>
                       {(f.expected || f.actual) && (
-                        <p className="mt-1 font-mono text-xs">
-                          expected: {f.expected ?? "—"} · actual: {f.actual ?? "—"}
+                        <p className="mt-1 text-sm">
+                          Expected {f.expected ?? "—"} · found {f.actual ?? "—"}
                         </p>
                       )}
                       {f.evidence?.snippet && (
-                        <p className="mt-1 text-xs text-soft">
-                          Evidence ({f.evidence.slot ?? "document"}
-                          {f.evidence.page ? ` p.${f.evidence.page}` : ""}): “{f.evidence.snippet}”
+                        <p className="mt-1 text-sm text-soft">
+                          Source: {f.evidence.slot ? slotLabel(f.evidence.slot) : "document"}
+                          {f.evidence.page ? `, page ${f.evidence.page}` : ""} — “{f.evidence.snippet}”
                         </p>
                       )}
-                      <p className="mt-1 text-xs text-soft">Vendor sees: {f.vendor_message || "(nothing)"}</p>
+                      <p className="mt-1 text-sm text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal only)"}</p>
                     </div>
                   ))}
                   {TERMINAL.has(s.status) && s.output != null && (
-                    <details className="text-xs">
-                      <summary className="cursor-pointer text-soft">Stage output</summary>
-                      <pre className="mt-2 max-h-80 overflow-auto rounded-2xl bg-white p-3">{JSON.stringify(s.output, null, 2)}</pre>
-                    </details>
+                    <DevOnly>
+                      <details className="hv-gradient rounded-2xl p-3 text-sm">
+                        <summary className="cursor-pointer text-[#3F3F3F]">Dev · stage output</summary>
+                        <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-white p-3 font-mono">{JSON.stringify(s.output, null, 2)}</pre>
+                      </details>
+                    </DevOnly>
                   )}
-                  {!TERMINAL.has(s.status) && <p className="text-xs text-soft">No output yet.</p>}
+                  {!TERMINAL.has(s.status) && <p className="text-sm text-soft">No result yet.</p>}
+                  {TERMINAL.has(s.status) && !stageFindings.length && <p className="text-sm text-soft">Nothing found at this stage.</p>}
                 </div>
               </details>
             </li>

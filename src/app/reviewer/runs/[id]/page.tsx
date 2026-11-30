@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { checkLabel, vendorStatusLabel } from "@/lib/labels";
+import { formatGstinForDisplay } from "@/lib/validators";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { LiveRunView, type FindingRow, type RunRow, type StageRow } from "./live-run-view";
@@ -38,7 +40,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
         </div>
         <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{sub.vendors.legal_name}</h1>
         <p className="mt-2 text-base text-soft md:text-lg">
-          <span className="tracking-wider text-ink">{sub.vendors.gstin}</span> · submission v{sub.version} · vendor status {sub.vendors.status.replace("_", " ")} · priority {sub.vendors.priority_score}
+          <span className="tracking-wider text-ink">{sub.vendors.gstin ? formatGstinForDisplay(sub.vendors.gstin) : "—"}</span> · version {sub.version} · {vendorStatusLabel(sub.vendors.status)} · priority {sub.vendors.priority_score}
         </p>
       </div>
       {!!flags?.length && (
@@ -47,7 +49,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
           <ul className="mt-1 list-disc pl-5">
             {flags.map((f) => (
               <li key={f.id}>
-                <span className="font-mono text-xs">{f.code}</span> — {f.note}{" "}
+                {checkLabel(f.code)} — {f.note}{" "}
                 {f.run_id && f.run_id !== id ? (
                   <Link className="font-medium text-link underline underline-offset-4" href={`/reviewer/runs/${f.run_id}`}>
                     open the run that raised it
