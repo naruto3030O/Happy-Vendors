@@ -67,8 +67,8 @@ export function StaffHeader({ role, name, email, unread }: { role: Role; name: s
       </span>
     ) : null;
   return (
-    <header className="bg-white">
-      <div className="mx-auto flex w-full max-w-[1776px] items-center gap-4 px-4 py-4 md:px-[72px]">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
+      <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center gap-4 px-4 md:px-[72px]">
         <Logo href={flat[0].href} />
         <nav aria-label="Main" className="ml-6 hidden items-center gap-7 whitespace-nowrap lg:flex xl:ml-12 xl:gap-10">
           {nav.map((n) =>
@@ -81,7 +81,7 @@ export function StaffHeader({ role, name, email, unread }: { role: Role; name: s
                 ))}
               </NavMenu>
             ) : (
-              <Link key={n.href} href={n.href} aria-current={isActive(n, path) ? "page" : undefined} className={cn("relative py-2 text-base whitespace-nowrap 2xl:text-lg", isActive(n, path) ? "font-medium text-ink" : "text-soft hover:text-ink")}>
+              <Link key={n.href} href={n.href} aria-current={isActive(n, path) ? "page" : undefined} className={cn("relative py-2 text-base whitespace-nowrap", isActive(n, path) ? "font-medium text-ink" : "text-soft hover:text-ink")}>
                 {n.label}
                 {badge(n)}
                 {isActive(n, path) && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-brand" />}
@@ -134,7 +134,7 @@ function NavMenu({ label, active, children }: { label: string; active: boolean; 
   }
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("relative inline-flex items-center gap-1.5 py-2 text-base whitespace-nowrap 2xl:text-lg", active ? "font-medium text-ink" : "text-soft hover:text-ink")}>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("relative inline-flex items-center gap-1.5 py-2 text-base whitespace-nowrap", active ? "font-medium text-ink" : "text-soft hover:text-ink")}>
         {label}
         <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} strokeWidth={1.75} />
         {active && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-brand" />}
@@ -158,13 +158,13 @@ function Profile({ name, email, role }: { name: string; email: string | null; ro
   const box = useDismiss(open, () => setOpen(false));
   return (
     <div ref={box} className="relative ml-auto">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex shrink-0 items-center gap-3 rounded-full border border-[#9A9A9A] py-1.5 pr-4 pl-1.5 text-left hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-6">
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-black text-lg font-semibold text-white md:size-[54px] md:text-xl">{initials(name)}</span>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex shrink-0 items-center gap-2.5 rounded-full border border-[#C9C9C9] py-1 pr-3 pl-1 text-left hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-6">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-black text-sm font-semibold text-white">{initials(name)}</span>
         <span className="hidden sm:grid">
-          <span className="text-lg font-medium whitespace-nowrap text-ink">{name}</span>
-          <span className="text-sm text-ink/80">{ROLE_LABEL[role]}</span>
+          <span className="text-sm leading-tight font-medium whitespace-nowrap text-ink">{name}</span>
+          <span className="text-sm leading-tight text-soft">{ROLE_LABEL[role]}</span>
         </span>
-        <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-ink transition-transform", open && "rotate-180")} strokeWidth={1.5} />
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-ink transition-transform", open && "rotate-180")} strokeWidth={1.75} />
         <span className="sr-only">Account menu</span>
       </button>
       {open && (

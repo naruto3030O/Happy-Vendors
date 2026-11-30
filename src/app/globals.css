@@ -136,6 +136,7 @@
   }
   html {
     @apply font-sans;
+    scroll-padding-top: 5rem; /* the sticky header */
   }
 }
 /* The demo gradient (dev mode only): pink → green → blue → cyan. */

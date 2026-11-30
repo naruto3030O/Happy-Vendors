@@ -27,17 +27,17 @@ export function LandingHero({ next, banner, openSignIn }: { next?: string; banne
   const [open, setOpen] = useState(openSignIn);
   return (
     <>
-      <header className="sticky top-0 z-30 bg-white">
-        <div className="mx-auto flex w-full max-w-[1776px] items-center gap-6 px-4 py-4 md:px-[72px] md:py-6">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
+        <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center gap-6 px-4 md:px-[72px]">
           <Logo />
-          <nav aria-label="Main" className="mx-auto hidden items-center gap-10 text-lg text-soft lg:flex xl:gap-24 xl:text-xl">
+          <nav aria-label="Main" className="mx-auto hidden items-center gap-10 text-base text-soft lg:flex xl:gap-16">
             {NAV.map((n) => (
               <a key={n.href} href={n.href} className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
                 {n.label}
               </a>
             ))}
           </nav>
-          <button type="button" onClick={() => setOpen(true)} className={btn("dark", "md", "ml-auto px-8 text-lg lg:ml-0 xl:text-xl")}>
+          <button type="button" onClick={() => setOpen(true)} className={btn("dark", "sm", "ml-auto px-6 text-base lg:ml-0")}>
             Sign in
           </button>
         </div>

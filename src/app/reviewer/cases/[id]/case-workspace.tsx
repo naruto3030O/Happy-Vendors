@@ -387,7 +387,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
         {/* Decision column first on phones, on the right (sticky) on desktop */}
         {/* The grid item itself is sticky (it sits in the tall row), so it stays in view while the
             evidence on the left scrolls. It scrolls on its own if it is taller than the window. */}
-        <div className="lg:sticky lg:top-6 lg:order-2 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto lg:pr-1">{decisionColumn}</div>
+        <div className="lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-1">{decisionColumn}</div>
 
         <div className="grid min-w-0 gap-10 lg:order-1">
           {/* ── documents */}

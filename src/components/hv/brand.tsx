@@ -8,7 +8,7 @@ import { IconDisc } from "./ui";
 export function Logo({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="inline-flex shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand" aria-label="Happy Vendors home">
-      <Image src="/brand/logo.png" alt="Happy Vendors" width={159} height={47} priority className="h-10 w-auto md:h-[47px]" />
+      <Image src="/brand/logo.png" alt="Happy Vendors" width={159} height={47} priority className="h-8 w-auto md:h-9" />
     </Link>
   );
 }

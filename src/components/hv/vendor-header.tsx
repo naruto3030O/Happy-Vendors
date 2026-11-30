@@ -24,11 +24,11 @@ export function VendorHeader({ name, company, unread, canStartOver }: { name: st
   const path = usePathname();
   const focusMode = path.startsWith("/vendor/apply") || path.startsWith("/vendor/fix");
   return (
-    <header className="bg-white">
-      <div className="mx-auto flex w-full max-w-[1776px] items-center gap-4 px-4 pt-4 pb-4 md:px-[72px] md:pt-4">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
+      <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center gap-4 px-4 md:px-[72px]">
         <Logo href="/vendor" />
         {!focusMode && (
-          <nav aria-label="Main" className="ml-6 hidden items-center gap-12 md:flex xl:ml-28 xl:gap-20">
+          <nav aria-label="Main" className="ml-6 hidden items-center gap-10 md:flex xl:ml-16 xl:gap-12">
             {NAV.map((n) => {
               const active = n.match(path);
               return (
@@ -36,7 +36,7 @@ export function VendorHeader({ name, company, unread, canStartOver }: { name: st
                   key={n.href}
                   href={n.href}
                   aria-current={active ? "page" : undefined}
-                  className={cn("relative py-2 text-lg xl:text-xl", active ? "font-medium text-ink" : "text-soft hover:text-ink")}
+                  className={cn("relative py-2 text-base", active ? "font-medium text-ink" : "text-soft hover:text-ink")}
                 >
                   {n.label}
                   {n.href === "/vendor/notifications" && unread > 0 && (
@@ -98,14 +98,14 @@ function ProfileMenu({ name, company, canStartOver }: { name: string; company: s
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex max-w-[300px] items-center gap-3 rounded-full border border-[#9A9A9A] py-1.5 pr-4 pl-1.5 text-left hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-6"
+        className="flex max-w-[300px] items-center gap-2.5 rounded-full border border-[#C9C9C9] py-1 pr-3 pl-1 text-left hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-6"
       >
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-black text-lg font-semibold text-white md:size-[54px] md:text-xl">{initials(name)}</span>
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-black text-sm font-semibold text-white">{initials(name)}</span>
         <span className="hidden min-w-0 sm:grid">
-          <span className="truncate text-lg font-medium text-ink md:text-xl">{name}</span>
-          {company && <span className="truncate text-sm text-ink/80">{company}</span>}
+          <span className="truncate text-sm leading-tight font-medium text-ink">{name}</span>
+          {company && <span className="truncate text-sm leading-tight text-soft">{company}</span>}
         </span>
-        <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-ink transition-transform", open && "rotate-180")} strokeWidth={1.5} />
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-ink transition-transform", open && "rotate-180")} strokeWidth={1.75} />
         <span className="sr-only">Account menu</span>
       </button>
       {open && (
