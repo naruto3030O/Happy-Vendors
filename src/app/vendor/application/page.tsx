@@ -71,7 +71,7 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
         </PageTitle>
         <div className="ml-auto flex items-center gap-4">
           <StatusText status={status} className="text-lg md:text-xl" />
-          <RealtimeRefresh channel="vendor-status" subs={[{ table: "runs" }, { table: "messages" }]} />
+          <RealtimeRefresh channel="vendor-status" subs={[{ table: "runs" }, { table: "messages" }]} poll={status === "processing"} />
         </div>
       </div>
 

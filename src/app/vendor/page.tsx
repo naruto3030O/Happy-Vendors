@@ -70,7 +70,7 @@ export default async function VendorHome() {
         </h1>
         <div className="ml-auto">
           {/* Suppliers hear only their own runs and messages (RLS). */}
-          <RealtimeRefresh channel="vendor-home" subs={[{ table: "runs" }, { table: "messages" }]} />
+          <RealtimeRefresh channel="vendor-home" subs={[{ table: "runs" }, { table: "messages" }]} poll={vendors.some((v) => v.status === "processing")} />
         </div>
       </div>
 

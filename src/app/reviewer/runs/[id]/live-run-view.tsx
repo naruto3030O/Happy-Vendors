@@ -104,7 +104,7 @@ export function LiveRunView(props: {
   const [run, setRun] = useState(props.initialRun);
   const [stages, setStages] = useState(props.initialStages);
   const [findings, setFindings] = useState(props.initialFindings);
-  const [conn, setConn] = useState<"connecting" | "live" | "offline">("connecting");
+  const [conn, setConn] = useState<"connecting" | "live" | "polling" | "offline">("connecting");
   const [now, setNow] = useState(() => Date.now());
   const [flash, setFlash] = useState<Record<string, number>>({});
   const [announce, setAnnounce] = useState("");
@@ -133,6 +133,8 @@ export function LiveRunView(props: {
   // ── Realtime subscription (RLS applies: only staff receive run_stages / findings events).
   useEffect(() => {
     const supabase = createClient();
+    // Not connected within a few seconds: say so; the poll below keeps the view current.
+    const grace = setTimeout(() => setConn((c) => (c === "connecting" ? "polling" : c)), 6_000);
     const ch = supabase
       .channel(`run-${runId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "run_stages", filter: `run_id=eq.${runId}` }, (p) => {
@@ -156,14 +158,29 @@ export function LiveRunView(props: {
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
+          clearTimeout(grace);
           setConn("live");
           void snapshot(); // anything that changed between server render and subscribe
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setConn("offline");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setConn("polling");
       });
     return () => {
+      clearTimeout(grace);
       supabase.removeChannel(ch);
     };
   }, [runId, snapshot]);
+
+  // ── Never rely on Realtime alone: while the run is in progress (or Realtime is down), re-read it
+  //    every few seconds. Stops when the run finishes, or after 3 minutes of a stuck run.
+  const inProgress = run.status === "queued" || run.status === "running";
+  useEffect(() => {
+    if (!inProgress && conn !== "polling") return;
+    const started = Date.now();
+    const t = setInterval(() => {
+      if (inProgress && conn === "live" && Date.now() - started > 180_000) return clearInterval(t);
+      if (document.visibilityState === "visible") void snapshot();
+    }, inProgress ? 3_000 : 10_000);
+    return () => clearInterval(t);
+  }, [inProgress, conn, snapshot]);
 
   // ── Flash a stage when it finishes (live), and announce it for screen readers.
   const prevStatus = useRef<Record<string, string>>(Object.fromEntries(props.initialStages.map((s) => [s.key, s.status])));

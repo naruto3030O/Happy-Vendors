@@ -801,6 +801,7 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - **Run outcomes.** Each run in run history shows its own outcome (`outcomeOf`: the reviewer's decision on that run, else what the checks decided), with "Application now: …" as a second line. Dashboard totals use the same function and labels (`OUTCOME_LABEL`).
     - **Checklist saves** go through `TickQueue` (`src/lib/review/tick-queue.ts`): one save at a time per case, latest action wins, each item shows Saving… / Saved / Couldn't save — Retry. The server stores a per-item `seq` and ignores an older one.
     - Findings' internal text passes through `plainFinding()` with Dev Mode off (no field keys, rule codes or ids); Dev Mode also shows the stored text.
+74. **Pages never rely on Realtime alone.** `RealtimeRefresh` re-fetches once subscribed. While a page waits on a result (`poll`, e.g. the vendor status page while "Checking"), it also refreshes every 3 s, stopping when the status changes or after 3 minutes. If Realtime hasn't connected within 6 s, or drops, it refreshes every 10 s and the badge says "Updating every few seconds" instead of "Connecting…". The live run view snapshots every 3 s while the run is in progress. `npm run test:realtime` signs the demo supplier in by email-link token (suppliers have no password).
 
 ---
 
@@ -1105,3 +1106,8 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - Checklist ticks are saved in order (last action wins) with a per-item save state and Retry.
 - Small UX: action-named fix items, one status label, "Reading 3 of 4 documents…" with Retry / "Enter details manually", the password hint beside Approve, the home-page timing sentence, the dashboard lane labels, plain-language findings with Dev Mode off.
 - 258 tests and 57 RLS checks pass; `next build` passes.
+
+**Status page live updates (2026-11-30)** (Assumption 74):
+- Live report: the vendor status page stayed on "Checking" after a 7 s run until reloaded, and staff pages showed "Connecting…" for a long time.
+- `npm run test:realtime` on the live project passes (7/7): the demo supplier subscribes in about 250 ms and hears only its own run. Delivery works server-side, so the browser connection is the weak point.
+- Fix: refresh once subscribed (kept), a 3 s poll while "Checking" (3-minute cap), and a 10 s fallback with an honest badge when Realtime isn't connected; the same for the live run view.

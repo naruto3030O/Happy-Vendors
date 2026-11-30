@@ -8,7 +8,7 @@
  *   vendor   → hears ONLY the runs row of their own run (no stages, no findings, not the other run)
  * Temporary rows are deleted afterwards.
  */
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -17,10 +17,19 @@ const password = process.env.SEED_DEMO_PASSWORD!;
 
 type Heard = { table: string; runId: string; event: string };
 
-async function listener(email: string) {
+/** Staff sign in with their password; suppliers have none (Assumption 33), so they redeem a one-time email-link token. */
+async function signIn(c: SupabaseClient, email: string, role: string) {
+  if (role !== "vendor") return (await c.auth.signInWithPassword({ email, password })).error;
+  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (error) return error;
+  return (await c.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" })).error;
+}
+
+async function listener(email: string, role: string) {
   const c = createClient(url, anonKey, { auth: { persistSession: false } });
-  const { error } = await c.auth.signInWithPassword({ email, password });
+  const error = await signIn(c, email, role);
   if (error) throw new Error(`${email}: ${error.message}`);
+  const t0 = Date.now();
   const heard: Heard[] = [];
   const ch = c.channel(`rt-test-${email}`);
   for (const table of ["runs", "run_stages", "findings"]) {
@@ -34,6 +43,7 @@ async function listener(email: string) {
     ch.subscribe((status, err) => {
       if (status === "SUBSCRIBED") {
         clearTimeout(t);
+        console.log(`  ${email} subscribed in ${Date.now() - t0} ms`);
         resolve();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         clearTimeout(t);
@@ -55,11 +65,13 @@ async function tempRun(ownerId: string, label: string) {
 async function main() {
   const profiles = await admin.from("profiles").select("id, email, role");
   const byRole = (role: string) => profiles.data?.find((p) => p.role === role);
-  const vendorP = byRole("vendor"), reviewerP = byRole("reviewer"), adminP = byRole("admin");
+  // The demo supplier specifically (fixture companies have their own supplier accounts).
+  const demoVendorEmail = (process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test").toLowerCase();
+  const vendorP = profiles.data?.find((p) => p.email?.toLowerCase() === demoVendorEmail), reviewerP = byRole("reviewer"), adminP = byRole("admin");
   if (!vendorP || !reviewerP || !adminP) throw new Error("Run npm run seed first");
 
-  const reviewer = await listener(reviewerP.email);
-  const vendor = await listener(vendorP.email);
+  const reviewer = await listener(reviewerP.email, "reviewer");
+  const vendor = await listener(vendorP.email, "vendor");
   console.log("✓ reviewer and vendor subscribed");
 
   const own = await tempRun(vendorP.id, "vendor-owned");
