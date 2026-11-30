@@ -9,8 +9,9 @@ import { Banner } from "@/components/auth/banners";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/dashboard/widgets";
-import { cancelStaffInviteAction, deactivateStaffAction, reactivateStaffAction, resendStaffInviteAction, setOutOfOfficeAction, setRoleAction } from "../actions";
+import {cancelStaffInviteAction, deactivateStaffAction, reactivateStaffAction, resendStaffInviteAction, setOutOfOfficeAction } from "../actions";
 import { InviteStaffForm } from "./invite-staff";
+import { RoleSelect } from "./role-select";
 import { PageTitle } from "@/components/hv/ui";
 
 const ist = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
@@ -34,6 +35,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
     getAppSettings(),
   ]);
   const staff = (people ?? []).filter((p) => p.role !== "vendor");
+  const activeAdmins = staff.filter((p) => p.role === "admin" && p.status !== "deactivated").length;
   const vendors = (people ?? []).filter((p) => p.role === "vendor");
   const now = nowMs();
 
@@ -56,8 +58,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
 
       <Panel title={`Staff (${staff.length} accounts, ${invites?.length ?? 0} invited)`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead className="text-left text-muted-foreground">
+          <table className="w-full min-w-[900px] text-base">
+            <thead className="text-left text-sm text-soft">
               <tr>
                 <th className="py-1 pr-2 font-medium">Name</th>
                 <th className="py-1 pr-2 font-medium">Status</th>
@@ -72,12 +74,12 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 const expired = new Date(i.expires_at).getTime() < now;
                 return (
                   <tr key={i.id} className="border-t align-middle">
-                    <td className="py-2 pr-2">{i.full_name ?? "—"}<span className="block text-xs text-muted-foreground">{i.email}</span></td>
-                    <td className="py-2 pr-2">{expired ? <span className="text-[#9A5B00]">Invite expired</span> : <>Invited<span className="block text-xs text-muted-foreground">until {ist(i.expires_at)}</span></>}</td>
+                    <td className="py-3 pr-3">{i.full_name ?? "—"}<span className="block text-sm text-soft">{i.email}</span></td>
+                    <td className="py-3 pr-3">{expired ? <span className="text-[#9A5B00]">Invite expired</span> : <>Invited<span className="block text-sm text-soft">until {ist(i.expires_at)}</span></>}</td>
                     <td className="py-2 pr-2 capitalize">{i.role}</td>
                     <td className="py-2 pr-2 text-muted-foreground">—</td>
-                    <td className="py-2 pr-2">—</td>
-                    <td className="py-2">
+                    <td className="py-3 pr-3">—</td>
+                    <td className="py-3">
                       <div className="flex gap-2">
                         <form action={resendStaffInviteAction}><input type="hidden" name="id" value={i.id} /><Button size="sm" variant="outline" type="submit">Resend</Button></form>
                         <form action={cancelStaffInviteAction}><input type="hidden" name="id" value={i.id} /><Button size="sm" variant="ghost" type="submit">Cancel</Button></form>
@@ -90,44 +92,47 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 const off = p.status === "deactivated";
                 return (
                   <tr key={p.id} className={`border-t align-middle ${off ? "text-muted-foreground" : ""}`}>
-                    <td className="py-2 pr-2">
+                    <td className="py-3 pr-3">
                       {p.full_name ?? "—"}
                       {p.id === me.id ? " (you)" : ""}
-                      <span className="block text-xs text-muted-foreground">{p.email}</span>
+                      <span className="block text-sm text-soft">{p.email}</span>
                     </td>
-                    <td className="py-2 pr-2">{off ? <>Deactivated<span className="block text-xs">{ist(p.deactivated_at)}</span></> : p.is_out_of_office ? "Active · out of office" : "Active"}</td>
-                    <td className="py-2 pr-2">
+                    <td className="py-3 pr-3">{off ? <>Deactivated<span className="block text-xs">{ist(p.deactivated_at)}</span></> : p.is_out_of_office ? "Active · out of office" : "Active"}</td>
+                    <td className="py-3 pr-3">
                       {off ? (
                         <span className="capitalize">{p.role}</span>
                       ) : (
-                        <form action={setRoleAction} className="flex items-center gap-1">
-                          <input type="hidden" name="id" value={p.id} />
-                          <select name="role" defaultValue={p.role} aria-label={`Role for ${p.full_name ?? p.email}`} className="h-10 rounded-xl border border-line bg-white px-3">
-                            <option value="requester">Requester</option>
-                            <option value="reviewer">Reviewer</option>
-                            <option value="admin">Admin</option>
-                          </select>
-                          <Button type="submit" size="sm" variant="outline">Save</Button>
-                        </form>
+                        <RoleSelect id={p.id} role={p.role} label={`Role for ${p.full_name ?? p.email}`} locked={p.role === "admin" && activeAdmins <= 1 ? "The last admin can’t be changed to another role" : undefined} />
                       )}
                     </td>
-                    <td className="py-2 pr-2">{ist(lastSignIns.get(p.id))}</td>
-                    <td className="py-2 pr-2">{cases.filter((c) => c.assignedTo === p.id).length}</td>
-                    <td className="py-2">
+                    <td className="py-3 pr-3">{ist(lastSignIns.get(p.id))}</td>
+                    <td className="py-3 pr-3">{cases.filter((c) => c.assignedTo === p.id).length}</td>
+                    <td className="py-3">
                       {off ? (
                         <form action={reactivateStaffAction}><input type="hidden" name="id" value={p.id} /><Button size="sm" variant="outline" type="submit">Reactivate</Button></form>
                       ) : (
                         <div className="flex flex-wrap gap-2">
-                          {p.role !== "requester" && (
-                            <form action={setOutOfOfficeAction}>
-                              <input type="hidden" name="id" value={p.id} />
-                              <input type="hidden" name="out" value={p.is_out_of_office ? "0" : "1"} />
-                              <Button type="submit" size="sm" variant="outline">{p.is_out_of_office ? "Mark available" : "Out of office"}</Button>
-                            </form>
-                          )}
-                          {p.id !== me.id && (
-                            <form action={deactivateStaffAction}><input type="hidden" name="id" value={p.id} /><Button type="submit" size="sm" variant="ghost" className="text-[#C62828]">Deactivate</Button></form>
-                          )}
+                          {(() => {
+                            const oooBlocked = p.role === "requester" ? "Requesters don’t review cases" : undefined;
+                            const offBlocked = p.id === me.id ? "You can’t deactivate your own account" : p.role === "admin" && activeAdmins <= 1 ? "The last admin can’t be deactivated" : undefined;
+                            return (
+                              <>
+                                <form action={setOutOfOfficeAction}>
+                                  <input type="hidden" name="id" value={p.id} />
+                                  <input type="hidden" name="out" value={p.is_out_of_office ? "0" : "1"} />
+                                  <span title={oooBlocked}>
+                                    <Button type="submit" size="sm" variant="outline" disabled={!!oooBlocked}>{p.is_out_of_office ? "Mark available" : "Out of office"}</Button>
+                                  </span>
+                                </form>
+                                <form action={deactivateStaffAction}>
+                                  <input type="hidden" name="id" value={p.id} />
+                                  <span title={offBlocked}>
+                                    <Button type="submit" size="sm" variant="outline" disabled={!!offBlocked} className="text-[#C62828]">Deactivate</Button>
+                                  </span>
+                                </form>
+                              </>
+                            );
+                          })()}
                         </div>
                       )}
                     </td>
@@ -137,12 +142,12 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Deactivate ends every session at once, blocks sign-in and moves open cases to the least-loaded reviewer. The person&apos;s history stays in the audit log. The last admin can&apos;t be deactivated or demoted.</p>
+        <p className="mt-3 text-sm text-soft">Deactivate ends every session at once, blocks sign-in and moves open cases to the least-loaded reviewer. The person&apos;s history stays in the audit log. The last admin can&apos;t be deactivated or demoted.</p>
       </Panel>
 
       <Panel title={`Suppliers (${vendors.length})`}>
-        <p className="mb-2 text-xs text-muted-foreground">Supplier accounts are created by email sign-in and are always suppliers.</p>
-        <ul className="grid gap-1 text-sm">
+        <p className="mb-3 text-base text-soft">Supplier accounts are created by email sign-in and are always suppliers.</p>
+        <ul className="grid gap-2 text-base">
           {vendors.map((v) => (
             <li key={v.id}>{v.full_name ?? "—"} · {v.email}</li>
           ))}

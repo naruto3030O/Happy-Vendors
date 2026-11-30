@@ -1,9 +1,13 @@
 import Link from "next/link";
+import { DevOnly } from "@/components/hv/dev-mode";
+import { auditLabel } from "@/lib/labels";
+
+const ROLE_WORD: Record<string, string> = { admin: "Admin", reviewer: "Reviewer", requester: "Requester", vendor: "Supplier", staff: "Staff", system: "Automatic" };
+const ENTITY_WORD: Record<string, string> = { auth: "Sign-in", run: "Case", vendor: "Vendor", profile: "User", rules_config: "Rules", checklist_config: "Checklist", settings: "Settings", database: "Demo data", vendor_invite: "Vendor invite" };
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { queryAudit } from "@/lib/audit/query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/dashboard/widgets";
 import { PageTitle } from "@/components/hv/ui";
 
@@ -27,57 +31,85 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <PageTitle green="log">Audit</PageTitle>
-          <p className="text-sm text-muted-foreground">Append-only: nobody, including admins, can edit or delete entries. Times in IST.</p>
-        </div>
-        <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="ml-auto text-sm underline">Export CSV (these filters)</a>
+    <div className="grid gap-10">
+      <div className="flex flex-wrap items-end gap-4">
+        <PageTitle green="log" sub="Every action in the system, newest first. Nobody — admins included — can edit or delete an entry. Times in IST.">
+          Audit
+        </PageTitle>
+        <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="ml-auto text-base font-medium text-link underline underline-offset-4">Export CSV (these filters)</a>
       </div>
-      <form className="grid gap-2 sm:grid-cols-6" method="get">
-        <Input name="action" placeholder="Action starts with… e.g. review. / rules. / auth." defaultValue={f.action} className="sm:col-span-2" aria-label="Action starts with" />
-        <select name="entity" defaultValue={f.entity ?? ""} aria-label="Entity" className="h-9 rounded-md border bg-transparent px-2 text-sm">
-          <option value="">Any entity</option>
+      <form className="flex flex-wrap items-end gap-3 border-b border-dotted border-[#9A9A9A] pb-6" method="get">
+        <label className="grid gap-1.5">
+          <span className="text-sm text-soft">Action</span>
+          <select name="action" defaultValue={f.action ?? ""}>
+            <option value="">Any action</option>
+            <option value="auth.">Sign-ins</option>
+            <option value="review.">Decisions</option>
+            <option value="case.">Assignments</option>
+            <option value="run.">Checks</option>
+            <option value="rules.">Rule changes</option>
+            <option value="settings.">Settings changes</option>
+            <option value="user.">User changes</option>
+            <option value="sla.">Deadlines</option>
+            <option value="bank.">Bank details viewed</option>
+            {f.action && !["auth.", "review.", "case.", "run.", "rules.", "settings.", "user.", "sla.", "bank."].includes(f.action) && <option value={f.action}>{f.action}</option>}
+          </select>
+        </label>
+        <label className="grid gap-1.5">
+          <span className="text-sm text-soft">About</span>
+        <select name="entity" defaultValue={f.entity ?? ""}>
+          <option value="">Anything</option>
           {ENTITIES.map((e) => (
-            <option key={e} value={e}>{e}</option>
+            <option key={e} value={e}>{ENTITY_WORD[e] ?? e}</option>
           ))}
         </select>
-        <select name="actor" defaultValue={f.actor ?? ""} aria-label="Who" className="h-9 rounded-md border bg-transparent px-2 text-sm">
+        </label>
+        <label className="grid gap-1.5">
+          <span className="text-sm text-soft">Who</span>
+        <select name="actor" defaultValue={f.actor ?? ""}>
           <option value="">Anyone</option>
           {(people ?? []).map((p) => (
             <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>
           ))}
         </select>
-        <Input name="from" type="date" defaultValue={f.from} aria-label="From (IST)" />
-        <Input name="to" type="date" defaultValue={f.to} aria-label="To (IST)" />
-        <div className="flex items-center gap-3 sm:col-span-6">
-          <Button type="submit" size="sm">Filter</Button>
-          <Link href="/admin/audit" className="text-base font-medium text-link underline underline-offset-4">Clear</Link>
-        </div>
+        </label>
+        <label className="grid gap-1.5">
+          <span className="text-sm text-soft">From</span>
+          <input name="from" type="date" defaultValue={f.from} />
+        </label>
+        <label className="grid gap-1.5">
+          <span className="text-sm text-soft">To</span>
+          <input name="to" type="date" defaultValue={f.to} />
+        </label>
+        <Button type="submit" className="h-11">Filter</Button>
+        <Link href="/admin/audit" className="pb-2.5 text-base font-medium text-link underline underline-offset-4">Clear</Link>
       </form>
       <Panel title={`Entries (${rows.length}${rows.length === 300 ? "+, newest first" : ""})`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead className="text-left text-muted-foreground">
+          <table className="w-full min-w-[820px] text-base">
+            <thead className="text-left text-sm text-soft">
               <tr>
                 <th className="py-1 pr-2 font-medium">When (IST)</th>
                 <th className="py-1 pr-2 font-medium">Who</th>
                 <th className="py-1 pr-2 font-medium">Action</th>
                 <th className="py-1 pr-2 font-medium">Entity</th>
-                <th className="py-1 font-medium">Details</th>
+                <th className="py-1 font-medium"><span className="sr-only">Details</span></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t align-top">
-                  <td className="whitespace-nowrap py-1 pr-2">{ist(r.at)}</td>
-                  <td className="py-1 pr-2">
-                    {who(r.actor_id)} <span className="text-xs text-muted-foreground">{r.actor_role}</span>
+                <tr key={r.id} className="border-t border-[#E6E6E6] align-top">
+                  <td className="py-3 pr-3 whitespace-nowrap">{ist(r.at)}</td>
+                  <td className="py-3 pr-3">
+                    {r.actor_id ? who(r.actor_id) : "System"}
+                    <span className="block text-sm text-soft">{ROLE_WORD[r.actor_role] ?? r.actor_role}{r.action === "auth.demo_sign_in" ? " · demo sign-in" : ""}</span>
                   </td>
-                  <td className="py-1 pr-2 font-mono text-xs">{r.action}</td>
-                  <td className="py-1 pr-2 text-xs">
-                    {r.entity}
+                  <td className="py-3 pr-3" title={r.action}>
+                    {auditLabel(r.action)}
+                    <DevOnly><span className="block text-sm text-soft">{r.action}</span></DevOnly>
+                  </td>
+                  <td className="py-3 pr-3 text-sm">
+                    {ENTITY_WORD[r.entity] ?? r.entity}
                     {r.entity_id ? (
                       <>
                         {" · "}
@@ -85,11 +117,13 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
                       </>
                     ) : null}
                   </td>
-                  <td className="py-1 text-xs">
+                  <td className="py-3 text-sm">
+                    <DevOnly>
                     <details>
-                      <summary className="cursor-pointer text-muted-foreground">before / after</summary>
-                      <pre className="max-w-xl overflow-auto whitespace-pre-wrap">{JSON.stringify({ before: r.before, after: r.after }, null, 1)}</pre>
+                      <summary className="cursor-pointer font-medium text-link underline underline-offset-4">Dev · raw before / after</summary>
+                      <pre className="mt-2 max-w-xl overflow-auto rounded-2xl bg-lilac p-3 whitespace-pre-wrap">{JSON.stringify({ before: r.before, after: r.after }, null, 1)}</pre>
                     </details>
+                    </DevOnly>
                   </td>
                 </tr>
               ))}
