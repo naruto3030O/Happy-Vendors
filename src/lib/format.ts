@@ -17,3 +17,13 @@ export function phoneDisplay(value: string | null | undefined): string {
 
 /** Bank account for display: only the last 4 digits are ever known to the UI. */
 export const maskedAccount = (last4: string | null | undefined) => (last4 ? `XXXX XXXX ${last4}` : "");
+
+/**
+ * CIN grouped by meaning: U 15122 KA 2019 PTC 128455 (listing · industry · state · year ·
+ * ownership · number). An LLPIN (AAB-1234) or anything else is shown as typed.
+ */
+export function cinDisplay(value: string | null | undefined): string {
+  const v = String(value ?? "").replace(/\s/g, "").toUpperCase();
+  const m = v.match(/^([LU])(\d{5})([A-Z]{2})(\d{4})([A-Z]{3})(\d{6})$/);
+  return m ? m.slice(1).join(" ") : v;
+}

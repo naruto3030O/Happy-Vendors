@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DevOnly } from "@/components/hv/dev-mode";
-import { checkLabel, decisionLabel, fieldLabel, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
+import { checkLabel, decisionLabel, fieldLabel, plainText, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
 import { LiveBadge } from "@/components/realtime-refresh";
 import { formatDuration } from "@/lib/dashboard/metrics";
@@ -279,7 +279,7 @@ export function LiveRunView(props: {
             {decisionOut.assignedTo?.full_name ? ` · assigned to ${decisionOut.assignedTo.full_name}` : ""}
             {decisionOut.dueAt ? ` · due ${new Date(decisionOut.dueAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST` : ""}
           </p>
-          {decisionOut.reasons?.length ? <p className="mt-1 text-soft">{decisionOut.reasons.join(" ")}</p> : null}
+          {decisionOut.reasons?.length ? <p className="mt-1 text-soft">{plainText(decisionOut.reasons.join(" "))}</p> : null}
         </div>
       )}
 
@@ -312,7 +312,7 @@ export function LiveRunView(props: {
                   {STAGE_HELP[s.key] && <span className="basis-full pl-11 text-base text-soft">{STAGE_HELP[s.key]}</span>}
                   {s.summary && (
                     <span className="basis-full pl-11 text-base text-ink">
-                      {plainSummary(s.summary)}
+                      {plainText(plainSummary(s.summary))}
                       {plainSummary(s.summary) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
                     </span>
                   )}

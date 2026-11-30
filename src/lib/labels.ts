@@ -160,3 +160,16 @@ const AUDIT_LABEL: Record<string, string> = {
   "user.role_changed": "Role changed",
 };
 export const auditLabel = (action: string) => AUDIT_LABEL[action] ?? humanize(action.split(".").slice(-2).join(" "));
+
+/**
+ * Stored sentences from earlier runs, in plain words: autonomy keys and ISO dates
+ * ("autonomy is assist", "2026-12-02") become "a person confirms every decision", "Wed 2 Dec".
+ */
+export function plainText(t: string): string {
+  return t
+    .replace(/autonomy is assist, so a reviewer confirms/g, "a person confirms every decision, so a reviewer will confirm")
+    .replace(/autonomy is auto_clean, so the vendor is approved automatically/g, "clean applications are approved automatically")
+    .replace(/autonomy is assist/g, "a person confirms every decision")
+    .replace(/autonomy is auto_clean/g, "clean applications are approved automatically")
+    .replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, m, d) => new Date(`${y}-${m}-${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", ""));
+}

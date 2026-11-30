@@ -10,6 +10,7 @@ import { SlaCountdown } from "@/components/review/sla-countdown";
 import { OutcomeTiles, PendingAgeingPanel, StatRow } from "@/components/dashboard/widgets";
 import { btn, Lead, PageTitle, Section, TextLink } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
+import { plainText } from "@/lib/labels";
 import { QueueDropdowns } from "./queue-filters";
 
 const REC: Record<string, { label: string; tone: string; icon: typeof CircleCheck }> = {
@@ -122,7 +123,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
                       </summary>
                       <ul className="mt-3 grid gap-1 text-sm text-ink lg:absolute lg:z-10 lg:mt-2 lg:w-[380px] lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
                         {r.priorityReasons.filter((x) => x.signal !== "Waiting time").map((x) => (
-                          <li key={x.signal}><span className="font-medium tabular-nums">+{x.points}</span> {x.signal}: <span className="text-soft">{x.detail}</span></li>
+                          <li key={x.signal}><span className="font-medium tabular-nums">+{x.points}</span> {x.signal}: <span className="text-soft">{plainText(x.detail)}</span></li>
                         ))}
                         <li><span className="font-medium tabular-nums">+{r.agingPoints}</span> Waiting time <span className="text-soft">(live)</span></li>
                       </ul>

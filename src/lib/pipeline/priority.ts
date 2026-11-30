@@ -12,6 +12,9 @@
  */
 import { DEFAULT_RULES } from "@/lib/config/defaults";
 
+/** "2026-12-02" → "Wed 2 Dec" (IST), for the reasons people read. */
+const humanDay = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+
 export type PriorityReason = { signal: string; points: number; detail: string };
 export type PriorityResult = { score: number; tier: "tier1" | "high" | "standard"; isStrategic: boolean; reasons: PriorityReason[] };
 
@@ -51,7 +54,7 @@ export function scorePriority(p: PriorityInput): PriorityResult {
   if (p.invite) {
     const days = daysUntil(p.invite.neededBy, p.now);
     const band = w.need_by.bands_days.find((b) => days <= b.within);
-    reasons.push({ signal: "Needed by (invite)", points: Math.min(w.need_by.max, band?.points ?? 0), detail: `${p.invite.neededBy} — ${days === 0 ? "today or overdue" : `${days} day${days === 1 ? "" : "s"} away`}` });
+    reasons.push({ signal: "Needed by (invite)", points: Math.min(w.need_by.max, band?.points ?? 0), detail: `${humanDay(p.invite.neededBy)} — ${days === 0 ? "today or overdue" : `${days} day${days === 1 ? "" : "s"} away`}` });
 
     const spend = p.invite.spend;
     if (spend > 0) {

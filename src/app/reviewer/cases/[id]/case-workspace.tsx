@@ -6,8 +6,8 @@ import { Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ExternalLin
 import { createClient } from "@/lib/supabase/client";
 import { DevOnly, useDevMode } from "@/components/hv/dev-mode";
 import { btn, H2 } from "@/components/hv/ui";
-import { group4, maskedAccount } from "@/lib/format";
-import { checkLabel, fieldLabel, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
+import { cinDisplay, group4, maskedAccount } from "@/lib/format";
+import { checkLabel, fieldLabel, plainText, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { formatGstinForDisplay } from "@/lib/validators";
 import { FIELD_LABELS, SLOT_INFO, type DocumentSlot, type FieldKey } from "@/lib/vendor/form";
@@ -79,7 +79,8 @@ const norm = (s: unknown) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g,
 const display = (field: string, v: string | null | undefined) => {
   if (!v) return v ?? "";
   if (field === "gstin") return formatGstinForDisplay(v);
-  if (field === "ifsc" || field === "cin_or_llpin" || field === "cin") return group4(v);
+  if (field === "cin_or_llpin" || field === "cin") return cinDisplay(v);
+  if (field === "ifsc") return group4(v);
   return v;
 };
 
@@ -250,7 +251,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
 
   // ── the decision column (sticky on desktop)
   const decisionColumn = (
-    <div className="grid content-start gap-8 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:pr-1">
+    <div className="grid content-start gap-8">
       <section aria-labelledby="chk-h" className="grid gap-4 rounded-3xl bg-lilac px-5 py-6 md:px-6">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="chk-h" className="text-2xl font-semibold text-ink">Checklist</h2>
@@ -378,12 +379,14 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
             {rec && <span className="mt-1 block text-lg font-normal text-ink/80">{rec.sub}</span>}
           </span>
         </p>
-        {data.reasons.length > 0 && <ul className="mt-3 grid list-disc gap-1 pl-16 text-base text-ink">{data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+        {data.reasons.length > 0 && <ul className="mt-3 grid list-disc gap-1 pl-16 text-base text-ink">{data.reasons.map((r) => <li key={r}>{plainText(r)}</li>)}</ul>}
       </div>
 
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         {/* Decision column first on phones, on the right (sticky) on desktop */}
-        <div className="lg:order-2">{decisionColumn}</div>
+        {/* The grid item itself is sticky (it sits in the tall row), so it stays in view while the
+            evidence on the left scrolls. It scrolls on its own if it is taller than the window. */}
+        <div className="lg:sticky lg:top-6 lg:order-2 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto lg:pr-1">{decisionColumn}</div>
 
         <div className="grid min-w-0 gap-10 lg:order-1">
           {/* ── documents */}
@@ -540,7 +543,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
               <ul className="grid gap-2 text-base">
                 {data.priority.reasons.map((r) => (
                   <li key={r.signal}>
-                    <span className="inline-block w-10 font-semibold text-ink tabular-nums">+{r.points}</span> {r.signal} <span className="text-soft">— {r.detail}</span>
+                    <span className="inline-block w-10 font-semibold text-ink tabular-nums">+{r.points}</span> {r.signal} <span className="text-soft">— {plainText(r.detail)}</span>
                   </li>
                 ))}
                 {!data.priority.reasons.length && <li className="text-soft">No priority signals.</li>}

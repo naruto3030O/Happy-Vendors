@@ -77,7 +77,7 @@ export function decide(findings: Finding[], autonomy: "assist" | "auto_clean"): 
       needsHuman: false,
       highestSeverity: highest,
       counts,
-      reasons: ["All checks passed; autonomy is auto_clean, so the vendor is approved automatically."],
+      reasons: ["All checks passed, and clean applications are approved automatically."],
     };
   }
   return {
@@ -87,7 +87,7 @@ export function decide(findings: Finding[], autonomy: "assist" | "auto_clean"): 
     needsHuman: true,
     highestSeverity: highest,
     counts,
-    reasons: ["All checks passed. AI recommends approve; autonomy is assist, so a reviewer confirms."],
+    reasons: ["All checks passed. A person confirms every decision, so a reviewer will confirm."],
   };
 }
 
