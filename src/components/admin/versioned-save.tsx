@@ -4,16 +4,25 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { diffJson, type Change } from "@/lib/config/versions";
+import { CHECK_LABEL, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
+import { DevOnly } from "@/components/hv/dev-mode";
+
+/** "severity.BANK_NAME_FAIL" → "What fails do › Bank account isn’t in the company’s name" (plain words; the path itself in Dev Mode). */
+const SECTION: Record<string, string> = { severity: "When a check fails", name_match: "Name matching", quality: "Photo quality", ai: "AI confidence", required_documents: "Required documents", required_fields: "Required details", pending: "Pending applications", priority_weights: "Priority score", invites: "Vendor invites", session_policy: "Security", sla_hours: "Review deadlines", autonomy_level: "Autonomy", demo_mode: "Demo mode" };
+const words = (seg: string) => CHECK_LABEL[seg] ?? SECTION[seg] ?? (/^[a-z_]+$/.test(seg) && seg.includes("_") ? slotLabel(seg) : seg.replace(/_/g, " "));
+const pathWords = (path: string) => path.split(".").map(words).join(" › ");
+const value = (v: unknown) => (typeof v === "string" && SEVERITY_LABEL[v] ? SEVERITY_LABEL[v] : v);
 
 const show = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 
 export function ChangeList({ changes }: { changes: Change[] }) {
-  if (!changes.length) return <p className="text-sm text-muted-foreground">No changes.</p>;
+  if (!changes.length) return <p className="text-base text-soft">No changes.</p>;
   return (
-    <ul className="grid gap-1 text-sm">
+    <ul className="grid gap-2 text-base">
       {changes.map((c) => (
         <li key={c.path} className="break-words">
-          <span className="font-mono text-xs">{c.path}</span>: <del className="text-[#C62828]">{show(c.before)}</del> → <ins className="text-link no-underline dark:text-emerald-400">{show(c.after)}</ins>
+          <span className="font-medium">{pathWords(c.path)}</span>: <del className="text-[#C62828]">{show(value(c.before))}</del> → <ins className="text-link no-underline">{show(value(c.after))}</ins>
+          <DevOnly><span className="block text-sm text-soft">{c.path}</span></DevOnly>
         </li>
       ))}
     </ul>

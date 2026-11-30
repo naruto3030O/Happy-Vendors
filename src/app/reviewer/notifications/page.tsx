@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { DevOnly } from "@/components/hv/dev-mode";
-import { PageTitle, SectionHeading } from "@/components/hv/ui";
+import { H2, PageTitle } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
 import { markAllReadAction } from "./actions";
 import { AvailabilityToggles } from "./availability";
@@ -36,15 +36,15 @@ export default async function NotificationsPage() {
         </div>
       </div>
 
-      <section id="availability" aria-labelledby="avail-h" className="grid scroll-mt-28 gap-2">
-        <SectionHeading id="avail-h">My availability</SectionHeading>
+      <section id="availability" aria-labelledby="avail-h" className="grid scroll-mt-28 gap-2 border-t border-dotted border-[#9A9A9A] pt-8">
+        <H2 id="avail-h">My availability</H2>
         <AvailabilityToggles initial={{ outOfOffice: !!profile?.is_out_of_office, muteNonUrgent: !!profile?.mute_non_urgent }} />
       </section>
 
-      <section aria-labelledby="inbox-h" className="grid gap-2">
-        <SectionHeading id="inbox-h">Inbox</SectionHeading>
+      <section aria-labelledby="inbox-h" className="grid gap-2 border-t border-dotted border-[#9A9A9A] pt-8">
+        <H2 id="inbox-h">Inbox</H2>
         {!list?.length ? (
-          <p className="py-6 text-base text-soft md:text-lg">Nothing yet. You’ll hear here when a case is assigned to you or a deadline gets close.</p>
+          <p className="py-6 text-lg text-ink/90 md:text-xl">Nothing yet. You’ll hear here when a case is assigned to you or a deadline gets close.</p>
         ) : (
           <ul>
             {list.map((n) => {
