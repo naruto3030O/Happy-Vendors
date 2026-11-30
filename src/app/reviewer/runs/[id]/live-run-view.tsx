@@ -62,6 +62,10 @@ const SEV: Record<FindingRow["severity"], string> = {
   info: "bg-fill text-soft",
 };
 const SEV_WORD: Record<FindingRow["severity"], string> = { blocker: "Blocker", fixable: "Vendor can fix", review: "Needs a person", info: "Note" };
+/** Stage summaries are stored as written by the pipeline; delivery internals become plain words (raw in Dev Mode). */
+const plainSummary = (t: string) =>
+  t.replace(/email skipped \([^)]*\)/g, "email not sent (email isn’t set up for this address)").replace(/email failed \([^)]*\)/g, "email couldn’t be sent — the message is in the vendor’s portal");
+
 /** What each stage does, in plain words (shown under the stage name until it has its own summary). */
 const STAGE_HELP: Record<string, string> = {
   intake: "Are the files real PDFs or photos, not too big, not locked, not uploaded twice?",
@@ -306,7 +310,12 @@ export function LiveRunView(props: {
                   {ms !== null && <span className="text-sm text-soft tabular-nums">{formatDuration(ms)}</span>}
                   {stageFindings.length > 0 && <span className="text-sm">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
                   {STAGE_HELP[s.key] && <span className="basis-full pl-11 text-base text-soft">{STAGE_HELP[s.key]}</span>}
-                  {s.summary && <span className="basis-full pl-11 text-base text-ink">{s.summary}</span>}
+                  {s.summary && (
+                    <span className="basis-full pl-11 text-base text-ink">
+                      {plainSummary(s.summary)}
+                      {plainSummary(s.summary) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
+                    </span>
+                  )}
                 </summary>
                 <div className="mt-4 grid gap-3 pl-11">
                   {stageFindings.map((f) => (
