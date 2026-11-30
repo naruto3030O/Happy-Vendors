@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/dashboard/widgets";
 import { reviewSpendAction } from "../actions";
 import { PageTitle } from "@/components/hv/ui";
+import { DataTable } from "@/components/hv/text";
+
+const day = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 
 const inr = (n: number) => (n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)} Cr` : n >= 1e5 ? `₹${+(n / 1e5).toFixed(2)} L` : `₹${n.toLocaleString("en-IN")}`);
 
@@ -20,52 +23,52 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
   const name = (id: string) => people?.find((p) => p.id === id)?.full_name ?? "—";
   const toConfirm = (invites ?? []).filter((i) => i.spend_status === "unverified");
 
+  const SPEND: Record<string, string> = { not_required: "No confirmation needed", unverified: "Waiting for you", confirmed: "Confirmed", rejected: "Not counted" };
+  const STATUS: Record<string, string> = { sent: "Sent — waiting for the vendor", accepted: "Accepted by the vendor", cancelled: "Cancelled" };
   const table = (list: typeof invites) => (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[900px] text-sm">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className="py-1 pr-2 font-medium">Vendor</th>
-            <th className="py-1 pr-2 font-medium">Requested by</th>
-            <th className="py-1 pr-2 font-medium">Needed by</th>
-            <th className="py-1 pr-2 font-medium">Spend / year</th>
-            <th className="py-1 pr-2 font-medium">Why</th>
-            <th className="py-1 font-medium">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(list ?? []).map((i) => (
-            <tr key={i.id} className="border-t align-top">
-              <td className="py-2 pr-2"><span className="font-medium">{i.company_name}</span><span className="block text-xs text-muted-foreground">{i.contact_email} · {i.category}</span></td>
-              <td className="py-2 pr-2">{name(i.requested_by)}</td>
-              <td className="py-2 pr-2">{i.needed_by}{i.urgent_justification && <span className="block text-xs text-[#9A5B00]">urgent: {i.urgent_justification}</span>}</td>
-              <td className="py-2 pr-2">
-                {inr(Number(i.expected_annual_spend_inr))}
-                <span className="block text-xs text-muted-foreground">{i.spend_status.replace("_", " ")}</span>
-                {i.spend_status === "unverified" && (
-                  <div className="mt-1 flex gap-1">
-                    <form action={reviewSpendAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="confirm" value="1" /><Button size="sm" variant="outline" type="submit">Confirm</Button></form>
-                    <form action={reviewSpendAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="confirm" value="0" /><Button size="sm" variant="ghost" type="submit">Reject</Button></form>
-                  </div>
-                )}
-              </td>
-              <td className="max-w-xs py-2 pr-2 text-xs">{i.reason}</td>
-              <td className="py-2 capitalize">{i.status}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      rows={list ?? []}
+      rowKey={(i) => i.id}
+      empty="No invites."
+      columns={[
+        { key: "vendor", label: "Vendor", width: "minmax(0,1.6fr)", primary: true, render: (i) => <>{i.company_name}<span className="block text-sm font-normal text-soft">{i.contact_email} · {i.category}</span></> },
+        { key: "by", label: "Requested by", width: "minmax(0,1fr)", render: (i) => name(i.requested_by) },
+        { key: "needed", label: "Needed by", width: "minmax(0,1fr)", render: (i) => <>{day(i.needed_by)}{i.urgent_justification && <span className="block text-sm text-[#9A5B00]">Urgent: {i.urgent_justification}</span>}</> },
+        {
+          key: "spend",
+          label: "Spend / year",
+          width: "minmax(0,1.1fr)",
+          align: "right",
+          render: (i) => (
+            <>
+              <span className="tabular-nums">{inr(Number(i.expected_annual_spend_inr))}</span>
+              <span className="block text-sm text-soft">{SPEND[i.spend_status] ?? i.spend_status}</span>
+              {i.spend_status === "unverified" && (
+                <span className="mt-2 flex justify-end gap-2">
+                  <form action={reviewSpendAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="confirm" value="1" /><Button size="sm" type="submit">Confirm</Button></form>
+                  <form action={reviewSpendAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="confirm" value="0" /><Button size="sm" variant="outline" type="submit">Don’t count</Button></form>
+                </span>
+              )}
+            </>
+          ),
+        },
+        { key: "why", label: "Why", width: "minmax(0,1.5fr)", render: (i) => <span className="text-base text-ink/90">{i.reason}</span> },
+        { key: "status", label: "Status", width: "minmax(0,1fr)", render: (i) => STATUS[i.status] ?? i.status },
+      ]}
+    />
   );
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <PageTitle green="invites">Vendor</PageTitle>
-        <p className="text-sm text-muted-foreground">Spend above the admin threshold earns priority points only after you confirm it. Confirming updates an open case&apos;s priority at once.</p>
-      </div>
+    <div className="grid gap-10">
+      <PageTitle green="invites" sub="Every vendor an employee has invited. Large yearly spend counts towards priority only after you confirm it; confirming updates an open case’s priority at once.">
+        Vendor
+      </PageTitle>
       {typeof sp.error === "string" && <Banner tone="error">{sp.error}</Banner>}
-      <Panel title={`Spend waiting for confirmation (${toConfirm.length})`}>{toConfirm.length ? table(toConfirm) : <p className="text-sm text-muted-foreground">Nothing to confirm.</p>}</Panel>
+      {toConfirm.length ? (
+        <Panel title={`Spend waiting for your confirmation (${toConfirm.length})`}>{table(toConfirm)}</Panel>
+      ) : (
+        <p className="flex flex-wrap items-baseline gap-x-4 border-t border-dotted border-[#9A9A9A] pt-6"><span className="text-xl font-semibold text-ink">Spend waiting for your confirmation</span><span className="text-base text-ink/80">Nothing to confirm.</span></p>
+      )}
       <Panel title={`All invites (${invites?.length ?? 0})`}>{table(invites)}</Panel>
     </div>
   );

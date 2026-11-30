@@ -298,9 +298,9 @@ export function PendingAgeingPanel({ items, buckets, expiryDays = 14 }: { items:
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No vendors waiting on fixes.</p>
+        <p className="text-base text-ink/90">No vendors waiting on fixes.</p>
       )}
-      <p className="text-xs text-muted-foreground">Pending applications expire after {expiryDays} days without a response.</p>
+      <Insight>Applications waiting on the vendor expire after {expiryDays} days without a response.</Insight>
     </div>
   );
 }

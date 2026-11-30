@@ -6,6 +6,7 @@ import { Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ExternalLin
 import { createClient } from "@/lib/supabase/client";
 import { DevOnly, useDevMode } from "@/components/hv/dev-mode";
 import { btn, H2 } from "@/components/hv/ui";
+import { Insight } from "@/components/hv/text";
 import { cinDisplay, group4, maskedAccount } from "@/lib/format";
 import { checkLabel, fieldLabel, plainText, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
@@ -548,7 +549,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                 ))}
                 {!data.priority.reasons.length && <li className="text-soft">No priority signals.</li>}
               </ul>
-              <p className="mt-3 text-base text-soft">Priority changes the queue order only — this case gets exactly the same checks.</p>
+              <Insight className="mt-4">Priority changes the queue order only — this case gets exactly the same checks.</Insight>
             </Block>
             <Block title="Business need">
               {data.invite ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Insight } from "@/components/hv/text";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/dashboard/widgets";
@@ -25,7 +26,7 @@ export function SettingsEditor({ current, section, nextVersion }: { current: Set
               <select id="idle" className="h-9 max-w-xs rounded-md border bg-transparent px-2 text-sm" value={p.idle_timeout_minutes} onChange={(e) => set((x) => void (x.session_policy.idle_timeout_minutes = Number(e.target.value) as 15 | 30 | 60))}>
                 {[15, 30, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}
               </select>
-              <p className="text-sm text-soft">A warning appears 60 seconds before. Work in progress is saved, so nothing is lost.</p>
+              <Insight>A warning appears 60 seconds before. Work in progress is saved, so nothing is lost.</Insight>
             </div>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={p.require_relogin_every_session} onChange={(e) => set((x) => void (x.session_policy.require_relogin_every_session = e.target.checked))} />
@@ -38,7 +39,7 @@ export function SettingsEditor({ current, section, nextVersion }: { current: Set
             <div className="grid gap-1">
               <Label htmlFor="domain">Allowed staff email domain</Label>
               <Input id="domain" className="max-w-xs" placeholder="e.g. happyvendors.in — empty allows any" value={p.allowed_staff_email_domain ?? ""} onChange={(e) => set((x) => void (x.session_policy.allowed_staff_email_domain = e.target.value.trim() ? e.target.value : null))} />
-              <p className="text-sm text-soft">Staff accounts outside this domain can&apos;t sign in. Make sure your own email matches before saving.</p>
+              <Insight>Staff accounts outside this domain can&apos;t sign in. Make sure your own email matches before saving.</Insight>
             </div>
           </div>
         </Panel>
@@ -68,7 +69,7 @@ export function SettingsEditor({ current, section, nextVersion }: { current: Set
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-sm text-soft">A reminder at 50 % of the time, “urgent” at 80 %, and the admins are told at 100 %. New cases only.</p>
+            <Insight className="mt-3">A reminder at 50 % of the time, “urgent” at 80 %, and the admins are told at 100 %. New cases only.</Insight>
           </Panel>
           <Panel title="Demo mode">
             <label className="flex cursor-pointer items-start gap-3 text-base">

@@ -101,18 +101,18 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
           </div>
         ) : (
           <div className="grid gap-3">
-            <div aria-hidden className="hidden gap-x-8 px-6 text-sm text-soft md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
+            <div aria-hidden className="hidden gap-x-8 px-6 text-sm font-medium text-soft md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
               <span>Vendor</span>
               <span>Needed by</span>
               <span>Supplies</span>
               <span>Status</span>
-              <span />
+              <span className="text-right">Actions</span>
             </div>
           <ul className="grid gap-3">
             {list.map((r) => (
               <li key={r.id} className="grid items-center gap-x-8 gap-y-2 rounded-3xl bg-lilac py-4 pr-6 pl-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
                 <div className="min-w-0">
-                  <p className="text-lg font-medium text-ink">{r.company_name}</p>
+                  <p className="text-base font-semibold text-ink">{r.company_name}</p>
                   <p className="text-sm break-all text-soft">{r.contact_email}</p>
                 </div>
                 <div className="text-base text-ink">

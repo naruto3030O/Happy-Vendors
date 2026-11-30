@@ -20,7 +20,7 @@ export default async function PartnersPage() {
     <div className="grid gap-6">
       <div>
         <PageTitle green="partners">Strategic</PageTitle>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-lg text-ink/90">
           Vendors matching a partner&apos;s GSTIN and email domain get up to 40 priority points and a Tier 1 deadline. Same checks for everyone.
         </p>
       </div>
@@ -29,7 +29,7 @@ export default async function PartnersPage() {
         {versions.length ? (
           <VersionHistory versions={await withAuthors(supabase, versions)} restore={restore} />
         ) : (
-          <p className="text-sm text-muted-foreground">No saved versions yet — the first save records the current list as v1.</p>
+          <p className="text-base text-ink/90">No saved versions yet — the first save records the current list as version 1.</p>
         )}
       </Panel>
     </div>

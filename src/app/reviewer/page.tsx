@@ -102,13 +102,13 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
           )
         ) : (
           <div role="table" aria-label="Open cases" className="grid gap-3">
-            <div role="row" className={cn("hidden gap-x-8 px-6 pb-2 text-sm text-soft lg:grid", COLS)}>
+            <div role="row" className={cn("hidden gap-x-8 px-6 pb-2 text-sm font-medium text-soft lg:grid", COLS)}>
               <span role="columnheader">Priority</span>
               <span role="columnheader">Vendor</span>
               <span role="columnheader">AI suggestion</span>
               <span role="columnheader">Owner</span>
               <span role="columnheader">Deadline</span>
-              <span role="columnheader"><span className="sr-only">Open</span></span>
+              <span role="columnheader">Actions</span>
             </div>
             {rows.map((r) => {
               const rec = REC[r.recommendation ?? ""];
@@ -130,7 +130,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
                     </details>
                   </div>
                   <div role="cell" className="min-w-0">
-                    <p className="text-lg font-medium text-ink">{r.legalName}</p>
+                    <p className="text-base font-semibold text-ink">{r.legalName}</p>
                     <p className="text-sm text-soft">{TIER[r.tier]}</p>
                   </div>
                   <p role="cell" className={cn("flex items-center gap-2 text-base whitespace-nowrap", rec?.tone)}>

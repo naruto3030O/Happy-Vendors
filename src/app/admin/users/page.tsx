@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/auth/session";
+import { Insight } from "@/components/hv/text";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { nowMs } from "@/lib/time";
 import { openCases } from "@/lib/review/assign";
@@ -59,13 +60,13 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
       <Panel title={`Staff (${staff.length} accounts, ${invites?.length ?? 0} invited)`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-base">
-            <thead className="text-left text-sm text-soft">
+            <thead className="text-left text-sm font-medium text-soft">
               <tr>
                 <th className="py-1 pr-2 font-medium">Name</th>
                 <th className="py-1 pr-2 font-medium">Status</th>
                 <th className="py-1 pr-2 font-medium">Role</th>
                 <th className="py-1 pr-2 font-medium">Last sign-in (IST)</th>
-                <th className="py-1 pr-2 font-medium">Open cases</th>
+                <th className="py-1 pr-3 text-right font-medium">Open cases</th>
                 <th className="py-1 font-medium">Actions</th>
               </tr>
             </thead>
@@ -78,7 +79,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                     <td className="py-3 pr-3">{expired ? <span className="text-[#9A5B00]">Invite expired</span> : <>Invited<span className="block text-sm text-soft">until {ist(i.expires_at)}</span></>}</td>
                     <td className="py-2 pr-2 capitalize">{i.role}</td>
                     <td className="py-2 pr-2 text-muted-foreground">—</td>
-                    <td className="py-3 pr-3">—</td>
+                    <td className="py-3 pr-3 text-right">—</td>
                     <td className="py-3">
                       <div className="flex gap-2">
                         <form action={resendStaffInviteAction}><input type="hidden" name="id" value={i.id} /><Button size="sm" variant="outline" type="submit">Resend</Button></form>
@@ -106,7 +107,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                       )}
                     </td>
                     <td className="py-3 pr-3">{ist(lastSignIns.get(p.id))}</td>
-                    <td className="py-3 pr-3">{cases.filter((c) => c.assignedTo === p.id).length}</td>
+                    <td className="py-3 pr-3 text-right tabular-nums">{cases.filter((c) => c.assignedTo === p.id).length}</td>
                     <td className="py-3">
                       {off ? (
                         <form action={reactivateStaffAction}><input type="hidden" name="id" value={p.id} /><Button size="sm" variant="outline" type="submit">Reactivate</Button></form>
@@ -142,7 +143,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-sm text-soft">Deactivate ends every session at once, blocks sign-in and moves open cases to the least-loaded reviewer. The person&apos;s history stays in the audit log. The last admin can&apos;t be deactivated or demoted.</p>
+        <Insight className="mt-4">Deactivate ends every session at once, blocks sign-in and moves open cases to the least-loaded reviewer. The person&apos;s history stays in the audit log. The last admin can&apos;t be deactivated or demoted.</Insight>
       </Panel>
 
       <Panel title={`Suppliers (${vendors.length})`}>

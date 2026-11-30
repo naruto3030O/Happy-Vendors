@@ -87,7 +87,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
       <Panel title={`Entries (${rows.length}${rows.length === 300 ? "+, newest first" : ""})`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-base">
-            <thead className="text-left text-sm text-soft">
+            <thead className="text-left text-sm font-medium text-soft">
               <tr>
                 <th className="py-1 pr-2 font-medium">When (IST)</th>
                 <th className="py-1 pr-2 font-medium">Who</th>

@@ -772,6 +772,24 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - Run history shows the application's final status, with the checks' result as a second line.
     - The case view puts the AI recommendation first, with a sticky checklist and decision column.
 67. **Server actions never get an HTML redirect** from the proxy when there is no session (B1: vendor sign-out crashed with "unexpected response"). The action decides: `signOut` just finishes, and `requireRole()` redirects through the action.
+68. **Text roles and tables (second test pass, 2026-12-01).**
+    - `hv/text.tsx` defines one size per role:
+      - `TileLabel` 16/500 dark; `Metric` 36/600.
+      - `Meta` 14 muted: the only small grey text, apart from table headers.
+      - `Insight` 16 dark with an info icon, for what a number means.
+      - `DataTable`: header 14/500 muted, cell 16, primary cell 16/600.
+    - Tiles are label → number → meta, with the meta line's height reserved so numbers line up.
+    - `DataTable` gives the header and the rows one column template. Numeric columns are right-aligned, and lists with row actions have an "Actions" column.
+    - Section links and buttons sit at the right end of the H2 row. On the dashboard an empty card becomes one compact line, so no row is half empty.
+    - Run lists' second status line follows the final state ("Decided by <name> · <date>", "Approved automatically", "Waiting for a reviewer", "Waiting for the vendor"). It comes from `loadFinalDecisions`.
+69. **Case page speed.**
+    - Two database round trips: the run, submission and vendor in one joined query, then everything else in parallel.
+    - The open-case check is direct (vendor `needs_review` + latest run + entered review) instead of scanning every open case.
+    - Document links are signed in one batch (`documentUrlsAction`) after the page appears.
+    - About 1 s locally, down from 3–7 s.
+    - On Vercel, put the functions in the region closest to Supabase (Project → Settings → Functions → Region).
+70. **Closed-case notifications** leave the inbox: they appear in a collapsed "Closed cases" list, never as "Action required". Opening the inbox also marks them read (`clearClosedCaseNotifications`), as does the 15-minute job.
+71. **Plain stored text.** Reasons and summaries saved by earlier runs pass through `plainText()`: "autonomy is assist" becomes "a person confirms every decision", and ISO dates become "Wed 2 Dec". New runs write plain words. CIN is grouped by meaning: `U 15122 KA 2019 PTC 128455`.
 
 ---
 
@@ -1052,3 +1070,12 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
   - audit log
 - 242 tests and 57 RLS checks pass, `next build` passes.
 - Not checked in a real browser at 1280, 1440 or 390 px. The owner verifies.
+
+**Second test pass (2026-12-01)** (Assumptions 68–71):
+- The case view's checklist and decision column is sticky.
+- Closed-case notifications are out of the inbox.
+- The case page loads in about 1 s locally (was 3–7 s).
+- CIN is grouped by meaning, and stored wording and dates read as plain words.
+- `sla-cron.sql` is back to its placeholders.
+- Text roles and `DataTable` are used on the dashboard, run history, review queue, requester invites, admin invites, users, audit and the settings pages.
+- 242 tests and 57 RLS checks pass, and `next build` passes.
