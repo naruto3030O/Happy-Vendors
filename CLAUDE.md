@@ -764,6 +764,14 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - The `fixtures/` documents are shipped with `/vendor/apply` and `/vendor/fix` (`outputFileTracingIncludes`), so Dev Mode test cases work on the deployed site.
     - `BANK_ENCRYPTION_KEY` must be the same value as locally, or stored bank numbers can't be decrypted and duplicate-account detection (E3) stops matching.
     - The `SEED_*_EMAIL` values must match the seeded accounts, or the Dev Mode demo accounts can't sign in.
+66. **Staff design system v2 (UI_FIX.md, 2026-12-01).**
+    - Staff pages are white with sections separated by dotted dividers. Section titles are 30px sentence-case H2s (`H2`, `Section` in `hv/ui.tsx`; `Panel` renders the same way).
+    - Lilac is used only for rows and small tiles (`ItemRow`, `Tile`, `StatRow`). The vendor screens keep their own uppercase section cards.
+    - `AppShell` adds `.hv-staff`, which sets a 14px minimum, Poppins everywhere (monospace only inside Dev Mode gradient panels), and styled native selects, inputs, checkboxes and radios.
+    - Plain words come from `src/lib/labels.ts`: check names, statuses, decisions, document types, triggers, autonomy and audit actions. Raw codes, spec references, versions and raw JSON show only in Dev Mode.
+    - Run history shows the application's final status, with the checks' result as a second line.
+    - The case view puts the AI recommendation first, with a sticky checklist and decision column.
+67. **Server actions never get an HTML redirect** from the proxy when there is no session (B1: vendor sign-out crashed with "unexpected response"). The action decides: `signOut` just finishes, and `requireRole()` redirects through the action.
 
 ---
 
@@ -1020,3 +1028,27 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - **Bug fixed:** notifications on closed cases are now cleared (with a test).
 - **Vercel Hobby setup:** daily cron, pg_cron SQL, fixtures bundled, `/staff/forgot` rendered per request. `next build` passes.
 - 242 tests and 57 RLS checks pass.
+
+**UI_FIX.md applied (2026-12-01)** (Assumptions 66–67):
+- **Bugs fixed:**
+  - B1: vendor sign-out with an ended session.
+  - B2: stale notifications.
+  - B3: loading screens, so "Open case" never looks ignored.
+  - B4: smoke-test account deleted, and `demo:reset` removes `smoke-*` / `uitest.*` accounts.
+  - B5: demo sign-ins audited as the account that signed in.
+  - B6: "Signing you in…" on the demo dropdowns.
+  - B7: styled `/forbidden`.
+- **Shared staff design system and plain-word labels.** The header never wraps: admin's Review queue and Run history sit under a "Review" menu, and names aren't truncated.
+- **Screens redone:**
+  - requester page
+  - review queue
+  - case view
+  - run history
+  - live run view
+  - notifications
+  - admin dashboard
+  - settings pages
+  - users (role saves on change; every row has the same actions, disabled with a reason)
+  - audit log
+- 242 tests and 57 RLS checks pass, `next build` passes.
+- Not checked in a real browser at 1280, 1440 or 390 px. The owner verifies.
