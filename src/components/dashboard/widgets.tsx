@@ -1,10 +1,12 @@
 /**
- * Plain dashboard widgets (Phase 4). Styling is deliberately minimal — the Phase 8 design pass
+ * Dashboard widgets. Styling follows the vendor flow (UI_FIX.md); the design pass
  * restyles these. Data-viz rules kept: status colours always paired with a label, thin columns
  * with a 2px surface gap between stacked segments, hairline grid, legend + table view.
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DevOnly } from "@/components/hv/dev-mode";
+import { checkLabel, SEVERITY_LABEL } from "@/lib/labels";
 import {
   AGE_BUCKETS,
   formatDuration,
@@ -20,12 +22,12 @@ import {
 
 /** Fixed status palette (good / warning / serious / critical) + neutrals for non-decisions. */
 export const OUTCOME_COLOR: Record<Outcome, string> = {
-  approved: "#0ca30c",
-  pending: "#fab219",
-  needs_review: "#ec835a",
-  rejected: "#d03b3b",
-  in_progress: "#2a78d6",
-  failed: "#8a8984",
+  approved: "#48BD00",
+  pending: "#E08A00",
+  needs_review: "#F5C26B",
+  rejected: "#C62828",
+  in_progress: "#2B7000",
+  failed: "#8A8984",
 };
 const STACK_ORDER: Outcome[] = ["approved", "pending", "needs_review", "rejected", "in_progress", "failed"];
 
@@ -190,19 +192,19 @@ export function LaneSplit({ auto, human, total }: { auto: number; human: number;
   return (
     <div>
       <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
-        {auto > 0 && <div className="h-full rounded-l-full bg-[#2a78d6]" style={{ width: `${pct(auto)}%` }} />}
-        {human > 0 && <div className={`h-full bg-[#eb6834] ${auto ? "" : "rounded-l-full"} rounded-r-full`} style={{ width: `${pct(human)}%` }} />}
+        {auto > 0 && <div className="h-full rounded-l-full bg-brand" style={{ width: `${pct(auto)}%` }} />}
+        {human > 0 && <div className={`h-full bg-[#E08A00] ${auto ? "" : "rounded-l-full"} rounded-r-full`} style={{ width: `${pct(human)}%` }} />}
       </div>
-      <ul className="mt-2 grid gap-1 text-sm">
+      <ul className="mt-3 grid gap-2 text-base">
         <li className="flex items-center gap-2">
-          <span aria-hidden className="size-2.5 rounded-sm bg-[#2a78d6]" /> Decided automatically <span className="ml-auto tabular-nums">{auto} · {pct(auto)}%</span>
+          <span aria-hidden className="size-3 rounded-sm bg-brand" /> Decided by the rules <span className="ml-auto tabular-nums">{auto} · {pct(auto)}%</span>
         </li>
         <li className="flex items-center gap-2">
-          <span aria-hidden className="size-2.5 rounded-sm bg-[#eb6834]" /> Routed to a human <span className="ml-auto tabular-nums">{human} · {pct(human)}%</span>
+          <span aria-hidden className="size-3 rounded-sm bg-[#E08A00]" /> Sent to a person <span className="ml-auto tabular-nums">{human} · {pct(human)}%</span>
         </li>
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Of {total} completed run{total === 1 ? "" : "s"}. In <code>assist</code> mode every clean run is routed to a human to confirm.
+      <p className="mt-3 text-sm text-soft">
+        Of {total} completed run{total === 1 ? "" : "s"}. While a person confirms every decision, every clean run is sent to a person too.
       </p>
     </div>
   );
@@ -216,8 +218,8 @@ export function TimeToDecisionPanel({ t }: { t: TimeToDecision }) {
         <Stat label="Automatic" value={formatDuration(t.auto.avgMs)} hint={`${t.auto.n} runs`} />
         <Stat label="With human review" value={formatDuration(t.human.avgMs)} hint={`${t.human.n} decided · ${t.awaitingHuman} waiting`} />
       </div>
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-muted-foreground">
+      <table className="w-full text-left text-base">
+        <thead className="text-sm text-soft">
           <tr>
             <th className="pb-1 font-medium">Priority tier</th>
             <th className="pb-1 text-right font-medium">Avg time to decision</th>
@@ -234,24 +236,24 @@ export function TimeToDecisionPanel({ t }: { t: TimeToDecision }) {
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted-foreground">Human-lane times fill in once reviewers record decisions (Phase 7). Runs still waiting are excluded from the average.</p>
+      <p className="text-sm text-soft">Times with a person fill in as reviewers decide. Cases still waiting aren’t counted. The fast lane should be the quickest.</p>
     </div>
   );
 }
 
 const SEV_BADGE: Record<string, string> = {
-  blocker: "bg-red-600 text-white",
-  fixable: "bg-[#E08A00] text-black",
-  review: "bg-brand text-white",
-  info: "bg-muted text-muted-foreground",
+  blocker: "bg-[#FDECEC] text-[#C62828]",
+  fixable: "bg-[#FFF4E0] text-[#9A5B00]",
+  review: "bg-fill text-ink",
+  info: "bg-fill text-soft",
 };
 
 export function TopChecks({ checks }: { checks: CheckStat[] }) {
-  if (!checks.length) return <p className="text-sm text-muted-foreground">No failing checks in this period.</p>;
+  if (!checks.length) return <p className="text-lg text-ink/90 md:text-xl">No check has failed in this period.</p>;
   const max = Math.max(...checks.map((c) => c.runs));
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs text-muted-foreground">
+    <table className="w-full text-left text-base">
+      <thead className="text-sm text-soft">
         <tr>
           <th className="pb-1 font-medium">Check</th>
           <th className="pb-1 font-medium">Severity</th>
@@ -262,15 +264,16 @@ export function TopChecks({ checks }: { checks: CheckStat[] }) {
         {checks.map((c) => (
           <tr key={c.check_code} className="border-t">
             <td className="py-1.5 pr-2">
-              <code className="text-xs">{c.check_code}</code>
+              {checkLabel(c.check_code)}
+              <DevOnly><span className="block text-sm text-soft">{c.check_code}</span></DevOnly>
             </td>
             <td className="py-1.5 pr-2">
-              <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${SEV_BADGE[c.severity]}`}>{c.severity}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-sm whitespace-nowrap ${SEV_BADGE[c.severity]}`}>{SEVERITY_LABEL[c.severity] ?? c.severity}</span>
             </td>
             <td className="py-1.5">
               <div className="flex items-center gap-2">
                 <div className="h-2 flex-1 rounded-r-[4px] bg-muted">
-                  <div className="h-2 rounded-r-[4px] bg-[#2a78d6]" style={{ width: `${(c.runs / max) * 100}%` }} />
+                  <div className="h-2 rounded-r-[4px] bg-brand" style={{ width: `${(c.runs / max) * 100}%` }} />
                 </div>
                 <span className="w-16 text-right tabular-nums">
                   {c.runs} · {Math.round(c.share * 100)}%
@@ -324,50 +327,35 @@ export function PendingAgeingPanel({ items, buckets, expiryDays = 14 }: { items:
 }
 
 const SLA_META = {
-  breached: { icon: "✕", label: "Breached", cls: "text-red-700 dark:text-red-400" },
+  breached: { icon: "✕", label: "Past deadline", cls: "text-[#C62828]" },
   due_soon: { icon: "!", label: "Due soon", cls: "text-[#9A5B00]" },
   on_track: { icon: "✓", label: "On track", cls: "text-link" },
   no_deadline: { icon: "–", label: "No deadline", cls: "text-muted-foreground" },
 } as const;
 
-export function OpenCasesTable({ cases, names, now, empty = "Nothing waiting for review." }: { cases: OpenCase[]; names: Record<string, string>; now: string; empty?: string }) {
-  if (!cases.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
+export function OpenCasesTable({ cases, names, now, empty = "Nothing is waiting for a reviewer." }: { cases: OpenCase[]; names: Record<string, string>; now: string; empty?: string }) {
+  if (!cases.length) return <p className="text-lg text-ink/90 md:text-xl">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-left text-sm">
-        <thead className="text-xs text-muted-foreground">
-          <tr>
-            <th className="pb-1 font-medium">Vendor</th>
-            <th className="pb-1 font-medium">Tier</th>
-            <th className="pb-1 font-medium">Assigned to</th>
-            <th className="pb-1 font-medium">SLA</th>
-            <th className="pb-1 text-right font-medium">Time left</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cases.map((c) => {
-            const m = SLA_META[c.sla];
-            return (
-              <tr key={c.runId} className="border-t">
-                <td className="py-1.5 pr-2">
-                  <Link href={`/reviewer/cases/${c.runId}`} className="underline-offset-2 hover:underline">
-                    {c.legalName}
-                  </Link>
-                </td>
-                <td className="py-1.5 pr-2 text-xs">{TIER_LABEL[c.tier]}</td>
-                <td className="py-1.5 pr-2">{c.assignedTo ? (names[c.assignedTo] ?? "—") : "Unassigned"}</td>
-                <td className={`py-1.5 pr-2 ${m.cls}`}>
-                  <span aria-hidden>{m.icon}</span> {m.label}
-                </td>
-                <td className="py-1.5 text-right tabular-nums">
-                  {c.msLeft === null ? "—" : c.msLeft < 0 ? `${formatDuration(-c.msLeft)} over` : formatDuration(c.msLeft)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="mt-2 text-xs text-muted-foreground">As of {new Date(now).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", timeStyle: "short" })} IST.</p>
+    <div className="grid gap-2">
+      <ul className="grid">
+        {cases.map((c) => {
+          const m = SLA_META[c.sla];
+          return (
+            <li key={c.runId} className="grid gap-1 border-t border-[#E6E6E6] py-3 first:border-0">
+              <Link href={`/reviewer/cases/${c.runId}`} className="text-base font-medium text-ink hover:underline">{c.legalName}</Link>
+              <p className="flex flex-wrap gap-x-3 text-sm text-soft">
+                <span>{TIER_LABEL[c.tier]}</span>
+                <span>{c.assignedTo ? (names[c.assignedTo] ?? "—") : "Unassigned"}</span>
+                <span className={m.cls}>
+                  {m.label}
+                  {c.msLeft === null ? "" : c.msLeft < 0 ? ` · ${formatDuration(-c.msLeft)} over` : ` · ${formatDuration(c.msLeft)} left`}
+                </span>
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-sm text-soft">As of {new Date(now).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", timeStyle: "short" })} IST.</p>
     </div>
   );
 }

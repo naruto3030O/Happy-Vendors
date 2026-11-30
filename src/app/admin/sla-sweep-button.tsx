@@ -11,8 +11,7 @@ export function SlaSweepButton() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   return (
-    <div className="flex items-center gap-2">
-      {msg && <span role="status" className="text-xs text-muted-foreground">{msg}</span>}
+    <div className="flex flex-wrap items-center gap-3">
       <Button
         type="button"
         size="sm"
@@ -22,14 +21,15 @@ export function SlaSweepButton() {
           setBusy(true);
           const r = await runSlaSweepAction();
           setBusy(false);
-          if (!r.ok) return setMsg(`✖ ${r.error}`);
+          if (!r.ok) return setMsg(r.error);
           const x = r.report;
-          setMsg(`${x.openCases} open · ${x.assigned + x.reassigned} (re)assigned · ${x.reminders} reminders · ${x.urgent} urgent · ${x.breaches} escalations · ${x.digests} digests · ${x.duplicatesSkipped} already sent`);
+          setMsg(`Done: ${x.openCases} open case${x.openCases === 1 ? "" : "s"} checked · ${x.reminders + x.urgent + x.breaches} reminder${x.reminders + x.urgent + x.breaches === 1 ? "" : "s"} sent · ${x.assigned + x.reassigned} assigned`);
           router.refresh();
         }}
       >
-        {busy ? "Running…" : "Run SLA check now"}
+        {busy ? "Checking…" : "Check deadlines now"}
       </Button>
+      {msg && <span role="status" className="text-sm text-soft">{msg}</span>}
     </div>
   );
 }
