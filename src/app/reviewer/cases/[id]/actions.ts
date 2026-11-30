@@ -11,6 +11,8 @@ import { assignCase, openCases } from "@/lib/review/assign";
 import { ageCaseForDemo, CaseError, decideCase, rerunCase, revealAccountNumber, tickChecklist, type DecideInput, type Ticks } from "@/lib/review/case";
 import { slaSweep, type SweepReport } from "@/lib/review/sla";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient as createServerClient } from "@/lib/supabase/server";
+import { BUCKET } from "@/lib/pipeline/stages/util";
 
 type Fail = { ok: false; error: string; field?: string };
 function failure(e: unknown, fallback: string): Fail {
@@ -108,5 +110,26 @@ export async function demoAgeAction(runId: string, fraction: number): Promise<{ 
     return { ok: true, report };
   } catch (e) {
     return failure(e, "Couldn't age the case.");
+  }
+}
+
+/**
+ * 5-minute links for every document of a case, signed in one batch. Called by the case view after
+ * it appears, so the page never waits on Storage. Staff only (RLS lets staff read the documents).
+ */
+export async function documentUrlsAction(runId: string): Promise<{ ok: true; urls: Record<string, string> } | Fail> {
+  await requireRole(["reviewer", "admin"], "/reviewer");
+  try {
+    const supabase = await createServerClient();
+    const { data: run } = await supabase.from("runs").select("submission_id").eq("id", String(runId)).maybeSingle();
+    if (!run) return { ok: false, error: "Case not found." };
+    const { data: docs } = await supabase.from("documents").select("id, storage_path").eq("submission_id", run.submission_id);
+    if (!docs?.length) return { ok: true, urls: {} };
+    const { data, error } = await createAdminClient().storage.from(BUCKET).createSignedUrls(docs.map((d) => d.storage_path), 300);
+    if (error || !data) return { ok: false, error: "Couldn't open the documents just now." };
+    const byPath = new Map(data.map((x) => [x.path, x.signedUrl]));
+    return { ok: true, urls: Object.fromEntries(docs.map((d) => [d.id, byPath.get(d.storage_path) ?? ""]).filter(([, u]) => u)) };
+  } catch (e) {
+    return failure(e, "Couldn't open the documents just now.");
   }
 }

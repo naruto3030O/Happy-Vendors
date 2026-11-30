@@ -4,10 +4,7 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { currentSettings } from "@/lib/config/versions";
-import { BUCKET } from "@/lib/pipeline/stages/util";
-import { openCases } from "@/lib/review/assign";
 import { activeChecklist, applicableItems, loadTicks } from "@/lib/review/case";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SlaCountdown } from "@/components/review/sla-countdown";
 import { StatusText } from "@/components/hv/status-badge";
@@ -28,52 +25,62 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
   const me = await requireRole(["reviewer", "admin"], "/reviewer");
   const { id } = await params;
   const supabase = await createClient();
-  const { data: run } = await supabase.from("runs").select("id, submission_id, status, decision, trigger, created_at, entered_review_at, due_at, sla_tier, assigned_to, config_version").eq("id", id).maybeSingle();
+  // Round trip 1: the run with its submission and vendor (one joined query instead of three).
+  const VENDOR_COLS = "id, legal_name, trade_name, entity_type, gstin, pan, cin_or_llpin, address_line, city, state, pincode, contact_name, contact_email, contact_phone, status, owner_profile_id, priority_score, priority_reasons, is_strategic, invite_id, udyam_number, msme_class_claimed, msme_class, msme_activity, msme_verified, payment_terms_days";
+  const { data: run } = await supabase
+    .from("runs")
+    .select(`id, submission_id, status, decision, trigger, created_at, entered_review_at, due_at, sla_tier, assigned_to, config_version, submissions!inner(id, vendor_id, version, form_data, submitted_at, vendors!inner(${VENDOR_COLS}))`)
+    .eq("id", id)
+    .maybeSingle();
   if (!run) notFound();
-  const { data: sub } = await supabase.from("submissions").select("id, vendor_id, version, form_data, submitted_at").eq("id", run.submission_id).single();
-  const vendorId = sub!.vendor_id as string;
+  const sub = run.submissions as unknown as { id: string; vendor_id: string; version: number; form_data: Record<string, unknown> | null; submitted_at: string | null; vendors: Record<string, unknown> & { id: string; legal_name: string | null; gstin: string | null; status: string; owner_profile_id: string; priority_score: number; priority_reasons: unknown; invite_id: string | null; entity_type: string | null; udyam_number: string | null; msme_class_claimed: string | null; msme_verified: boolean; msme_class: string | null; msme_activity: string | null; payment_terms_days: number | null } };
+  const vendor = sub.vendors;
+  const vendorId = vendor.id;
 
-  const [{ data: vendor }, { data: bank }, { data: docs }, { data: stages }, { data: findings }, { data: flags }, { data: reviews }, { data: staff }, { data: latestSub }] = await Promise.all([
-    supabase.from("vendors").select("id, legal_name, trade_name, entity_type, gstin, pan, cin_or_llpin, address_line, city, state, pincode, contact_name, contact_email, contact_phone, status, owner_profile_id, priority_score, priority_reasons, is_strategic, invite_id, udyam_number, msme_class_claimed, msme_class, msme_activity, msme_verified, payment_terms_days").eq("id", vendorId).single(),
+  // Round trip 2: everything else at once. Document links are signed later, in the browser, so
+  // the page doesn't wait for Storage.
+  const [{ data: bank }, { data: docs }, { data: stages }, { data: findings }, { data: flags }, { data: reviews }, { data: people }, { data: latestSub }, { data: invite }, checklist, ticks, settings, live] = await Promise.all([
     supabase.from("bank_accounts").select("holder_name, ifsc, account_last4").eq("vendor_id", vendorId).maybeSingle(),
-    supabase.from("documents").select("id, slot, storage_path, mime_type, page_count, detected_type, extracted, extraction_confidence, blur_score, legible").eq("submission_id", run.submission_id).order("created_at"),
+    supabase.from("documents").select("id, slot, mime_type, page_count, detected_type, extracted, extraction_confidence, blur_score, legible").eq("submission_id", run.submission_id).order("created_at"),
     supabase.from("run_stages").select("key, label, status, summary, output").eq("run_id", id).order("order"),
     supabase.from("findings").select("id, stage_key, check_code, severity, field, expected, actual, evidence, internal_message, vendor_message").eq("run_id", id).order("created_at"),
     supabase.from("risk_flags").select("id, code, note, run_id").eq("vendor_id", vendorId).eq("resolved", false),
     supabase.from("reviews").select("reviewer_id, decision, reason, overrode_ai, created_at").eq("run_id", id).order("created_at"),
-    supabase.from("profiles").select("id, full_name, role, is_out_of_office").in("role", ["reviewer", "admin"]),
+    supabase.from("profiles").select("id, full_name, role, is_out_of_office").in("role", ["requester", "reviewer", "admin"]),
     supabase.from("submissions").select("id").eq("vendor_id", vendorId).order("version", { ascending: false }).limit(1).single(),
+    vendor.invite_id
+      ? supabase.from("vendor_invites").select("requested_by, needed_by, category, reason, urgent_justification, expected_annual_spend_inr, spend_status, created_at").eq("id", vendor.invite_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    activeChecklist(supabase),
+    loadTicks(supabase, id),
+    currentSettings(supabase),
+    getAppSettings(),
   ]);
-  if (!vendor) notFound();
-  const { data: invite } = vendor.invite_id
-    ? await supabase.from("vendor_invites").select("requested_by, needed_by, category, reason, urgent_justification, expected_annual_spend_inr, spend_status, created_at").eq("id", vendor.invite_id).maybeSingle()
-    : { data: null };
-
-  // Signed URLs (5 minutes) for the private bucket.
-  const admin = createAdminClient();
-  const urls = await Promise.all((docs ?? []).map((d) => admin.storage.from(BUCKET).createSignedUrl(d.storage_path, 300)));
-  const [checklist, ticks, isOpen, settings, live] = await Promise.all([activeChecklist(supabase), loadTicks(supabase, id), openCases(supabase), currentSettings(supabase), getAppSettings()]);
+  const staff = (people ?? []).filter((p) => p.role !== "requester");
+  const name = (pid: string | null) => (people ?? []).find((s) => s.id === pid)?.full_name ?? (pid ? "—" : "Unassigned");
+  // "Open case" (Assumption 42) without scanning every case: the vendor is waiting for a person,
+  // and this run is its latest and has entered review.
+  const isLatest = latestSub?.id === run.submission_id;
+  const isOpen = vendor.status === "needs_review" && isLatest && run.status === "completed" && !!run.entered_review_at;
   const stageOut = (k: string) => (stages ?? []).find((s) => s.key === k)?.output as Record<string, unknown> | undefined;
   const decision = stageOut("decision") as { recommendation?: string; reasons?: string[]; counts?: Record<string, number> } | undefined;
-  const { data: everyone } = await supabase.from("profiles").select("id, full_name").in("role", ["requester", "reviewer", "admin"]);
-  const name = (pid: string | null) => (everyone ?? []).find((s) => s.id === pid)?.full_name ?? (pid ? "—" : "Unassigned");
 
   const data: CaseData = {
     runId: id,
     me: { id: me.id, role: me.role as "reviewer" | "admin", name: me.fullName ?? me.email ?? "Reviewer" },
-    isOpen: isOpen.some((c) => c.runId === id),
-    isLatest: latestSub?.id === run.submission_id,
+    isOpen,
+    isLatest,
     ownsVendor: vendor.owner_profile_id === me.id || (!!invite && invite.requested_by === me.id),
     vendor: { id: vendor.id, status: vendor.status, entityType: vendor.entity_type, legalName: vendor.legal_name ?? "—" },
-    form: (sub!.form_data ?? {}) as Record<string, unknown>,
+    form: (sub.form_data ?? {}) as Record<string, unknown>,
     bank: bank ?? null,
     recommendation: decision?.recommendation ?? null,
     reasons: decision?.reasons ?? [],
-    documents: (docs ?? []).map((d, i) => ({
+    documents: (docs ?? []).map((d) => ({
       id: d.id,
       slot: d.slot,
       mime: d.mime_type,
-      url: urls[i].data?.signedUrl ?? null,
+      url: null,
       pages: d.page_count,
       detectedType: d.detected_type,
       confidence: d.extraction_confidence,
@@ -113,7 +120,7 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-soft md:text-lg">
               <span className="tracking-wider text-ink">{vendor.gstin ? formatGstinForDisplay(vendor.gstin) : "—"}</span>
               <StatusText staff status={vendor.status} />
-              <span>Version {sub!.version}</span>
+              <span>Version {sub.version}</span>
               <span>Priority <span className="font-medium text-ink">{vendor.priority_score}</span> · {run.sla_tier === "tier1" ? "Tier 1" : run.sla_tier === "high" ? "High" : "Standard"}</span>
               <span>Owner: <span className="text-ink">{name(run.assigned_to)}</span></span>
               <DevOnly><span>Rules v{run.config_version ?? "?"}</span></DevOnly>

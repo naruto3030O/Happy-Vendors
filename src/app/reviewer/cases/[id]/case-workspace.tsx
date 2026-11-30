@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { formatGstinForDisplay } from "@/lib/validators";
 import { FIELD_LABELS, SLOT_INFO, type DocumentSlot, type FieldKey } from "@/lib/vendor/form";
 import type { ChecklistItem, Ticks } from "@/lib/review/case";
-import { decideAction, demoAgeAction, reassignAction, rerunAction, revealAccountAction, tickAction } from "./actions";
+import { decideAction, demoAgeAction, documentUrlsAction, reassignAction, rerunAction, revealAccountAction, tickAction } from "./actions";
 
 export type CaseData = {
   runId: string;
@@ -133,6 +133,7 @@ function DocViewer({ doc }: { doc: CaseData["documents"][number] }) {
   const [zoom, setZoom] = useState(100);
   const pages = doc.pages ?? 1;
   const isPdf = doc.mime === "application/pdf";
+  if (doc.url === null) return <p className="grid h-[200px] place-items-center rounded-3xl border border-line bg-white text-base text-soft">Loading the document…</p>;
   if (!doc.url) return <p className="text-base text-soft">Preview unavailable.</p>;
   const src = isPdf ? `${doc.url}#toolbar=0&navpanes=0&scrollbar=0&page=${page}&zoom=${zoom}` : doc.url;
   const iconBtn = "grid size-9 place-items-center rounded-full border border-[#C9C9C9] bg-white text-ink hover:bg-fill disabled:opacity-40";
@@ -185,13 +186,23 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
   const [reassignTo, setReassignTo] = useState("");
   const names = useMemo(() => Object.fromEntries(data.staff.map((s) => [s.id, s.name])), [data.staff]);
   const { on: dev } = useDevMode();
+  // Document links are signed after the page appears (one batch), so opening a case is fast.
+  const [urls, setUrls] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void documentUrlsAction(data.runId).then((r) => live && setUrls(r.ok ? r.urls : {}));
+    return () => {
+      live = false;
+    };
+  }, [data.runId]);
 
   const required = data.checklist.filter((i) => i.required);
   const missing = required.filter((i) => !ticks[i.key]?.checked);
   const overrides = !!suggested && !!decision && decision !== suggested;
   const reasonNeeded = overrides || decision === "rejected";
   const canAct = data.isOpen && !data.ownsVendor;
-  const doc = data.documents.find((d) => d.slot === docTab);
+  const found = data.documents.find((d) => d.slot === docTab);
+  const doc = found ? { ...found, url: urls === null ? null : urls[found.id] ?? "" } : undefined;
   const docBySlot = (slot: string) => data.documents.find((d) => d.slot === slot);
   const injection = data.findings.some((f) => f.check_code.startsWith("PROMPT_INJECTION"));
   const rec = REC_TEXT[data.recommendation ?? ""];
@@ -389,7 +400,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
             </div>
             {doc && (
               <div role="tabpanel" className="grid gap-4">
-                <DocViewer key={doc.id} doc={doc} />
+                <DocViewer key={`${doc.id}-${doc.url ? 1 : 0}`} doc={doc} />
                 <p className="text-sm text-soft">
                   Read as: <span className="text-ink">{doc.detectedType ? slotLabel(doc.detectedType) : "not read"}</span>
                   {doc.detectedType && doc.detectedType !== doc.slot ? <span className="text-[#C62828]"> (uploaded as {slotLabel(doc.slot)})</span> : null}
