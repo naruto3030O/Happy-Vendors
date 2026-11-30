@@ -742,7 +742,7 @@ export const FIXTURES: Fixture[] = [
       decision: "pending",
       recommendation: "request_info",
       codes: ["DUPLICATE_APPLICATION"],
-      fixItems: ["An application for this GSTIN already exists."],
+      fixItems: ["An application for this GSTIN already exists. If this is your company, sign in with the email you applied with to continue that application, or contact support. If you typed the GSTIN wrongly, correct it here."],
     },
   },
   {

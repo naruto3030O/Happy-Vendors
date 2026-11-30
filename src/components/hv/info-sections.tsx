@@ -29,7 +29,7 @@ export function KeepTheseReady({ id, headingLevel: H = "h2" }: { id?: string; he
 
 const STEPS = [
   { n: "01", title: "Upload documents", text: "We read them and fill your form automatically." },
-  { n: "02", title: "AI checks", text: "Usually verified under a minute with instant feedback." },
+  { n: "02", title: "AI checks", text: "Automated checks usually take under a minute. Our team confirms the result." },
   { n: "03", title: "Get verified", text: "Our team confirms, and you’re ready to work with us." },
 ];
 

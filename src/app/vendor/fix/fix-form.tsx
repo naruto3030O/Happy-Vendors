@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
@@ -8,7 +9,7 @@ import { AccountInputs, ErrorText, Field, fieldId, GstinInput, IfscInput, PanInp
 import { DemoBox, useBottomBarSpace } from "@/components/hv/dev-mode";
 import { WorkingModal } from "@/components/hv/modal";
 import { SLOT_CARD } from "@/components/hv/brand";
-import { btn, PageTitle, TextButton } from "@/components/hv/ui";
+import { btn, linkText, PageTitle, TextButton } from "@/components/hv/ui";
 import { ENTITY_LABELS, sanitizeId, STATES, validateAccountNumber, type EntityType } from "@/lib/validators";
 import { ENTITY_TYPES, FIELD_LABELS, fieldIssue, type DocumentSlot, type FieldKey, type RulesForForm, type WizardValues } from "@/lib/vendor/form";
 import type { FixTarget, FixView } from "@/lib/vendor/fix";
@@ -18,6 +19,8 @@ import { stageFixUploadAction, stageSampleFixesAction, submitFixesAction } from 
 import { newIdempotencyKey } from "../apply/wizard";
 
 const tid = (t: FixTarget) => (t.kind === "field" ? t.key : `doc:${t.slot}`);
+/** "GSTIN" stays, "Bank account number" → "bank account number". */
+const midSentence = (s: string) => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
 /**
  * "What to fix": only the items the checks asked for are shown and editable; everything else stays
@@ -25,12 +28,16 @@ const tid = (t: FixTarget) => (t.kind === "field" ? t.key : `doc:${t.slot}`);
  */
 export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixView; ownerId: string; open: string | null; rules: RulesForForm; thresholds: QualityThresholds }) {
   const router = useRouter();
-  const allTargets: FixTarget[] = [
-    ...view.items.map((i) => i.target).filter((t): t is FixTarget => !!t),
-    // Allowed by the checks but merged into another item's wording (one item per target).
-    ...view.allowedFields.filter((k) => !view.items.some((i) => i.target?.kind === "field" && i.target.key === k)).map((key) => ({ kind: "field" as const, key })),
-    ...view.allowedSlots.filter((s) => !view.items.some((i) => i.target?.kind === "slot" && i.target.slot === s)).map((slot) => ({ kind: "slot" as const, slot })),
-  ];
+  const itemTargets = view.items.flatMap((i) => [i.target, i.secondary]).filter((t): t is FixTarget => !!t);
+  const used = new Set(itemTargets.map(tid));
+  // Allowed by the checks but merged into another item's wording (one item per target).
+  const extra: FixTarget[] = [
+    ...view.allowedFields.map((key) => ({ kind: "field" as const, key })),
+    ...view.allowedSlots.map((slot) => ({ kind: "slot" as const, slot })),
+  ].filter((t) => !used.has(tid(t)));
+  const allTargets: FixTarget[] = [...itemTargets, ...extra];
+  // Progress counts each item once: done when its field or its replacement document is done.
+  const units = [...view.items.filter((i) => i.target).map((i) => [i.target!, i.secondary].filter((t): t is FixTarget => !!t)), ...extra.map((t) => [t])];
   const [opened, setOpened] = useState<Set<string>>(() => new Set(open && allTargets.some((t) => tid(t) === open) ? [open] : allTargets.length === 1 ? [tid(allTargets[0])] : []));
   const [values, setValues] = useState<WizardValues>(view.values);
   const [account, setAccount] = useState({ number: "", confirm: "" });
@@ -150,7 +157,6 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
   }
 
   const labelOf = (t: FixTarget) => (t.kind === "slot" ? SLOT_CARD[t.slot].title : FIELD_LABELS[t.key]);
-  const extra = allTargets.slice(view.items.filter((i) => i.target).length);
 
   return (
     <div className="grid gap-10 pb-[200px] md:gap-12">
@@ -178,21 +184,30 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
           {view.items.map((item, n) => {
             const t = item.target;
             const id = t ? tid(t) : item.id;
+            const s = item.secondary;
+            const sid = s ? tid(s) : null;
             return (
               <li key={item.id} className="grid gap-6 rounded-[28px] bg-lilac px-5 py-6 md:rounded-[36px] md:px-10 md:py-8">
                 <div className="flex flex-wrap items-start gap-x-5 gap-y-2 text-base md:text-xl">
                   <span className="font-semibold text-ink">{n + 1}.</span>
-                  <p className="min-w-0 flex-1 text-ink">{item.message}</p>
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <p className="font-medium text-ink">{item.label}</p>
+                    <p className="text-base text-ink/85 md:text-lg">{item.message}</p>
+                  </div>
                   {t ? (
-                    <span className="flex items-center gap-4">
-                      {done(t) && (
+                    <span className="flex flex-wrap items-center gap-4">
+                      {(done(t) || (s && done(s))) && (
                         <span className="inline-flex items-center gap-1 text-base text-link">
                           <Check aria-hidden className="size-5" /> Changed
                         </span>
                       )}
+                      {item.help && (
+                        <Link href="/vendor/help" className={linkText}>
+                          Get help
+                        </Link>
+                      )}
                       <TextButton aria-expanded={opened.has(id)} aria-controls={`edit-${id}`} onClick={() => toggle(id)}>
-                        {opened.has(id) ? "Close" : "Fix"}
-                        <span className="sr-only"> {labelOf(t)}</span>
+                        {opened.has(id) ? "Close" : `Fix ${midSentence(labelOf(t))}`}
                       </TextButton>
                     </span>
                   ) : (
@@ -202,6 +217,18 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
                 {t && opened.has(id) && (
                   <div id={`edit-${id}`} className={cn(t.kind === "slot" && "max-w-[820px]")}>
                     {editor(t)}
+                  </div>
+                )}
+                {s && sid && (
+                  <div className="grid gap-5">
+                    <TextButton className="justify-self-start text-base md:text-lg" aria-expanded={opened.has(sid)} aria-controls={`edit-${sid}`} onClick={() => toggle(sid)}>
+                      {opened.has(sid) ? "Close" : item.secondaryLabel}
+                    </TextButton>
+                    {opened.has(sid) && (
+                      <div id={`edit-${sid}`} className={cn(s.kind === "slot" && "max-w-[820px]")}>
+                        {editor(s)}
+                      </div>
+                    )}
                   </div>
                 )}
               </li>
@@ -238,7 +265,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
 
       <div className="fixed inset-x-0 bottom-0 z-30 bg-white">
         <div aria-hidden className="h-3 bg-track">
-          <div className="h-full bg-brand" style={{ width: `${Math.round(((allTargets.filter(done).length || 0) / Math.max(1, allTargets.length)) * 100)}%` }} />
+          <div className="h-full bg-brand" style={{ width: `${Math.round((units.filter((u) => u.some(done)).length / Math.max(1, units.length)) * 100)}%` }} />
         </div>
         <div className="mx-auto flex max-w-[1776px] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
           <p className="mr-auto text-sm text-soft md:text-base">{nothingChanged ? "Fix at least one item to resubmit." : "Automated checks usually take under a minute."}</p>

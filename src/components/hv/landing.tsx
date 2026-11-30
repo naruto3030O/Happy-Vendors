@@ -53,7 +53,7 @@ export function LandingHero({ next, banner, openSignIn }: { next?: string; banne
             <span aria-hidden> ”</span>
           </h1>
           <p className="mt-8 max-w-[860px] text-lg text-ink md:text-[22px] md:leading-relaxed">
-            Upload your GST, PAN and bank documents once. Our AI checks every detail instantly, and if anything’s missing, we tell you exactly what to fix. No endless emails, no guessing.
+            Upload your GST, PAN and bank documents once. Automated checks usually take under a minute. Our team confirms the result, and if anything’s missing, we tell you exactly what to fix. No endless emails, no guessing.
           </p>
           <button type="button" onClick={() => setOpen(true)} className={btn("dark", "md", "mt-8 px-9 text-lg md:text-xl")}>
             Let’s Start

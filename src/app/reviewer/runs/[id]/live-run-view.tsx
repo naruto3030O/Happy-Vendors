@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DevOnly } from "@/components/hv/dev-mode";
-import { checkLabel, decisionLabel, fieldLabel, plainText, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
+import { checkLabel, decisionLabel, fieldLabel, plainFinding, plainText, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
 import { LiveBadge } from "@/components/realtime-refresh";
 import { formatDuration } from "@/lib/dashboard/metrics";
@@ -326,7 +326,8 @@ export function LiveRunView(props: {
                         {f.field && <span className="text-sm text-soft">· {fieldLabel(f.field)}</span>}
                         <DevOnly><span className="text-sm text-soft">· {f.check_code}</span></DevOnly>
                       </p>
-                      <p className="mt-1">{f.internal_message}</p>
+                      <p className="mt-1">{plainFinding(f.internal_message ?? "")}</p>
+                    {plainFinding(f.internal_message ?? "") !== (f.internal_message ?? "") && <DevOnly><p className="mt-1 text-sm text-soft">{f.internal_message}</p></DevOnly>}
                       {(f.expected || f.actual) && (
                         <p className="mt-1 text-sm">
                           Expected {f.expected ?? "—"} · found {f.actual ?? "—"}

@@ -1,5 +1,6 @@
 "use client";
 
+import { TickQueue, type SaveState } from "@/lib/review/tick-queue";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ExternalLink, Eye, Flag, Info, Minus, Plus, Scale, TriangleAlert, UserRound, X } from "lucide-react";
@@ -8,7 +9,7 @@ import { DevOnly, useDevMode } from "@/components/hv/dev-mode";
 import { btn, H2 } from "@/components/hv/ui";
 import { Insight } from "@/components/hv/text";
 import { cinDisplay, group4, maskedAccount } from "@/lib/format";
-import { checkLabel, fieldLabel, plainText, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
+import { checkLabel, fieldLabel, plainFinding, plainText, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { formatGstinForDisplay } from "@/lib/validators";
 import { FIELD_LABELS, SLOT_INFO, type DocumentSlot, type FieldKey } from "@/lib/vendor/form";
@@ -170,12 +171,47 @@ function DocViewer({ doc }: { doc: CaseData["documents"][number] }) {
   );
 }
 
+/** Per item: "Saving…", "Saved", or "Couldn't save — Retry" (with the reason). */
+function SaveStatus({ state, onRetry }: { state?: { state: SaveState; error?: string }; onRetry: () => void }) {
+  if (!state) return null;
+  if (state.state === "saving") return <p className="ml-8 text-sm text-soft" role="status">Saving…</p>;
+  if (state.state === "saved") return <p className="ml-8 flex items-center gap-1 text-sm text-link" role="status"><Check aria-hidden className="size-4" /> Saved</p>;
+  return (
+    <p className="ml-8 flex flex-wrap items-center gap-2 text-sm text-[#C62828]" role="alert">
+      <CircleAlert aria-hidden className="size-4" /> Couldn’t save{state.error ? ` (${state.error})` : ""} —
+      <button type="button" onClick={onRetry} className="font-medium text-link underline underline-offset-4">Retry</button>
+    </p>
+  );
+}
+
 export function CaseWorkspace({ data }: { data: CaseData }) {
   const router = useRouter();
   const others = useOthersViewing(data.runId, data.me);
   const [docTab, setDocTab] = useState(data.documents[0]?.slot ?? "");
   const [ticks, setTicks] = useState<Ticks>(data.ticks);
-  const [tickError, setTickError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<Record<string, { state: SaveState; error?: string }>>({});
+  // Saves go out one at a time and the latest action wins (tick-queue.ts).
+  const [queue] = useState(
+    () =>
+      new TickQueue<Ticks>(
+        async (key, checked, seq) => {
+          const r = await tickAction(data.runId, key, checked, seq);
+          return r.ok ? r : { ok: false, error: r.error };
+        },
+        (key, state, res) => {
+          setSaveState((s) => ({ ...s, [key]: { state, error: res?.error } }));
+          if (res?.ticks) {
+            const server = res.ticks;
+            // Keep what is on screen for items whose newer action hasn't been confirmed yet.
+            setTicks((prev) => {
+              const next: Ticks = { ...server };
+              for (const k of Object.keys(prev)) if (k !== key && queue.pending(k)) next[k] = prev[k];
+              return next;
+            });
+          }
+        },
+      ),
+  );
   const suggested = AI_TO_HUMAN[data.recommendation ?? ""] ?? null;
   const [decision, setDecision] = useState<"approved" | "rejected" | "pending" | null>(suggested);
   const [reason, setReason] = useState("");
@@ -209,15 +245,9 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
   const injection = data.findings.some((f) => f.check_code.startsWith("PROMPT_INJECTION"));
   const rec = REC_TEXT[data.recommendation ?? ""];
 
-  async function tick(key: string, checked: boolean) {
-    setTickError(null);
+  function tick(key: string, checked: boolean) {
     setTicks((t) => ({ ...t, [key]: { checked, by: data.me.id, at: new Date().toISOString() } }));
-    const r = await tickAction(data.runId, key, checked);
-    if (r.ok) setTicks(r.ticks);
-    else {
-      setTickError(r.error);
-      setTicks((t) => ({ ...t, [key]: { ...t[key], checked: !checked } }));
-    }
+    void queue.set(key, checked);
   }
 
   async function decide() {
@@ -266,13 +296,13 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                 <span>
                   {i.label}
                   {!i.required && <span className="text-soft"> (optional)</span>}
-                  {ticks[i.key]?.checked && <span className="block text-sm text-link">Ticked by {names[ticks[i.key].by] ?? "—"} · {ist(ticks[i.key].at)}</span>}
+                  {ticks[i.key]?.checked && saveState[i.key]?.state !== "saving" && <span className="block text-sm text-link">Ticked by {names[ticks[i.key].by] ?? "—"} · {ist(ticks[i.key].at)}</span>}
                 </span>
               </label>
+              <SaveStatus state={saveState[i.key]} onRetry={() => void queue.retry(i.key)} />
             </li>
           ))}
         </ul>
-        {tickError && <p className="flex items-center gap-2 text-base text-[#C62828]"><CircleAlert aria-hidden className="size-4" /> {tickError}</p>}
       </section>
 
       {canAct && (
@@ -331,6 +361,10 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
             <button type="button" className={btn("dark", "lg", "h-14 w-full text-lg")} disabled={busy || !decision || (decision === "approved" && missing.length > 0) || (data.stepUp && !password)} onClick={() => void decide()}>
               {busy ? "Saving…" : decision === "rejected" ? "Confirm rejection" : decision === "pending" ? "Send to vendor" : "Approve"}
             </button>
+            {decision === "approved" && missing.length > 0 && <p className="text-sm text-soft">Tick {missing.length === 1 ? "the last required checklist item" : `the ${missing.length} required checklist items`} to enable Approve.</p>}
+            {data.stepUp && !password && decision && (decision !== "approved" || missing.length === 0) && (
+              <p className="text-sm text-soft">Re-enter your password to enable {decision === "approved" ? "Approve" : decision === "rejected" ? "Confirm rejection" : "Send to vendor"}.</p>
+            )}
             {decision === "rejected" && <p className="text-sm text-soft">The vendor sees only: “We couldn’t verify your details. Our team will contact you.”</p>}
             {decision === "approved" && data.msme?.paymentTermsDays && <p className="text-sm text-link">On approval, MSME payment terms (15 days, up to 45 with an agreement) are flagged for payments.</p>}
           </div>
@@ -528,7 +562,8 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                       <span className="text-sm text-soft">· {SEVERITY_LABEL[f.severity]}</span>
                       <DevOnly><span className="text-sm text-soft">· {f.check_code} · {f.stage_key}</span></DevOnly>
                     </p>
-                    <p className="mt-1">{f.internal_message}</p>
+                    <p className="mt-1">{plainFinding(f.internal_message ?? "")}</p>
+                    {plainFinding(f.internal_message ?? "") !== (f.internal_message ?? "") && <DevOnly><p className="mt-1 text-sm text-soft">{f.internal_message}</p></DevOnly>}
                     {(f.expected || f.actual) && <p className="mt-1 text-sm">Expected <span className="text-ink">{f.expected ?? "—"}</span> · found <span className="text-ink">{f.actual ?? "—"}</span></p>}
                     {f.evidence?.snippet && <p className="mt-1 text-sm text-soft">Source: {slotLabel(f.evidence.slot)}{f.evidence.page ? `, page ${f.evidence.page}` : ""} — “{f.evidence.snippet}”</p>}
                     <p className="mt-1 text-sm text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal only)"}</p>

@@ -795,6 +795,12 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - "Clear my test applications" is a separate Dev Mode button. It asks first, names the count, and deletes nothing if the count changed since the page was shown. Audited as `demo.clear_applications`.
     - `run:fixture` gives each fixture company its own supplier account (`f2@fixtures.vendorgate.test`, …). F1 and F17 use the accounts `demo:reset` gives them. The demo supplier never receives fixtures.
     - Fixture companies never share a bank account except E3 (F4 reuses F1's on purpose); a unit test enforces it. Kaveri Spices (F17) had Bharat Logistics' account, which sent F3a to review as a shared account; it now has its own (`917020067341290`), with a regenerated and re-recorded cheque.
+73. **External QA fixes (2026-11-30).**
+    - **Fix routing** (`src/lib/pipeline/fix-route.ts`), one rule for the fix list, `fixScope` and both vendor pages. Document problems (missing, blurry, wrong file, locked, expired) open the upload. Typed-value problems open the field editor first, and the document that disagreed is offered as "Or replace the …". Before, every form-vs-document check (account number, GSTIN, IFSC) opened only the upload.
+    - Fix items are named by action ("Correct account number", "Upload a clear cheque", "Get help with an existing GSTIN"). A duplicate GSTIN explains the options and has a "Get help" link beside "Fix GSTIN".
+    - **Run outcomes.** Each run in run history shows its own outcome (`outcomeOf`: the reviewer's decision on that run, else what the checks decided), with "Application now: …" as a second line. Dashboard totals use the same function and labels (`OUTCOME_LABEL`).
+    - **Checklist saves** go through `TickQueue` (`src/lib/review/tick-queue.ts`): one save at a time per case, latest action wins, each item shows Saving… / Saved / Couldn't save — Retry. The server stores a per-item `seq` and ignores an older one.
+    - Findings' internal text passes through `plainFinding()` with Dev Mode off (no field keys, rule codes or ids); Dev Mode also shows the stored text.
 
 ---
 
@@ -1091,3 +1097,11 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - F3a and F17 failed because both used the same bank account; F17 now has its own.
 - The case page's business need shows the date as "Wed 2 Dec".
 - 245 tests and 57 RLS checks pass.
+
+**External QA fixes (2026-11-30)** (Assumption 73):
+- The account number vs cheque item opens the masked account-number editor with its confirm field, with "Or replace the cheque" underneath. The same applies to every typed-value check; document checks open the upload.
+- Duplicate GSTIN: the message explains what to do, with "Get help" next to "Fix GSTIN".
+- Run history shows each run's own outcome, with the application's current status as a second line; dashboard totals use the same definitions and labels.
+- Checklist ticks are saved in order (last action wins) with a per-item save state and Retry.
+- Small UX: action-named fix items, one status label, "Reading 3 of 4 documents…" with Retry / "Enter details manually", the password hint beside Approve, the home-page timing sentence, the dashboard lane labels, plain-language findings with Dev Mode off.
+- 258 tests and 57 RLS checks pass; `next build` passes.

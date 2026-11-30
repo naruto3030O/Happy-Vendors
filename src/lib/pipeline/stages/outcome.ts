@@ -1,6 +1,7 @@
 /**
  * Stages 12–14: priority → decision → notify.
  */
+import { fixRoute, fixTargetId } from "../fix-route";
 import { sanitizeId } from "@/lib/validators";
 import { scorePriority, type PriorityInput, type PriorityResult } from "../priority";
 import { decide, type DecisionResult } from "../decision";
@@ -157,7 +158,10 @@ export function composeVendorMessage(findings: Finding[], dec: { vendorStatus: s
     // One item per thing to fix: the same message twice, or two findings on the same field/slot
     // (e.g. a cheque-bank and an IFSC mismatch), become one item with one "Fix" button.
     const seen = new Set<string>();
-    const target = (f: Finding) => f.evidence?.slot ?? f.field ?? null;
+    const target = (f: Finding) => {
+      const p = fixRoute({ check_code: f.check_code, field: f.field, slot: f.evidence?.slot }).primary;
+      return p ? fixTargetId(p) : null;
+    };
     const byTarget = new Map<string, Finding>();
     for (const f of findings) {
       if (f.severity !== "fixable" || !f.vendor_message) continue;

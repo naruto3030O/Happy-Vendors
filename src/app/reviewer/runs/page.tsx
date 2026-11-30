@@ -4,6 +4,7 @@ import { RunHistoryTable } from "@/components/run-history-table";
 import { DevOnly } from "@/components/hv/dev-mode";
 import { btn, PageTitle } from "@/components/hv/ui";
 import { loadRunHistory, type RunFilters } from "@/lib/dashboard/load";
+import { OUTCOME_LABEL, OUTCOMES } from "@/lib/dashboard/metrics";
 import { loadFinalDecisions } from "@/lib/dashboard/decisions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,7 +13,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : u
 /** Run history with filters (status, checks' result, IST date range, vendor). Live: re-renders on run changes. */
 export default async function RunsPage({ searchParams }: PageProps<"/reviewer/runs">) {
   const sp = await searchParams;
-  const filters: RunFilters = { status: one(sp.status), decision: one(sp.decision), from: one(sp.from), to: one(sp.to), q: one(sp.q) };
+  const filters: RunFilters = { status: one(sp.status), outcome: one(sp.outcome), from: one(sp.from), to: one(sp.to), q: one(sp.q) };
   const runs = await loadRunHistory(filters);
   const decisions = await loadFinalDecisions(await createClient(), runs.map((r) => r.vendor.id));
   const active = Object.values(filters).some(Boolean);
@@ -46,13 +47,12 @@ export default async function RunsPage({ searchParams }: PageProps<"/reviewer/ru
           </select>
         </label>
         <label className={field}>
-          <span className={label}>Checks’ result</span>
-          <select name="decision" defaultValue={filters.decision ?? ""}>
+          <span className={label}>Outcome</span>
+          <select name="outcome" defaultValue={filters.outcome ?? ""}>
             <option value="">Any</option>
-            <option value="approved">Approved automatically</option>
-            <option value="pending">Vendor asked to fix</option>
-            <option value="needs_review">Waiting for a reviewer</option>
-            <option value="rejected">Rejected</option>
+            {OUTCOMES.map((o) => (
+              <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>
+            ))}
           </select>
         </label>
         <label className={field}>

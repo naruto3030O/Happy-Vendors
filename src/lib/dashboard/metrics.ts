@@ -15,14 +15,20 @@
 
 export type Outcome = "approved" | "pending" | "needs_review" | "rejected" | "in_progress" | "failed";
 export const OUTCOMES: Outcome[] = ["approved", "pending", "needs_review", "rejected", "in_progress", "failed"];
+/** One wording for a run's own outcome: run history rows and the dashboard totals both use it. */
 export const OUTCOME_LABEL: Record<Outcome, string> = {
   approved: "Approved",
-  pending: "Pending (vendor to fix)",
-  needs_review: "Needs review",
+  pending: "Sent back for fixes",
+  needs_review: "Waiting for a reviewer",
   rejected: "Rejected",
-  in_progress: "In progress",
-  failed: "Failed",
+  in_progress: "Checks running",
+  failed: "Checks failed",
 };
+
+/** Runs with their own outcome attached (the run history and the dashboard count the same thing). */
+export function withOutcomes<R extends RunRec>(runs: R[], reviews: Map<string, ReviewRec>): (R & { outcome: Outcome })[] {
+  return runs.map((r) => ({ ...r, outcome: outcomeOf(r, reviews.get(r.id)) }));
+}
 
 export type Tier = "tier1" | "high" | "standard";
 export const TIER_LABEL: Record<Tier, string> = { tier1: "Tier 1 (strategic)", high: "High priority", standard: "Standard" };

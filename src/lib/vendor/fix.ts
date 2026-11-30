@@ -6,6 +6,7 @@
  * never read here. fixScope() — what the latest run actually asked for — decides what may change;
  * everything else stays locked (Assumption 29).
  */
+import { fixActionLabel, fixRoute, secondaryLabel, type FixTarget as RouteTarget } from "@/lib/pipeline/fix-route";
 import { createRun } from "@/lib/pipeline/orchestrator";
 import type { Db, Rules } from "@/lib/pipeline/types";
 import { fixScope, resubmit, type ResubmitChanges, type UploadedFile } from "@/lib/submissions/resubmit";
@@ -16,7 +17,20 @@ import { DOCUMENT_SLOTS, FIELD_KEYS, fieldIssue, fromFormData, toSubmissionForm,
 import { checkUploadedObject, displayName } from "./uploads";
 
 export type FixTarget = { kind: "field"; key: FieldKey } | { kind: "slot"; slot: DocumentSlot };
-export type FixItem = { id: string; message: string; target: FixTarget | null };
+export type FixItem = {
+  id: string;
+  checkCode: string;
+  /** What to do, e.g. "Correct account number" (fix-route.ts). */
+  label: string;
+  message: string;
+  /** The editor "Fix" opens: the field for typed values, the upload for documents. */
+  target: FixTarget | null;
+  /** Offered underneath, e.g. "Or replace the cheque". */
+  secondary: FixTarget | null;
+  secondaryLabel: string | null;
+  /** Duplicate GSTIN: the vendor may need help rather than a correction. */
+  help: boolean;
+};
 
 export type FixView = {
   vendorId: string;
@@ -46,12 +60,25 @@ export async function getFixView(db: Db, ownerId: string): Promise<FixView | nul
   const { data: msg } = scope.runId
     ? await db.from("messages").select("subject, items").eq("vendor_id", vendor.id).eq("run_id", scope.runId).eq("channel", "portal").order("sent_at", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
-  const rawItems = ((msg?.items ?? []) as { field?: string | null; slot?: string | null; message?: string }[]).filter((i) => i.message);
+  const rawItems = ((msg?.items ?? []) as { check_code?: string; field?: string | null; slot?: string | null; message?: string }[]).filter((i) => i.message);
+  const allowed = (t: RouteTarget | null): FixTarget | null =>
+    !t ? null : t.kind === "slot" ? (allowedSlots.includes(t.slot as DocumentSlot) ? { kind: "slot", slot: t.slot as DocumentSlot } : null) : allowedFields.includes(t.key as FieldKey) ? { kind: "field", key: t.key as FieldKey } : null;
   const items: FixItem[] = rawItems.map((i, n) => {
-    let target: FixTarget | null = null;
-    if (i.slot && allowedSlots.includes(i.slot as DocumentSlot)) target = { kind: "slot", slot: i.slot as DocumentSlot };
-    else if (i.field && allowedFields.includes(i.field as FieldKey)) target = { kind: "field", key: i.field as FieldKey };
-    return { id: target ? targetId(target) : `item-${n}`, message: i.message!, target };
+    const code = i.check_code ?? "";
+    const route = fixRoute({ check_code: code, field: i.field, slot: i.slot });
+    let target = allowed(route.primary);
+    let secondary = allowed(route.secondary);
+    if (!target && secondary) [target, secondary] = [secondary, null];
+    return {
+      id: target ? targetId(target) : `item-${n}`,
+      checkCode: code,
+      label: fixActionLabel(code, { primary: target, secondary }),
+      message: i.message!,
+      target,
+      secondary,
+      secondaryLabel: secondary ? secondaryLabel(secondary) : null,
+      help: code === "DUPLICATE_APPLICATION",
+    };
   });
 
   const [{ data: bank }, { data: docs }] = await Promise.all([

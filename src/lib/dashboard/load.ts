@@ -8,6 +8,8 @@ import {
   pendingAgeing,
   reviewDecisions,
   slaCompliance,
+  withOutcomes,
+  type Outcome,
   runsOverTime,
   timeToDecision,
   topFailingChecks,
@@ -56,7 +58,7 @@ export async function loadDashboard(opts: { days?: number; chartDays?: number } 
   return {
     now: now.toISOString(),
     days,
-    runs,
+    runs: withOutcomes(runs, reviews),
     totals: { runs: runs.length, completed },
     overTime: runsOverTime(runs, reviews, now, opts.chartDays ?? 14),
     byOutcome: countsByOutcome(runs, reviews),
@@ -74,14 +76,19 @@ export async function loadDashboard(opts: { days?: number; chartDays?: number } 
   };
 }
 
-export type RunFilters = { status?: string; decision?: string; from?: string; to?: string; q?: string };
+export type RunFilters = { status?: string; outcome?: string; from?: string; to?: string; q?: string };
+const OUTCOME_KEYS: Outcome[] = ["approved", "pending", "needs_review", "rejected", "in_progress", "failed"];
 
-/** Run history with filters (status, decision, IST date range, vendor name / GSTIN). */
+/**
+ * Run history with filters (run state, the run's own outcome, IST date range, vendor name / GSTIN).
+ * Each run carries its own outcome (outcomeOf: a reviewer's decision on that run, else what the
+ * checks decided), the same definition the dashboard totals use.
+ */
 export async function loadRunHistory(f: RunFilters, limit = 100) {
   const supabase = await createClient();
-  let q = supabase.from("runs").select(RUN_COLUMNS).order("created_at", { ascending: false }).limit(limit);
+  const outcome = OUTCOME_KEYS.find((o) => o === f.outcome);
+  let q = supabase.from("runs").select(RUN_COLUMNS).order("created_at", { ascending: false }).limit(outcome ? limit * 5 : limit);
   if (f.status && ["queued", "running", "completed", "failed"].includes(f.status)) q = q.eq("status", f.status);
-  if (f.decision && ["approved", "pending", "needs_review", "rejected"].includes(f.decision)) q = q.eq("decision", f.decision);
   // Dates are IST calendar days (Section 17: store UTC, display IST).
   if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) q = q.gte("created_at", new Date(`${f.from}T00:00:00+05:30`).toISOString());
   if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) q = q.lt("created_at", new Date(new Date(`${f.to}T00:00:00+05:30`).getTime() + 86_400_000).toISOString());
@@ -89,8 +96,12 @@ export async function loadRunHistory(f: RunFilters, limit = 100) {
   if (term) q = q.or(`legal_name.ilike.%${term}%,gstin.ilike.%${term.toUpperCase()}%`, { referencedTable: "submissions.vendors" });
   const { data, error } = await q;
   if (error) throw new Error(`Could not load runs: ${error.message}`);
-  return (data as unknown as (RawRun & { submissions: { version: number; vendors: RunRec["vendor"] } })[]).map((r) => ({
+  const runs = (data as unknown as (RawRun & { submissions: { version: number; vendors: RunRec["vendor"] } })[]).map((r) => ({
     ...flatten(r),
     version: r.submissions.version,
   }));
+  const ids = runs.map((r) => r.id);
+  const { data: rev } = ids.length ? await supabase.from("reviews").select("run_id, decision, created_at").in("run_id", ids) : { data: [] };
+  const all = withOutcomes(runs, reviewDecisions((rev ?? []) as ReviewRec[]));
+  return (outcome ? all.filter((r) => r.outcome === outcome) : all).slice(0, limit);
 }

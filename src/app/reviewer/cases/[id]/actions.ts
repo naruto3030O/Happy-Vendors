@@ -34,10 +34,11 @@ async function verifyPassword(email: string, password: string): Promise<boolean>
   return true;
 }
 
-export async function tickAction(runId: string, key: string, checked: boolean): Promise<{ ok: true; ticks: Ticks } | Fail> {
+export async function tickAction(runId: string, key: string, checked: boolean, seq?: number): Promise<{ ok: true; ticks: Ticks } | Fail> {
   const me = await requireRole(["reviewer", "admin"], `/reviewer/cases/${runId}`);
   try {
-    return { ok: true, ticks: await tickChecklist(createAdminClient(), { runId, actorId: me.id, key, checked }) };
+    const s = typeof seq === "number" && Number.isFinite(seq) ? seq : undefined;
+    return { ok: true, ticks: await tickChecklist(createAdminClient(), { runId, actorId: me.id, key, checked, seq: s }) };
   } catch (e) {
     return failure(e, "Couldn't save the tick. Please try again.");
   }

@@ -145,6 +145,19 @@ describe("decisions", () => {
   });
 });
 
+describe("checklist ticks: last action wins on the server (QA 4)", () => {
+  it("a save with an older sequence arriving late changes nothing", async () => {
+    const runId = await open("F1");
+    await tickChecklist(db, { runId, actorId: REVIEWER, key: "pan_verified", checked: false, seq: 200 });
+    const after = await tickChecklist(db, { runId, actorId: REVIEWER, key: "pan_verified", checked: true, seq: 100 });
+    expect(after.pan_verified.checked).toBe(false);
+    const stored = (rows("review_progress")[0].checklist as Record<string, { checked: boolean }>).pan_verified;
+    expect(stored.checked).toBe(false);
+    // A newer action still applies.
+    expect((await tickChecklist(db, { runId, actorId: REVIEWER, key: "pan_verified", checked: true, seq: 300 })).pan_verified.checked).toBe(true);
+  }, 60_000);
+});
+
 describe("SLA ladder (E15)", () => {
   const at = (runId: string, fraction: number) => {
     const r = rows("runs").find((x) => x.id === runId)!;

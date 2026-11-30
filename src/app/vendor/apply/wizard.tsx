@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Mail } from "lucide-react";
+import { Check, Eye, LoaderCircle, Mail, TriangleAlert } from "lucide-react";
 import { AccountInputs, ErrorText, Field, fieldId, GstinInput, IfscInput, PanInput, PhoneInput, PincodeInput, SelectInput, TextInput, WarnText } from "@/components/vendor/fields";
 import { DocumentSlotCard, type SlotDoc } from "@/components/vendor/document-slot";
 import { DemoBox, DemoSelect, useBottomBarSpace, useDevMode } from "@/components/hv/dev-mode";
@@ -112,6 +112,8 @@ export function ApplicationWizard({
   const [save, setSave] = useState<SaveState>(draft.savedAt ? { kind: "saved", at: draft.savedAt } : { kind: "idle" });
   const [busySlots, setBusySlots] = useState<Set<DocumentSlot>>(new Set());
   const [reading, setReading] = useState<Set<DocumentSlot>>(new Set());
+  /** Documents whose AI reading failed or timed out: offered "Retry" or "Enter details manually". */
+  const [readFailed, setReadFailed] = useState<Set<DocumentSlot>>(new Set());
   const [checkProgress, setCheckProgress] = useState<number | null>(null);
   const [docsError, setDocsError] = useState<string | null>(null);
   const [submitProgress, setSubmitProgress] = useState<number | null>(null);
@@ -212,13 +214,25 @@ export function ApplicationWizard({
   /** Read one uploaded document with the AI (or reuse its stored reading). Tracked so "Next" can wait. */
   const startRead = (slot: DocumentSlot, docId: string) => {
     setReading((s) => new Set(s).add(slot));
-    const p = readDocumentAction(docId)
+    setReadFailed((s) => {
+      const n = new Set(s);
+      n.delete(slot);
+      return n;
+    });
+    const failed = () => setReadFailed((s) => new Set(s).add(slot));
+    // A reading that takes longer than this counts as failed (the vendor can retry or type the details).
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), READ_TIMEOUT_MS));
+    const p = Promise.race([readDocumentAction(docId), timeout])
       .then((res) => {
         let note: string;
         let warning: string | null = null;
-        if (!res.ok) note = res.error;
-        else if (res.error) note = res.error;
-        else if (res.skipped) note = "Not read automatically — the photo isn't clear enough. You can type the details on the next step.";
+        if (!res.ok) {
+          note = res.error;
+          failed();
+        } else if (res.error) {
+          note = res.error;
+          failed();
+        } else if (res.skipped) note = "Not read automatically — the photo isn't clear enough. You can type the details on the next step.";
         else if (!res.prefill) note = "";
         else if (res.prefill.wrongSlot) {
           warning = res.prefill.wrongSlot;
@@ -233,7 +247,8 @@ export function ApplicationWizard({
         setDocs((d) => (d[slot]?.id === docId ? { ...d, [slot]: { ...d[slot]!, note, warning } } : d));
       })
       .catch(() => {
-        setDocs((d) => (d[slot]?.id === docId ? { ...d, [slot]: { ...d[slot]!, note: "We couldn't read this document automatically. You can type the details on the next step." } } : d));
+        failed();
+        setDocs((d) => (d[slot]?.id === docId ? { ...d, [slot]: { ...d[slot]!, note: "We couldn't read this document automatically. You can retry, or type the details on the next step." } } : d));
       })
       .finally(() => {
         setReading((s) => {
@@ -256,7 +271,20 @@ export function ApplicationWizard({
   };
   const onRemove = (slot: DocumentSlot) => async () => {
     const r = await removeDocumentAction(slot);
-    if (r.ok) setDocs((d) => ({ ...d, [slot]: undefined }));
+    if (r.ok) {
+      setDocs((d) => ({ ...d, [slot]: undefined }));
+      setReadFailed((s) => {
+        const n = new Set(s);
+        n.delete(slot);
+        return n;
+      });
+    }
+  };
+  const retryReads = () => {
+    for (const slot of readFailed) {
+      const id = docs[slot]?.id;
+      if (id) startRead(slot, id);
+    }
   };
   const onBusy = (slot: DocumentSlot) => (b: boolean) =>
     setBusySlots((s) => {
@@ -613,6 +641,7 @@ export function ApplicationWizard({
             ? { label: submitProgress !== null ? "Submitting…" : busySlots.size ? "Waiting for uploads…" : "Submit", onClick: () => void submit(), disabled: submitProgress !== null || busySlots.size > 0 }
             : { label: "Next", onClick: () => void (step === "documents" ? nextFromDocuments() : nextFromDetails()), disabled: checkProgress !== null }
         }
+        summary={step === "documents" ? <DocumentsSummary uploaded={Object.values(docs).filter(Boolean).length} reading={reading.size} failed={[...readFailed].filter((s) => docs[s]).map((s) => SOURCE_LABEL[s])} onRetry={retryReads} onManual={() => goTo("details")} /> : null}
       />
 
       <WorkingModal open={checkProgress !== null} image="/brand/robot-reading.webp" title="I am" green="checking" after="your documents" text="This may take a few seconds, stay tuned…" progress={checkProgress} />
@@ -621,8 +650,39 @@ export function ApplicationWizard({
   );
 }
 
-/** Fixed bottom bar: the segmented progress line, then Back / Next. */
-function BottomBar({ stepIndex, onBack, primary }: { stepIndex: number; onBack?: () => void; primary: { label: string; onClick: () => void; disabled?: boolean } }) {
+const READ_TIMEOUT_MS = 90_000;
+
+/**
+ * Beside "Next" on the Documents step: what the AI is doing ("Reading 2 of 4 documents…"), and when
+ * a reading failed or timed out, "Retry" or "Enter details manually".
+ */
+function DocumentsSummary({ uploaded, reading, failed, onRetry, onManual }: { uploaded: number; reading: number; failed: string[]; onRetry: () => void; onManual: () => void }) {
+  if (!uploaded) return <span className="text-soft">Upload your documents to start.</span>;
+  if (failed.length && !reading) {
+    return (
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="inline-flex items-center gap-2 text-[#9A5B00]"><TriangleAlert aria-hidden className="size-5 shrink-0" strokeWidth={1.75} /> We couldn’t read your {failed.join(", ").replace(/, ([^,]*)$/, " and $1")}.</span>
+        <button type="button" onClick={onRetry} className="font-medium text-link underline underline-offset-4">Retry</button>
+        <button type="button" onClick={onManual} className="font-medium text-link underline underline-offset-4">Enter details manually</button>
+      </span>
+    );
+  }
+  if (reading) {
+    return (
+      <span className="inline-flex items-center gap-2 text-ink">
+        <LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin" strokeWidth={1.75} /> Reading {uploaded - reading + 1} of {uploaded} document{uploaded === 1 ? "" : "s"}…
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-2 text-ink">
+      <Check aria-hidden className="size-5 shrink-0 text-link" strokeWidth={2} /> {uploaded} document{uploaded === 1 ? "" : "s"} read
+    </span>
+  );
+}
+
+/** Fixed bottom bar: the segmented progress line, then a short summary and Back / Next. */
+function BottomBar({ stepIndex, onBack, primary, summary }: { stepIndex: number; onBack?: () => void; primary: { label: string; onClick: () => void; disabled?: boolean }; summary?: ReactNode }) {
   useBottomBarSpace(112);
   const segments = W_STEPS.length + 1; // the last segment is "submitted"
   return (
@@ -635,7 +695,12 @@ function BottomBar({ stepIndex, onBack, primary }: { stepIndex: number; onBack?:
       <p className="sr-only">
         Step {stepIndex + 1} of {W_STEPS.length}: {W_STEPS[stepIndex].label}
       </p>
-      <div className="mx-auto flex max-w-[1776px] items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
+      <div className="mx-auto flex max-w-[1776px] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
+        {summary && (
+          <p className="mr-auto text-sm md:text-base" role="status" aria-live="polite">
+            {summary}
+          </p>
+        )}
         {onBack && (
           <button type="button" onClick={onBack} className={btn("outline", "lg", "h-14 w-36 border-[#9A9A9A] text-lg md:h-16 md:w-44 md:text-xl")}>
             Back

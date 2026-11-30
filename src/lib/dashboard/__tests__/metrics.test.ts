@@ -6,6 +6,7 @@ import {
   formatDuration,
   istDay,
   openReviewCases,
+  OUTCOME_LABEL,
   outcomeOf,
   pendingAgeing,
   reviewDecisions,
@@ -14,6 +15,7 @@ import {
   tierOf,
   timeToDecision,
   topFailingChecks,
+  withOutcomes,
   workloadByReviewer,
   type RunRec,
 } from "../metrics";
@@ -202,5 +204,33 @@ describe("SLA compliance (Section 7.1)", () => {
     expect([s.decided, s.onTime, s.pct]).toEqual([2, 1, 50]);
     expect(s.avgInReviewMs).toBe(7 * 3_600_000);
     expect(s.lateByReviewer).toEqual([{ assignedTo: "priya", late: 1 }]);
+  });
+});
+
+describe("each run shows its own outcome (QA 3)", () => {
+  it("Mehta v1 was sent back for fixes even though the application is approved now", () => {
+    const v1 = run({ id: "mehta-v1", decision: "pending", vendor: { id: "mehta", status: "approved" } });
+    const v2 = run({ id: "mehta-v2", decision: "needs_review", entered_review_at: iso(H), vendor: { id: "mehta", status: "approved" } });
+    const reviews = reviewDecisions([{ run_id: "mehta-v2", decision: "approved", created_at: iso(H / 2) }]);
+    const [a, b] = withOutcomes([v1, v2], reviews);
+    expect(OUTCOME_LABEL[a.outcome]).toBe("Sent back for fixes");
+    expect(OUTCOME_LABEL[b.outcome]).toBe("Approved");
+    // The application's current status stays separate (the table's second line).
+    expect(a.vendor.status).toBe("approved");
+  });
+
+  it("dashboard totals count exactly what run history shows", () => {
+    const runs = [
+      run({ decision: "pending" }),
+      run({ decision: "needs_review", entered_review_at: iso(H) }),
+      run({ id: "x", decision: "needs_review", entered_review_at: iso(H) }),
+      run({ status: "running", decision: null }),
+      run({ status: "failed", decision: null }),
+    ];
+    const reviews = reviewDecisions([{ run_id: "x", decision: "rejected", created_at: iso(1000) }]);
+    const shown = withOutcomes(runs, reviews).map((r) => r.outcome);
+    const totals = countsByOutcome(runs, reviews);
+    for (const o of Object.keys(totals) as (keyof typeof totals)[]) expect(totals[o]).toBe(shown.filter((x) => x === o).length);
+    expect(shown).toEqual(["pending", "needs_review", "rejected", "in_progress", "failed"]);
   });
 });

@@ -73,7 +73,8 @@ const TEMPLATES: Record<string, (v: Vars) => string> = {
   IFSC_VS_CHEQUE: () => "The IFSC you entered doesn't match your cancelled cheque. Please check and correct it.",
   CHEQUE_BANK_VS_IFSC: () => "Your IFSC doesn't match the bank on your cheque.",
   IFSC_NOT_FOUND: () => "We couldn't find that IFSC. Please check it against your cheque or bank statement.",
-  DUPLICATE_APPLICATION: () => "An application for this GSTIN already exists.",
+  DUPLICATE_APPLICATION: () =>
+    "An application for this GSTIN already exists. If this is your company, sign in with the email you applied with to continue that application, or contact support. If you typed the GSTIN wrongly, correct it here.",
   UDYAM_FORM_VS_CERT: () => "The Udyam registration number you entered doesn't match your Udyam certificate. Please check and correct it.",
   // blocker / fraud-class — never explain the real reason
   PAN_GSTIN_MISMATCH: () => GENERIC_TAX,

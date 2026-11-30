@@ -6,6 +6,7 @@
  * stored file, new document row), so the pipeline re-checks the whole application, but the vendor
  * re-enters nothing.
  */
+import { fixRoute } from "@/lib/pipeline/fix-route";
 import { encryptAccountNumber, hashAccountNumber } from "@/lib/crypto/bank";
 import type { Db } from "@/lib/pipeline/types";
 import { sanitizeId } from "@/lib/validators";
@@ -26,9 +27,13 @@ export async function fixScope(db: Db, submissionId: string): Promise<FixScope> 
   if (!run) return scope;
   const { data: findings } = await db.from("findings").select("check_code, severity, field, evidence").eq("run_id", run.id).eq("severity", "fixable");
   for (const f of findings ?? []) {
-    const slot = (f.evidence as { slot?: string } | null)?.slot ?? (f.check_code === "MISSING_DOCUMENT" ? f.field : null);
-    if (slot) scope.slots.add(slot);
-    else if (f.field) scope.fields.add(f.field);
+    // Same routing as the vendor's fix list (pipeline/fix-route.ts): the field editor for typed
+    // values, the upload for documents, and the evidence document as a secondary option.
+    const route = fixRoute({ check_code: f.check_code, field: f.field, slot: (f.evidence as { slot?: string } | null)?.slot });
+    for (const t of [route.primary, route.secondary]) {
+      if (t?.kind === "slot") scope.slots.add(t.slot);
+      else if (t?.kind === "field") scope.fields.add(t.key);
+    }
   }
   return scope;
 }

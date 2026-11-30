@@ -59,7 +59,7 @@ export default async function AdminDashboard() {
         const pendingEmpty = !d.pending.items.length && Object.values(d.pending.buckets).every((n) => !n);
         const cards = [
           { key: "chart", title: "Applications checked · last 14 days", empty: d.overTime.every((x) => !x.total), emptyText: "No applications were checked in the last 14 days.", node: <RunsOverTimeChart days={d.overTime} /> },
-          { key: "lanes", title: "Decided by rules or by a person", empty: !d.lanes.total, emptyText: "No application has finished its checks yet.", node: <LaneSplit {...d.lanes} /> },
+          { key: "lanes", title: "Runs sent back automatically or to a reviewer", empty: !d.lanes.total, emptyText: "No application has finished its checks yet.", node: <LaneSplit {...d.lanes} /> },
           { key: "ttd", title: "Time to decision by priority", empty: !d.timeToDecision.overall.n && !d.timeToDecision.awaitingHuman, emptyText: "Nothing has been decided yet.", node: <TimeToDecisionPanel t={d.timeToDecision} /> },
           { key: "checks", title: "Checks that fail most", empty: !d.topChecks.length, emptyText: "No check has failed in this period.", node: <TopChecks checks={d.topChecks} /> },
           { key: "reviewer", title: "Waiting for a reviewer", empty: !d.openCases.length, emptyText: "Nothing is waiting for a reviewer.", node: <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} /> },

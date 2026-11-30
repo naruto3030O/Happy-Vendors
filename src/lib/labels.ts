@@ -174,3 +174,33 @@ export function plainText(t: string): string {
     .replace(/\bautonomy is auto_clean\b/g, "clean applications are approved automatically")
     .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y, m, d) => new Date(`${y}-${m}-${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", ""));
 }
+
+const ENTITY_WORDS: Record<string, string> = {
+  private_limited: "Private Limited company",
+  public_limited: "Public Limited company",
+  llp: "LLP",
+  partnership: "partnership",
+  proprietorship: "proprietorship",
+};
+
+/**
+ * A finding's internal message in plain words (Dev Mode off): no field keys, rule codes, document
+ * keys or database ids. Dev Mode shows the stored text as it is.
+ */
+export function plainFinding(t: string): string {
+  return plainText(
+    t
+      // "udyam_number: UDYAM_FORMAT — Udyam numbers look like…" → "Udyam registration number: Udyam numbers look like…"
+      .replace(/^([a-z_.]+): [A-Z][A-Z0-9_]+ — /, (_, k: string) => `${fieldLabel(k)}: `)
+      // database ids, with or without brackets
+      .replace(/\s*\(?\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b\)?/g, "")
+      .replace(/\s*\[(approved|pending|needs_review|processing|rejected|draft)\]/g, (_, st: string) => ` (${vendorStatusLabel(st).toLowerCase()})`)
+      .replace(/:\s*\(?(approved|pending|needs_review|processing|rejected)\)?\.?$/, (_, st: string) => ` (${vendorStatusLabel(st).toLowerCase()}).`)
+      .replace(/\s*\((ai|text-scan|ai \+ text-scan)\)/g, "")
+      .replace(/\b(gst_certificate|pan_card|cancelled_cheque|incorporation_certificate|msme_certificate)\b/g, (k) => slotLabel(k).toLowerCase().replace(/^gst /, "GST ").replace(/^pan /, "PAN ").replace(/^msme /, "MSME "))
+      .replace(/\b(private_limited|public_limited|llp|partnership|proprietorship)\b/g, (k) => ENTITY_WORDS[k] ?? k)
+      .replace(/\bentity type\b/g, "business type")
+      .replace(/\ba individual\b/g, "an individual")
+      .replace(/\s+([.,])/g, "$1"),
+  );
+}

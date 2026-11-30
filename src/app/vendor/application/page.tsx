@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fixActionLabel, fixRoute, fixTargetId } from "@/lib/pipeline/fix-route";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Check, CircleAlert, Mail } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
   const emailed = new Set((messages ?? []).filter((m) => m.channel === "email" && String(m.delivery_status).startsWith("sent")).map((m) => `${m.run_id}|${m.subject}`));
   const latestForRun = run ? portal.find((m) => m.run_id === run.id) : undefined;
   const status = vendor.status;
-  const fixItems = status === "pending" ? ((latestForRun?.items ?? []) as { field: string | null; slot: string | null; message: string }[]) : [];
+  const fixItems = status === "pending" ? ((latestForRun?.items ?? []) as { check_code?: string; field: string | null; slot: string | null; message: string }[]) : [];
   const decided = status === "approved" || status === "rejected";
   const decisionMsg = decided ? portal[0] : undefined;
 
@@ -50,7 +51,7 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
     },
     {
       key: "review",
-      label: status === "pending" ? "Action needed" : "Under review",
+      label: status === "pending" ? "Your fixes" : "Under review",
       state: status === "pending" ? "action" : status === "needs_review" ? "current" : decided ? "done" : "todo",
       detail:
         status === "pending"
@@ -101,7 +102,7 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
               <div className="pt-1.5">
                 <p className="text-lg font-medium text-ink md:text-xl">
                   {s.label}
-                  <span className="sr-only"> — {s.state === "done" ? "done" : s.state === "current" ? "in progress" : s.state === "action" ? "needs your action" : "not yet"}</span>
+                  <span className="sr-only"> — {s.state === "done" ? "done" : s.state === "current" ? "in progress" : s.state === "action" ? "waiting for you" : "not yet"}</span>
                 </p>
                 {s.detail && <p className="mt-1 text-base text-soft md:text-lg">{s.detail}</p>}
               </div>
@@ -116,14 +117,22 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
           <p className="text-base text-ink md:text-lg">Change only these items — everything else is saved and stays as it is.</p>
           <ol className="grid gap-4">
             {fixItems.map((item, n) => {
-              const target = item.slot ? `doc:${item.slot}` : item.field;
+              const route = fixRoute({ check_code: item.check_code ?? "", field: item.field, slot: item.slot });
+              const target = route.primary ? fixTargetId(route.primary) : null;
+              const label = fixActionLabel(item.check_code ?? "", route);
               return (
                 <li key={n} className="flex flex-wrap items-start gap-x-5 gap-y-2 rounded-3xl bg-lilac px-6 py-5 text-base md:text-lg">
                   <span className="font-semibold text-ink">{n + 1}.</span>
-                  <span className="min-w-0 flex-1 text-ink">{item.message}</span>
+                  <span className="grid min-w-0 flex-1 gap-1">
+                    <span className="font-medium text-ink">{label}</span>
+                    <span className="text-ink/85">{item.message}</span>
+                  </span>
+                  {item.check_code === "DUPLICATE_APPLICATION" && (
+                    <Link href="/vendor/help" className={linkText}>Get help</Link>
+                  )}
                   {target && (
                     <Link href={`/vendor/fix?open=${encodeURIComponent(target)}`} className={linkText}>
-                      Fix<span className="sr-only"> item {n + 1}</span>
+                      Fix<span className="sr-only">: {label}</span>
                     </Link>
                   )}
                 </li>

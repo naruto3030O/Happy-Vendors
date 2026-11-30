@@ -187,10 +187,10 @@ export function LaneSplit({ auto, human, total }: { auto: number; human: number;
         {human > 0 && <div className={`h-full bg-[#E08A00] ${auto ? "" : "rounded-l-full"} rounded-r-full`} style={{ width: `${pct(human)}%` }} />}
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <NumberTile label="Decided by the rules" value={auto} meta={`${pct(auto)}% of ${total} finished`} />
-        <NumberTile label="Sent to a person" value={human} meta={`${pct(human)}% of ${total} finished`} />
+        <NumberTile label="Sent back automatically for corrections" value={auto} meta={`${pct(auto)}% of ${total} finished runs`} />
+        <NumberTile label="Sent to a reviewer" value={human} meta={`${pct(human)}% of ${total} finished runs`} />
       </div>
-      <Insight>While a person confirms every decision, every clean application is sent to a person too.</Insight>
+      <Insight>While a person confirms every decision, every run without a fix list is sent to a reviewer, clean ones included.</Insight>
     </div>
   );
 }
