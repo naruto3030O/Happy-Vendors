@@ -169,7 +169,7 @@ export function plainText(t: string): string {
   return t
     .replace(/autonomy is assist, so a reviewer confirms/g, "a person confirms every decision, so a reviewer will confirm")
     .replace(/autonomy is auto_clean, so the vendor is approved automatically/g, "clean applications are approved automatically")
-    .replace(/autonomy is assist/g, "a person confirms every decision")
-    .replace(/autonomy is auto_clean/g, "clean applications are approved automatically")
-    .replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, m, d) => new Date(`${y}-${m}-${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", ""));
+    .replace(/\bautonomy is assist\b/g, "a person confirms every decision")
+    .replace(/\bautonomy is auto_clean\b/g, "clean applications are approved automatically")
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y, m, d) => new Date(`${y}-${m}-${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }).replace(",", ""));
 }
