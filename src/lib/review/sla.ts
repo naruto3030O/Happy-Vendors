@@ -44,20 +44,29 @@ export function istClock(now: Date): { date: string; pastDigestTime: boolean } {
 
 export type SweepReport = { closedNotificationsCleared: number; openCases: number; assigned: number; reassigned: number; reminders: number; urgent: number; breaches: number; digests: number; duplicatesSkipped: number };
 
+/**
+ * Unread notifications about cases that are no longer open (decided, resubmitted, deleted) are
+ * marked read, so nobody is told to act on a closed case. Run by the 15-minute job, and whenever a
+ * reviewer opens their inbox (`recipientId`), so a missed job can never leave a stale
+ * "Action required" behind.
+ */
+export async function clearClosedCaseNotifications(db: Db, opts: { now?: Date; recipientId?: string; openRunIds?: Set<string> } = {}): Promise<number> {
+  const open = opts.openRunIds ?? new Set((await openCases(db)).map((c) => c.runId));
+  let q = db.from("notifications").select("id, run_id").is("read_at", null).not("run_id", "is", null);
+  if (opts.recipientId) q = q.eq("recipient_id", opts.recipientId);
+  const { data: unreadCase } = await q;
+  const stale = (unreadCase ?? []).filter((n) => !open.has(n.run_id as string)).map((n) => n.id as string);
+  if (stale.length) await db.from("notifications").update({ read_at: (opts.now ?? new Date()).toISOString() }).in("id", stale);
+  return stale.length;
+}
+
 export async function slaSweep(db: Db, now = new Date(), opts: { digest?: boolean } = {}): Promise<SweepReport> {
   const report: SweepReport = { closedNotificationsCleared: 0, openCases: 0, assigned: 0, reassigned: 0, reminders: 0, urgent: 0, breaches: 0, digests: 0, duplicatesSkipped: 0 };
   const cases = await openCases(db);
   report.openCases = cases.length;
 
-  // 0. Housekeeping: unread notifications about cases that are no longer open (decided elsewhere,
-  //    resubmitted, deleted) are marked read, so nobody is told to act on a closed case.
-  const open = new Set(cases.map((c) => c.runId));
-  const { data: unreadCase } = await db.from("notifications").select("id, run_id").is("read_at", null).not("run_id", "is", null);
-  const stale = (unreadCase ?? []).filter((n) => !open.has(n.run_id as string)).map((n) => n.id as string);
-  if (stale.length) {
-    await db.from("notifications").update({ read_at: now.toISOString() }).in("id", stale);
-    report.closedNotificationsCleared = stale.length;
-  }
+  // 0. Housekeeping: notifications about cases that are no longer open are marked read.
+  report.closedNotificationsCleared = await clearClosedCaseNotifications(db, { now, openRunIds: new Set(cases.map((c) => c.runId)) });
   const { data: staff } = await db.from("profiles").select("id, full_name, role, is_out_of_office").in("role", ["reviewer", "admin"]);
   const away = new Set((staff ?? []).filter((s) => s.is_out_of_office).map((s) => s.id));
   const admins = (staff ?? []).filter((s) => s.role === "admin").map((s) => s.id);
