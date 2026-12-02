@@ -19,8 +19,14 @@ import { DemoApplicationActions } from "./new-test-application";
 export default async function VendorHome() {
   const profile = await getCurrentProfile();
   const supabase = await createClient();
-  const { data: vendors } = await supabase.from("vendors").select("id, legal_name, status, created_at").order("created_at", { ascending: false });
-  const firstName = (profile?.fullName ?? "").replace(/\(.*\)/, "").trim().split(/\s+/)[0] || "there";
+  const { data: vendors } = await supabase.from("vendors").select("id, legal_name, status, created_at, contact_name").order("created_at", { ascending: false });
+  // The person's first name: their account name, else the contact name from their application
+  // (also a draft's), else none — "Welcome!", never "Welcome, there!".
+  const { data: draftSub } = vendors?.length
+    ? await supabase.from("submissions").select("contact:form_data->>contact_name").eq("vendor_id", vendors[0].id).order("version", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
+  const first = (n: string | null | undefined) => (n ?? "").replace(/\(.*\)/, "").trim().split(/\s+/)[0] ?? "";
+  const firstName = first(profile?.fullName) || first(vendors?.find((v) => v.contact_name)?.contact_name) || first((draftSub as { contact?: string | null } | null)?.contact);
   const demoVendor = await isDemoVendor(profile?.email ?? null);
 
   if (!vendors?.length) {
@@ -33,7 +39,7 @@ export default async function VendorHome() {
           </div>
           <div>
             <h1 className="text-[34px] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px]">
-              Welcome, {firstName}! Let’s get you <span className="text-brand">verified</span>
+              {firstName ? `Welcome, ${firstName}!` : "Welcome!"} Let’s get you <span className="text-brand">verified</span>
             </h1>
             <p className="mt-6 max-w-[840px] text-base text-ink md:text-xl">It takes about 10 minutes. Your progress saves automatically, so you can finish on any device.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -66,7 +72,13 @@ export default async function VendorHome() {
     <div className="grid gap-10 md:gap-14">
       <div className="flex flex-wrap items-end gap-4">
         <h1 className="text-[34px] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px]">
-          Welcome, <span className="text-brand">{firstName}</span>
+          {firstName ? (
+            <>
+              Welcome, <span className="text-brand">{firstName}</span>
+            </>
+          ) : (
+            <span className="text-brand">Welcome!</span>
+          )}
         </h1>
         <div className="ml-auto">
           {/* Suppliers hear only their own runs and messages (RLS). */}
