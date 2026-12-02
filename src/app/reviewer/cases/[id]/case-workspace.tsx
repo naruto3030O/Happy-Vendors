@@ -106,9 +106,9 @@ function useOthersViewing(runId: string, me: CaseData["me"]) {
 }
 
 /** A case section on white: dotted divider, 30px H2, optional actions under the heading. */
-function Block({ title, children, action, className }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
+function Block({ title, children, action, className, id }: { title: string; children: ReactNode; action?: ReactNode; className?: string; id?: string }) {
   return (
-    <section aria-label={title} className={cn("grid min-w-0 gap-5 border-t border-dotted border-[#9A9A9A] pt-8", className)}>
+    <section id={id} aria-label={title} className={cn("grid min-w-0 scroll-mt-28 gap-5 border-t border-dotted border-[#9A9A9A] pt-8", className)}>
       <H2>{title}</H2>
       {action && <div className="flex flex-wrap gap-3">{action}</div>}
       <div className="min-w-0">{children}</div>
@@ -215,7 +215,7 @@ function SaveStatus({ state, onRetry }: { state?: { state: SaveState; error?: st
   );
 }
 
-export function CaseWorkspace({ data }: { data: CaseData }) {
+export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode }) {
   const router = useRouter();
   const others = useOthersViewing(data.runId, data.me);
   const [docTab, setDocTab] = useState(data.documents[0]?.slot ?? "");
@@ -404,13 +404,14 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                 <input id="stepup" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={result?.field === "password" || undefined} />
               </div>
             )}
-            <button type="button" className={btn("dark", "lg", "h-14 w-full text-lg")} disabled={busy || !decision || (decision === "approved" && missing.length > 0) || (data.stepUp && !password)} onClick={() => void decide()}>
-              {busy ? "Saving…" : decision === "rejected" ? "Confirm rejection" : decision === "pending" ? "Send to vendor" : "Approve"}
-            </button>
+            {/* What still blocks the button, directly above it. */}
             {decision === "approved" && missing.length > 0 && <p className="text-sm text-soft">Tick {missing.length === 1 ? "the last required checklist item" : `the ${missing.length} required checklist items`} to enable Approve.</p>}
             {data.stepUp && !password && decision && (decision !== "approved" || missing.length === 0) && (
               <p className="text-sm text-soft">Re-enter your password to enable {decision === "approved" ? "Approve" : decision === "rejected" ? "Confirm rejection" : "Send to vendor"}.</p>
             )}
+            <button type="button" className={btn("dark", "lg", "h-14 w-full text-lg")} disabled={busy || !decision || (decision === "approved" && missing.length > 0) || (data.stepUp && !password)} onClick={() => void decide()}>
+              {busy ? "Saving…" : decision === "rejected" ? "Confirm rejection" : decision === "pending" ? "Send to vendor" : "Approve"}
+            </button>
             {decision === "rejected" && <p className="text-sm text-soft">The vendor sees only: “We couldn’t verify your details. Our team will contact you.”</p>}
             {decision === "approved" && data.msme?.paymentTermsDays && <p className="text-sm text-link">On approval, MSME payment terms (15 days, up to 45 with an agreement) are flagged for payments.</p>}
           </div>
@@ -426,6 +427,19 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
 
   return (
     <div className="grid gap-8">
+      {/* AI recommendation: the biggest thing on the page */}
+      <div className={cn("rounded-3xl px-6 py-6 md:px-8", data.recommendation === "reject" ? "bg-[#FDECEC]" : data.recommendation === "approve" ? "bg-mint" : "bg-[#FFF4E0]")}>
+        <p className="flex items-start gap-3 text-2xl font-semibold text-ink md:text-[30px] md:leading-[40px]">
+          {data.recommendation === "reject" ? <CircleAlert aria-hidden className="mt-1 size-8 shrink-0 text-[#C62828]" /> : data.recommendation === "approve" ? <CircleCheck aria-hidden className="mt-1 size-8 shrink-0 text-brand" /> : <UserRound aria-hidden className="mt-1 size-8 shrink-0 text-[#9A5B00]" />}
+          <span>
+            {rec?.title ?? "No recommendation recorded"}
+            {rec && <span className="mt-1 block text-lg font-normal text-ink/80">{rec.sub}</span>}
+          </span>
+        </p>
+        {data.reasons.length > 0 && <ul className="mt-3 grid list-disc gap-1 pl-16 text-base text-ink">{data.reasons.map((r) => <li key={r}>{plainText(r)}</li>)}</ul>}
+      </div>
+      {/* A quieter metadata row under the recommendation: deadline · owner · priority · version. */}
+      {meta}
       {others.length > 0 && (
         <p role="status" className="flex items-center gap-2 text-base text-link">
           <Eye aria-hidden className="size-5" strokeWidth={1.75} /> {others.join(", ")} {others.length === 1 ? "is" : "are"} also reviewing this case right now.
@@ -451,17 +465,6 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
         </div>
       )}
 
-      {/* AI recommendation: the biggest thing on the page */}
-      <div className={cn("rounded-3xl px-6 py-6 md:px-8", data.recommendation === "reject" ? "bg-[#FDECEC]" : data.recommendation === "approve" ? "bg-mint" : "bg-[#FFF4E0]")}>
-        <p className="flex items-start gap-3 text-2xl font-semibold text-ink md:text-[30px] md:leading-[40px]">
-          {data.recommendation === "reject" ? <CircleAlert aria-hidden className="mt-1 size-8 shrink-0 text-[#C62828]" /> : data.recommendation === "approve" ? <CircleCheck aria-hidden className="mt-1 size-8 shrink-0 text-brand" /> : <UserRound aria-hidden className="mt-1 size-8 shrink-0 text-[#9A5B00]" />}
-          <span>
-            {rec?.title ?? "No recommendation recorded"}
-            {rec && <span className="mt-1 block text-lg font-normal text-ink/80">{rec.sub}</span>}
-          </span>
-        </p>
-        {data.reasons.length > 0 && <ul className="mt-3 grid list-disc gap-1 pl-16 text-base text-ink">{data.reasons.map((r) => <li key={r}>{plainText(r)}</li>)}</ul>}
-      </div>
 
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         {/* Decision column first on phones, on the right (sticky) on desktop */}
@@ -470,6 +473,26 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
         <div className="lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-1">{decisionColumn}</div>
 
         <div className="grid min-w-0 gap-10 lg:order-1">
+          {/* ── a short summary before the evidence */}
+          <section aria-labelledby="found-h" className="grid gap-3">
+            <H2 id="found-h">What the checks found</H2>
+            {data.findings.some((f) => f.severity !== "info") ? (
+              <ul className="grid gap-1.5 text-base text-ink md:text-lg">
+                {data.findings
+                  .filter((f) => f.severity !== "info")
+                  .map((f) => (
+                    <li key={f.id} className="flex flex-wrap items-baseline gap-x-3">
+                      <span className={cn("text-sm font-medium", f.severity === "blocker" ? "text-[#C62828]" : f.severity === "fixable" ? "text-[#9A5B00]" : "text-soft")}>{SEVERITY_LABEL[f.severity]}</span>
+                      {checkLabel(f.check_code)}
+                    </li>
+                  ))}
+              </ul>
+            ) : (
+              <p className="text-base text-ink md:text-lg">Nothing needed a person — every check passed.</p>
+            )}
+            <a href="#findings" className="justify-self-start text-base font-medium text-link underline underline-offset-4">Evidence for each finding ↓</a>
+          </section>
+
           {/* ── documents */}
           <section aria-labelledby="docs-h" className="grid min-w-0 gap-4">
             <H2 id="docs-h">Documents</H2>
@@ -595,7 +618,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
           </Block>
 
           {/* ── findings */}
-          <Block title={`What the checks found (${data.findings.filter((f) => f.severity !== "info").length})`}>
+          <Block id="findings" title={`Findings in detail (${data.findings.filter((f) => f.severity !== "info").length})`}>
             {data.findings.length === 0 ? (
               <p className="text-lg text-ink/90">Nothing — every check passed.</p>
             ) : (

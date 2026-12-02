@@ -120,20 +120,29 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-soft md:text-lg">
               <span className="tracking-wider text-ink">{vendor.gstin ? formatGstinForDisplay(vendor.gstin) : "—"}</span>
               <StatusText staff status={vendor.status} />
-              <span>Version {sub.version}</span>
-              <span>Priority <span className="font-medium text-ink">{vendor.priority_score}</span> · {run.sla_tier === "tier1" ? "Tier 1" : run.sla_tier === "high" ? "High" : "Standard"}</span>
-              <span>Owner: <span className="text-ink">{name(run.assigned_to)}</span></span>
-              <DevOnly><span>Rules v{run.config_version ?? "?"}</span></DevOnly>
             </p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-6 text-base md:text-lg">
-            <span className="inline-flex items-center gap-2">Deadline: <SlaCountdown enteredAt={run.entered_review_at} dueAt={run.due_at} /></span>
             <TextLink href={`/reviewer/runs/${id}`}>Live run view</TextLink>
             <TextLink href={`/reviewer/runs/${id}?replay=1`}>Replay</TextLink>
           </div>
         </div>
       </div>
-      <CaseWorkspace data={data} />
+      <CaseWorkspace
+        data={data}
+        meta={
+          <p className="-mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-soft">
+            <span className="inline-flex items-center gap-2">Deadline <SlaCountdown enteredAt={run.entered_review_at} dueAt={run.due_at} /></span>
+            <span aria-hidden>·</span>
+            <span>Owner {name(run.assigned_to)}</span>
+            <span aria-hidden>·</span>
+            <span>Priority {vendor.priority_score} ({run.sla_tier === "tier1" ? "Tier 1" : run.sla_tier === "high" ? "high" : "standard"})</span>
+            <span aria-hidden>·</span>
+            <span>Version {sub.version}</span>
+            <DevOnly><span>· Rules v{run.config_version ?? "?"}</span></DevOnly>
+          </p>
+        }
+      />
     </div>
   );
 }
