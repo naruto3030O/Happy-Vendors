@@ -33,14 +33,15 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
-    <div className="grid gap-10">
+    <div className="grid min-w-0 gap-10 [&>*]:min-w-0">
       <PageTitle green="log" sub="Every action in the system, newest first. Nobody — admins included — can edit or delete an entry. Times in IST.">
         Audit
       </PageTitle>
-      <form className="flex flex-wrap items-end gap-3 border-b border-dotted border-[#9A9A9A] pb-6" method="get">
-        <label className="grid gap-1.5">
+      {/* Filters wrap and shrink to the screen on phones; only the table scrolls sideways (in its own box). */}
+      <form className="flex min-w-0 flex-wrap items-end gap-3 border-b border-dotted border-[#9A9A9A] pb-6" method="get">
+        <label className="grid w-full min-w-0 gap-1.5 sm:w-auto">
           <span className="text-sm text-soft">Action</span>
-          <select name="action" defaultValue={f.action ?? ""}>
+          <select name="action" defaultValue={f.action ?? ""} className="w-full sm:w-auto sm:max-w-64">
             <option value="">Any action</option>
             <option value="auth.">Sign-ins</option>
             <option value="review.">Decisions</option>
@@ -54,31 +55,31 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
             {f.action && !["auth.", "review.", "case.", "run.", "rules.", "settings.", "user.", "sla.", "bank."].includes(f.action) && <option value={f.action}>{f.action}</option>}
           </select>
         </label>
-        <label className="grid gap-1.5">
+        <label className="grid w-full min-w-0 gap-1.5 sm:w-auto">
           <span className="text-sm text-soft">About</span>
-        <select name="entity" defaultValue={f.entity ?? ""}>
+        <select name="entity" defaultValue={f.entity ?? ""} className="w-full sm:w-auto sm:max-w-64">
           <option value="">Anything</option>
           {ENTITIES.map((e) => (
             <option key={e} value={e}>{entityWord(e)}</option>
           ))}
         </select>
         </label>
-        <label className="grid gap-1.5">
+        <label className="grid w-full min-w-0 gap-1.5 sm:w-auto">
           <span className="text-sm text-soft">Who</span>
-        <select name="actor" defaultValue={f.actor ?? ""}>
+        <select name="actor" defaultValue={f.actor ?? ""} className="w-full sm:w-auto sm:max-w-64">
           <option value="">Anyone</option>
           {(people ?? []).map((p) => (
             <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>
           ))}
         </select>
         </label>
-        <label className="grid gap-1.5">
+        <label className="grid w-full min-w-0 gap-1.5 sm:w-auto">
           <span className="text-sm text-soft">From</span>
-          <input name="from" type="date" defaultValue={f.from} />
+          <input name="from" type="date" defaultValue={f.from} className="w-full sm:w-auto" />
         </label>
-        <label className="grid gap-1.5">
+        <label className="grid w-full min-w-0 gap-1.5 sm:w-auto">
           <span className="text-sm text-soft">To</span>
-          <input name="to" type="date" defaultValue={f.to} />
+          <input name="to" type="date" defaultValue={f.to} className="w-full sm:w-auto" />
         </label>
         <Button type="submit" className="h-11">Filter</Button>
         <Link href="/admin/audit" className="pb-2.5 text-base font-medium text-link underline underline-offset-4">Clear</Link>
@@ -89,7 +90,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         </span>
       </form>
       <Panel title="Entries" count={rows.length === 300 ? "latest 300, newest first" : "newest first"}>
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain">
           <table className="w-full min-w-[820px] text-base">
             <thead className="text-left text-sm font-medium text-soft">
               <tr>
