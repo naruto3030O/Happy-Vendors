@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { checkLabel, vendorStatusLabel } from "@/lib/labels";
-import { formatGstinForDisplay } from "@/lib/validators";
+import { formatGstinForDisplay, sanitizeId } from "@/lib/validators";
+import { OUTCOME_LABEL, outcomeOf, reviewDecisions, type ReviewRec, type RunRec } from "@/lib/dashboard/metrics";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { LiveRunView, type FindingRow, type RunRow, type StageRow } from "./live-run-view";
@@ -16,20 +17,25 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
   const supabase = await createClient();
   const { data: run } = await supabase
     .from("runs")
-    .select("id, status, decision, trigger, config_version, started_at, finished_at, duration_ms, due_at, sla_tier, submissions!inner(version, vendors!inner(id, legal_name, gstin, status, priority_score))")
+    .select("id, status, decision, trigger, config_version, started_at, finished_at, duration_ms, due_at, sla_tier, submissions!inner(version, sub_name:form_data->>legal_name, sub_gstin:form_data->>gstin, vendors!inner(id, legal_name, gstin, status, priority_score))")
     .eq("id", id)
     .maybeSingle();
   if (!run) notFound();
 
   const { submissions, ...runRow } = run as typeof run & { submissions: unknown };
-  const sub = submissions as unknown as { version: number; vendors: { id: string; legal_name: string; gstin: string; status: string; priority_score: number } };
+  const sub = submissions as unknown as { version: number; sub_name: string | null; sub_gstin: string | null; vendors: { id: string; legal_name: string; gstin: string; status: string; priority_score: number } };
+  // What THIS run checked: the name and GSTIN of its own submission (a later version may differ).
+  const name = sub.sub_name || sub.vendors.legal_name;
+  const gstin = sub.sub_gstin || sub.vendors.gstin;
 
-  const [{ data: stages }, { data: findings }, { data: flags }] = await Promise.all([
+  const [{ data: stages }, { data: findings }, { data: flags }, { data: reviews }] = await Promise.all([
     supabase.from("run_stages").select("order, key, label, status, summary, output, started_at, finished_at").eq("run_id", id).order("order"),
     supabase.from("findings").select("id, stage_key, check_code, severity, field, expected, actual, evidence, internal_message, vendor_message, created_at").eq("run_id", id).order("created_at"),
     // Staff-only (RLS): open risk flags on this vendor, e.g. E3 "bank account also used by another vendor".
     supabase.from("risk_flags").select("id, code, note, run_id, created_at").eq("vendor_id", sub.vendors.id).eq("resolved", false).order("created_at", { ascending: false }),
+    supabase.from("reviews").select("run_id, decision, created_at").eq("run_id", id),
   ]);
+  const outcome = outcomeOf(runRow as unknown as RunRec, reviewDecisions((reviews ?? []) as ReviewRec[]).get(id));
 
   return (
     <div className="grid gap-6">
@@ -38,9 +44,14 @@ export default async function RunPage({ params, searchParams }: PageProps<"/revi
           <Link href="/reviewer/runs" className="font-medium text-link underline underline-offset-4">← Run history</Link>
           <Link href={`/reviewer/cases/${id}`} className="font-medium underline">Open the case (documents, checklist, decision) →</Link>
         </div>
-        <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{sub.vendors.legal_name}</h1>
+        <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{name}</h1>
         <p className="mt-2 text-base text-soft md:text-lg">
-          <span className="tracking-wider text-ink">{sub.vendors.gstin ? formatGstinForDisplay(sub.vendors.gstin) : "—"}</span> · version {sub.version} · {vendorStatusLabel(sub.vendors.status)} · priority {sub.vendors.priority_score}
+          <span className="tracking-wider text-ink">{gstin ? formatGstinForDisplay(sanitizeId(gstin)) : "—"}</span> · version {sub.version} · priority {sub.vendors.priority_score}
+        </p>
+        {/* This run's own outcome, and where the application stands now — as in run history. */}
+        <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-base md:text-lg">
+          <span>This run: <strong className="font-semibold text-ink">{OUTCOME_LABEL[outcome]}</strong></span>
+          <span className="text-soft">Application now: {vendorStatusLabel(sub.vendors.status)}</span>
         </p>
       </div>
       {!!flags?.length && (

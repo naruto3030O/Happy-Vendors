@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeId } from "@/lib/validators";
 import {
   autoVsHuman,
   countsByOutcome,
@@ -20,12 +21,14 @@ import {
 } from "./metrics";
 
 const RUN_COLUMNS =
-  "id, status, decision, trigger, created_at, started_at, finished_at, duration_ms, entered_review_at, due_at, sla_tier, assigned_to, submissions!inner(version, vendors!inner(id, legal_name, gstin, status, priority_score, is_strategic))";
+  "id, status, decision, trigger, created_at, started_at, finished_at, duration_ms, entered_review_at, due_at, sla_tier, assigned_to, submissions!inner(version, sub_name:form_data->>legal_name, sub_gstin:form_data->>gstin, vendors!inner(id, legal_name, gstin, status, priority_score, is_strategic))";
 
-type RawRun = Omit<RunRec, "vendor"> & { submissions: { vendors: RunRec["vendor"] } };
+type RawRun = Omit<RunRec, "vendor"> & { submissions: { sub_name?: string | null; sub_gstin?: string | null; vendors: RunRec["vendor"] } };
+/** Each run shows the name and GSTIN of its OWN submission (an earlier version may differ from the latest). */
 const flatten = (r: RawRun): RunRec => {
   const { submissions, ...rest } = r;
-  return { ...rest, vendor: submissions.vendors };
+  const v = submissions.vendors;
+  return { ...rest, vendor: { ...v, legal_name: submissions.sub_name || v.legal_name, gstin: submissions.sub_gstin ? sanitizeId(submissions.sub_gstin) : v.gstin } };
 };
 
 /**
