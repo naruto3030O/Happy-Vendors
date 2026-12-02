@@ -174,12 +174,12 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
       </DemoBox>
 
       <section aria-labelledby="fix-list-h" className="grid gap-6">
-        <h2 id="fix-list-h" className="text-xl font-medium text-ink md:text-2xl">
-          {view.subject ?? "Items to fix"}
-          <span className="ml-3 text-base font-normal text-soft md:text-lg">
-            {view.items.length} item{view.items.length === 1 ? "" : "s"} · version {view.version}
-          </span>
-        </h2>
+        <div className="grid gap-2">
+          <h2 id="fix-list-h" className="text-xl font-medium text-ink md:text-2xl">
+            {view.subject ?? "Items to fix"}
+          </h2>
+          <p className="text-base text-soft">Version {view.version}</p>
+        </div>
         <ol className="grid gap-5">
           {view.items.map((item, n) => {
             const t = item.target;
