@@ -412,7 +412,7 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
             </label>
             <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className={textareaClass} aria-invalid={result?.field === "reason" || undefined} />
           </div>
-          <div className="grid gap-3 border-t border-dotted border-[#9A9A9A] pt-4">
+          <div className="z-10 grid gap-3 border-t border-dotted border-[#9A9A9A] bg-white pt-4 pb-1 lg:sticky lg:bottom-0">
             {data.stepUp && (
               <div className="grid gap-2">
                 <label htmlFor="stepup" className="text-base font-medium">Re-enter your password to confirm</label>
@@ -485,7 +485,9 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
         {/* Decision column first on phones, on the right (sticky) on desktop */}
         {/* The grid item itself is sticky (it sits in the tall row), so it stays in view while the
             evidence on the left scrolls. It scrolls on its own if it is taller than the window. */}
-        <div className="lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-1">{decisionColumn}</div>
+        {/* Height = the visible viewport (dvh, so browser toolbars don't cut it off) minus the 64px header
+            and gaps; the panel scrolls on its own and keeps the password + Approve pinned at its bottom. */}
+        <div className="lg:sticky lg:top-20 lg:order-2 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pr-1">{decisionColumn}</div>
 
         <div className="grid min-w-0 gap-10 lg:order-1">
           {/* ── a short summary before the evidence */}
