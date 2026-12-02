@@ -214,7 +214,7 @@ export async function reviewSpendAction(formData: FormData) {
   } catch (e) {
     redirect(`/admin/invites?error=${encodeURIComponent(e instanceof Error ? e.message : "Couldn't update.")}`);
   }
-  revalidatePath("/admin/invites");
+  revalidatePath("/admin", "layout");
 }
 
 // ───────────────────────────────────────────────────────────── SLA job on demand

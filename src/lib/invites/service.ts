@@ -145,15 +145,21 @@ async function ownInvite(db: Db, actor: { id: string; role: string }, inviteId: 
 /** Admin confirms (or rejects) spend above the threshold. Points apply from now; an open case's score is updated. */
 export async function reviewInviteSpend(db: Db, actor: { id: string; role: string }, inviteId: string, confirm: boolean, rules: Rules, now = new Date()) {
   if (actor.role !== "admin") throw new InviteError("Only an admin can confirm spend.");
-  const { data: inv } = await db.from("vendor_invites").select("id, spend_status, expected_annual_spend_inr, vendor_id").eq("id", inviteId).maybeSingle();
+  const { data: inv } = await db.from("vendor_invites").select("id, status, spend_status, expected_annual_spend_inr, vendor_id").eq("id", inviteId).maybeSingle();
   if (!inv) throw new InviteError("Invite not found.");
+  if (inv.status === "cancelled") throw new InviteError("A cancelled invite cannot have its spend confirmed.");
   if (inv.spend_status !== "unverified") throw new InviteError("This spend doesn't need confirming.");
   const status = confirm ? "confirmed" : "rejected";
-  await db.from("vendor_invites").update({ spend_status: status, spend_reviewed_by: actor.id, spend_reviewed_at: now.toISOString() }).eq("id", inviteId);
+  const { data: updated, error } = await db.from("vendor_invites")
+    .update({ spend_status: status, spend_reviewed_by: actor.id, spend_reviewed_at: now.toISOString() })
+    .eq("id", inviteId).eq("spend_status", "unverified").neq("status", "cancelled").select("id").maybeSingle();
+  if (error || !updated) throw new InviteError("Couldn't update spend. Refresh the invite list and try again.");
   await audit(db, actor.id, "admin", confirm ? "invite.spend_confirmed" : "invite.spend_rejected", inviteId, { spend_status: status, spend: inv.expected_annual_spend_inr }, { spend_status: inv.spend_status });
   if (confirm && inv.vendor_id) {
     // Re-score the stored reasons: the spend line now earns its band's points.
-    const { data: v } = await db.from("vendors").select("priority_score, priority_reasons").eq("id", inv.vendor_id).single();
+    const { data: v } = await db.from("vendors").select("priority_score, priority_reasons")
+      .eq("id", inv.vendor_id).eq("invite_id", inviteId).maybeSingle();
+    if (!v) return;
     const w = (rules.priority_weights as typeof DEFAULT_RULES.priority_weights).annual_spend;
     const spend = Number(inv.expected_annual_spend_inr);
     const pts = Math.min(w.max, w.bands_inr.find((b) => b.below === null || spend < b.below)!.points);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { loadDashboard } from "@/lib/dashboard/load";
 import { formatDuration } from "@/lib/dashboard/metrics";
+import { loadPendingSpend } from "@/lib/invites/pending-spend";
 import { requesterStats } from "@/lib/invites/service";
 import { daysAgoIso } from "@/lib/time";
 import { SlaSweepButton } from "./sla-sweep-button";
@@ -26,7 +27,7 @@ import {
 
 /** Admin dashboard (CLAUDE.md Section 14): live, every number from metrics.ts (unit-tested). */
 export default async function AdminDashboard() {
-  const d = await loadDashboard({ days: 30, chartDays: 14 });
+  const [d, pendingSpend] = await Promise.all([loadDashboard({ days: 30, chartDays: 14 }), loadPendingSpend()]);
   const supabase = await createClient();
   const [{ data: rules }, { data: checklist }, { data: autonomy }, { data: invites }] = await Promise.all([
     supabase.from("rules_config").select("version").eq("is_active", true).maybeSingle(),
@@ -50,6 +51,20 @@ export default async function AdminDashboard() {
           <RealtimeRefresh channel="admin-dashboard" subs={[{ table: "runs" }]} debounceMs={800} />
         </div>
       </div>
+
+      {pendingSpend.count > 0 && (
+        <section aria-labelledby="pending-spend-heading" className="grid gap-2 rounded-2xl border border-red-200 bg-red-50 p-5">
+          <h2 id="pending-spend-heading" className="text-lg font-semibold text-red-800">
+            {pendingSpend.count} {pendingSpend.count === 1 ? "invite needs" : "invites need"} Admin spend confirmation
+          </h2>
+          <ul className="grid gap-1 text-sm">
+            {pendingSpend.items.map((item, index) => (
+              <li key={index}>{item.company_name} &middot; {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", notation: "compact", maximumFractionDigits: 2 }).format(Number(item.expected_annual_spend_inr))} per year</li>
+            ))}
+          </ul>
+          <Link href="/admin/invites#pending-spend" className="justify-self-start font-medium text-red-800 underline underline-offset-4">Review pending spend</Link>
+        </section>
+      )}
 
       {/* Reading order: outcome totals → where work is waiting → recent runs → timing and diagnostics. */}
       <Panel title="Runs by outcome" lead={`What each run ended in, over the last ${d.days} days (the same words as run history).`}>

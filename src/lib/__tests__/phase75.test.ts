@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_CHECKLIST, DEFAULT_RULES } from "@/lib/config/defaults";
-import { acceptVendorInvite, createVendorInvite, InviteError, lookupInvite, requesterStats, resendVendorInvite, startInvitedApplication, reviewInviteSpend } from "@/lib/invites/service";
+import { acceptVendorInvite, cancelVendorInvite, createVendorInvite, InviteError, lookupInvite, requesterStats, resendVendorInvite, startInvitedApplication, reviewInviteSpend } from "@/lib/invites/service";
 import { assessMsme } from "@/lib/pipeline/msme";
 import { daysUntil, scorePriority, type PriorityInput } from "@/lib/pipeline/priority";
 import type { Db, Rules } from "@/lib/pipeline/types";
@@ -200,6 +200,14 @@ describe("vendor invites", () => {
     }
     expect(rows("vendors")[0].invite_id).toBe(inv.id);
     await expect(acceptVendorInvite(db, OWNER, token, NOW)).rejects.toThrow(/already been used/);
+  });
+
+  it("blocks spend confirmation for a cancelled invite", async () => {
+    const invite = await createVendorInvite(db, requester, rules, { ...input, expected_annual_spend_inr: 8_000_000 }, NOW);
+    await cancelVendorInvite(db, requester, invite.id);
+    await expect(reviewInviteSpend(db, { id: ADMIN, role: "admin" }, invite.id, true, rules, NOW))
+      .rejects.toThrow(/cancelled invite/);
+    expect(rows("vendor_invites")[0].spend_status).toBe("unverified");
   });
 
   it("keeps a second invite from attaching to an existing invited draft", async () => {

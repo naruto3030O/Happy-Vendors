@@ -21,7 +21,9 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
     supabase.from("profiles").select("id, full_name"),
   ]);
   const name = (id: string) => people?.find((p) => p.id === id)?.full_name ?? "—";
-  const toConfirm = (invites ?? []).filter((i) => i.spend_status === "unverified");
+  const needsConfirmation = (invite: { status: string; spend_status: string }) =>
+    invite.status !== "cancelled" && invite.spend_status === "unverified";
+  const toConfirm = (invites ?? []).filter(needsConfirmation);
 
   const SPEND: Record<string, string> = { not_required: "No confirmation needed", unverified: "Waiting for you", confirmed: "Confirmed", rejected: "Not counted" };
   const STATUS: Record<string, string> = { sent: "Created — waiting for the vendor", accepted: "Accepted by the vendor", cancelled: "Cancelled" };
@@ -42,8 +44,8 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
           render: (i) => (
             <>
               <span className="tabular-nums">{inr(Number(i.expected_annual_spend_inr))}</span>
-              <span className="block text-sm text-soft">{SPEND[i.spend_status] ?? i.spend_status}</span>
-              {i.spend_status === "unverified" && (
+              <span className="block text-sm text-soft">{i.status === "cancelled" && i.spend_status === "unverified" ? "No action needed" : SPEND[i.spend_status] ?? i.spend_status}</span>
+              {needsConfirmation(i) && (
                 <span className="mt-2 flex justify-end gap-2">
                   <form action={reviewSpendAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="confirm" value="1" /><Button size="sm" type="submit">Confirm</Button></form>
                   <form action={reviewSpendAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="confirm" value="0" /><Button size="sm" variant="outline" type="submit">Don’t count</Button></form>
@@ -65,9 +67,9 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
       </PageTitle>
       {typeof sp.error === "string" && <Banner tone="error">{sp.error}</Banner>}
       {toConfirm.length ? (
-        <Panel title="Spend waiting for your confirmation" count={`${toConfirm.length} to confirm`}>{table(toConfirm)}</Panel>
+        <Panel id="pending-spend" className="scroll-mt-28" title="Spend waiting for your confirmation" count={`${toConfirm.length} to confirm`}>{table(toConfirm)}</Panel>
       ) : (
-        <p className="flex flex-wrap items-baseline gap-x-4 border-t border-dotted border-[#9A9A9A] pt-6"><span className="text-xl font-semibold text-ink">Spend waiting for your confirmation</span><span className="text-base text-ink/80">Nothing to confirm.</span></p>
+        <p id="pending-spend" className="scroll-mt-28 flex flex-wrap items-baseline gap-x-4 border-t border-dotted border-[#9A9A9A] pt-6"><span className="text-xl font-semibold text-ink">Spend waiting for your confirmation</span><span className="text-base text-ink/80">Nothing to confirm.</span></p>
       )}
       <Panel title="All invites" count={`${invites?.length ?? 0} ${invites?.length === 1 ? "invite" : "invites"}`}>{table(invites)}</Panel>
     </div>
