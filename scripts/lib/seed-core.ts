@@ -100,8 +100,10 @@ export async function seedConfig(supabase: SupabaseClient, opts: { reset?: boole
     log("✓ checklist_config v1 active (defaults)");
   } else log("• checklist_config v1 already present");
 
+  // Without `reset`, only missing settings are added: running the seed never overwrites what an
+  // admin (or demo:reset, e.g. demo mode on) has set.
   const rows = Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }));
-  const { error } = await supabase.from("settings").upsert(rows, { onConflict: "key" });
+  const { error } = await supabase.from("settings").upsert(rows, { onConflict: "key", ignoreDuplicates: !opts.reset });
   if (error) throw error;
-  log(`✓ settings (${rows.length} keys)`);
+  log(opts.reset ? `✓ settings reset to defaults (${rows.length} keys)` : `✓ settings: missing keys added, existing kept`);
 }

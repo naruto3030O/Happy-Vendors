@@ -809,6 +809,12 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
 76. **Plain words on staff screens (A2).** `plainText()` translates rule codes (to their check names), status enums and `snake_case` keys in stored text; new runs write plain decision reasons and stage summaries. Duplicate-GSTIN evidence stores company names, not ids. `src/lib/__tests__/plain-words.test.ts` renders every fixture's run view with Dev Mode off and fails on any `UPPER_SNAKE`, `lower_snake` or UUID.
 77. **Checklist saves (A3).** All pending ticks go in one request (`tickChecklistItems`, one write; latest action wins per item). The section shows "Saving changes…" → "All changes saved", and the browser and in-app links ask before leaving while anything is unsaved.
 78. **Staff layout rhythm (UI_FIX_2 B).** `Section` and `Panel` take `lead` (one line, 8 px under the title, 20 px before the content) and `count` (beside the title). Settings pages keep version history in a collapsed secondary section. The admin dashboard reads: outcome totals → where work is waiting → recent runs → timing and diagnostics.
+79. **Final QA (2026-12-02).**
+    - Checklist: the first change is sent at once. On `pagehide` or a hidden tab, every unconfirmed tick is posted with `fetch` keepalive to `/api/checklist` (same rules as the server action; latest action wins per item).
+    - Run history and run detail show the name and GSTIN from each run's own submission (`form_data`), not the vendor's latest values.
+    - Demo: "New application" appears whenever no draft is in progress, also beside a pending application, which stays fixable (`getFixView` finds the latest pending one). Second empty demo supplier: Neha Vendor (`SEED_VENDOR2_EMAIL`, default `vendor2@vendorgate.test`).
+    - Phones (< 640 px): the footer is in normal flow and the Dev Mode switch is a small chip with room reserved under the page. Phone navs swipe without a scrollbar (`no-scrollbar`).
+    - `npm run seed` only adds missing settings and never overwrites existing ones; `demo:reset` still resets them.
 
 ---
 
@@ -1127,3 +1133,13 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - Part B: vendor screens (only the listed items), staff sign-in, requester page, review queue, case header, decision panel, run detail, notifications, admin dashboard, settings pages, users, invites, audit.
 - 265 tests and 57 RLS checks pass; `next build` passes.
 - Not checked in a real browser (no browser here): phone width 390 px, the leave warning and the live magic-link email. A static check found no fixed width that forces sideways page scrolling.
+
+**Final QA round (2026-12-02)** (Assumption 79):
+- Checklist ticks survive a fast reload (keepalive flush on page hide; regression test with a delayed save).
+- Run history and run detail show each run's own GSTIN and name; the run header says "This run: …" and "Application now: …".
+- Case view: the sticky panel fits the visible viewport (dvh) and scrolls on its own, with password and Approve pinned at its bottom.
+- Demo: "New application" whenever no draft is in progress; Neha Vendor (empty) in the Demo accounts panel.
+- 390 px: the audit filters wrap and its table scrolls in its own box; the footer isn't fixed on phones; smaller Dev Mode switch; no visible nav scrollbar.
+- Greeting: "Welcome!" when no name is known, else the account or contact name.
+- Found while doing this: `npm run seed` had reset demo mode to off on the live project. It was turned back on, and the seed now keeps existing settings.
+- 266 tests and 57 RLS checks pass; `next build` passes.
