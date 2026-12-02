@@ -76,7 +76,15 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
 
   return (
     <div className="grid gap-10">
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      {/* A small index: jump to a part of the rules. */}
+      <nav aria-label="Rules sections" className="flex flex-wrap gap-x-6 gap-y-2 text-base">
+        <span className="text-soft">Jump to:</span>
+        <a href="#thresholds" className="font-medium text-link underline underline-offset-4">Thresholds</a>
+        <a href="#required-documents" className="font-medium text-link underline underline-offset-4">Required documents</a>
+        <a href="#severity" className="font-medium text-link underline underline-offset-4">Severity / failure handling</a>
+        <a href="#priority" className="font-medium text-link underline underline-offset-4">Priority score</a>
+      </nav>
+      <div id="thresholds" className="grid scroll-mt-28 gap-x-12 gap-y-10 lg:grid-cols-2">
         <Panel title="Bank holder name matching">
           <div className="grid gap-3 sm:grid-cols-2">
             <Num id="nm-pass" label="Pass at or above" value={draft.name_match.pass_at_or_above} onChange={(n) => set((d) => void (d.name_match.pass_at_or_above = n))} unit="0–1" hint="Default 0.92" />
@@ -94,7 +102,7 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
         </Panel>
       </div>
 
-      <Panel title="Required documents per business type">
+      <Panel id="required-documents" title="Required documents per business type">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-base">
             <thead>
@@ -124,7 +132,7 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
         </div>
       </Panel>
 
-      <Panel title="What each check does when it fails">
+      <Panel id="severity" title="What each check does when it fails">
         <p className="mb-4 text-base text-soft">Blocker → rejected after a person confirms · Vendor can fix → the vendor gets a fix list · Needs a person → goes to the review queue · Note → recorded only.</p>
         <div className="grid gap-x-10 sm:grid-cols-2">
           {Object.keys(draft.severity).sort((a, b) => checkLabel(a).localeCompare(checkLabel(b))).map((code) => (
@@ -157,7 +165,7 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
         </Panel>
       </div>
 
-      <Panel title="Priority score">
+      <Panel id="priority" title="Priority score">
         <p className="mb-4 text-base text-soft">Changes the queue order only, never the checks. The total is capped at 100.</p>
         <div className="grid gap-4">
           <div>
