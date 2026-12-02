@@ -133,7 +133,7 @@ export default async function VendorHome() {
             Continue application <ArrowRight aria-hidden className="size-6" strokeWidth={1.5} />
           </Link>
         ) : null}
-        {demoVendor && <DemoApplicationActions count={vendors.length} canStartNew={!draft && vendors[0]?.status !== "pending"} />}
+        {demoVendor && <DemoApplicationActions count={vendors.length} canStartNew={!draft} />}
         <Secure />
       </div>
       <SiteFooter />

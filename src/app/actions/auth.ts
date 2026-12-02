@@ -152,6 +152,7 @@ const DEMO_EMAILS: Record<Role, string> = {
 /** The seeded supplier accounts a demo can open (same defaults as scripts/lib/seed-core.ts). */
 const DEMO_VENDOR_ACCOUNTS: Record<string, string> = {
   vendor: DEMO_EMAILS.vendor,
+  vendor2: process.env.SEED_VENDOR2_EMAIL ?? "vendor2@vendorgate.test",
   msme: process.env.SEED_MSME_VENDOR_EMAIL ?? "orders@kaverispices.example",
   existing: process.env.SEED_EXISTING_VENDOR_EMAIL ?? "sharma.traders@vendorgate.test",
 };

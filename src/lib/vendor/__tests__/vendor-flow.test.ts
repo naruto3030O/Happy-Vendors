@@ -258,11 +258,12 @@ describe("New application (Dev Mode, demo supplier)", () => {
     expect((await ensureDraft(db, OWNER, { allowNew: true })).vendorId).toBe(fresh.vendorId); // resumes it
   });
 
-  it("does not start a new draft while fixes are pending", async () => {
+  it("also starts one beside an application waiting for fixes, which stays fixable", async () => {
     await ensureDraft(db, OWNER);
     mem.rows("vendors")[0].status = "pending";
-    await expect(ensureDraft(db, OWNER, { allowNew: true })).rejects.toThrow(DraftError);
-    expect(mem.rows("vendors")).toHaveLength(1);
+    await expect(ensureDraft(db, OWNER)).rejects.toThrow(DraftError); // not without the Dev Mode opt-in
+    await ensureDraft(db, OWNER, { allowNew: true });
+    expect(mem.rows("vendors").map((v) => v.status).sort()).toEqual(["draft", "pending"]);
   });
 });
 

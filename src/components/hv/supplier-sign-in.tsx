@@ -138,6 +138,7 @@ export function DemoVendorAccounts({ next }: { next?: string }) {
       next={next}
       options={[
         { value: "vendor:vendor", label: "Vikram Vendor — new supplier, starts a fresh application" },
+        { value: "vendor:vendor2", label: "Neha Vendor — empty, for a second test case" },
         { value: "vendor:msme", label: "Kaveri Spices — invited MSME, waiting for review" },
         { value: "vendor:existing", label: "Sharma Traders — already approved supplier" },
       ]}

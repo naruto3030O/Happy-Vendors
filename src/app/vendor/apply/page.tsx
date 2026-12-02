@@ -21,9 +21,9 @@ export default async function ApplyPage({ searchParams }: PageProps<"/vendor/app
   const me = await requireRole(["vendor"], "/vendor/apply");
   const db = createAdminClient();
   const state = await applicationState(db, me.id);
-  if (state.kind === "pending") redirect("/vendor/fix");
-  // "New application" (Dev Mode, demo supplier): a fresh draft next to a submitted one.
-  const startNew = (await searchParams).new === "1" && state.kind === "locked" && (await isDemoVendor(me.email));
+  // "New application" (Dev Mode, demo supplier): a fresh draft next to any submitted application.
+  const startNew = (await searchParams).new === "1" && (state.kind === "locked" || state.kind === "pending") && (await isDemoVendor(me.email));
+  if (state.kind === "pending" && !startNew) redirect("/vendor/fix");
   if (state.kind === "locked" && !startNew) redirect("/vendor");
   const draft = state.kind === "draft" ? state.draft : await ensureDraft(db, me.id, { allowNew: startNew });
   const [{ rules }, settings] = await Promise.all([loadActiveRules(db), getAppSettings()]);

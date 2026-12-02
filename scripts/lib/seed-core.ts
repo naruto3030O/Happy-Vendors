@@ -12,6 +12,8 @@ export const USERS = [
   { key: "requester", role: "requester", email: process.env.SEED_REQUESTER_EMAIL ?? "requester@vendorgate.test", full_name: "Rohan Requester" },
   { key: "reviewer", role: "reviewer", email: process.env.SEED_REVIEWER_EMAIL ?? "reviewer@vendorgate.test", full_name: "Priya Reviewer" },
   { key: "vendor", role: "vendor", email: process.env.SEED_VENDOR_EMAIL ?? "vendor@vendorgate.test", full_name: "Vikram Vendor" },
+  // A second, empty demo supplier, so a second test case can run beside the first (demo:reset empties it).
+  { key: "vendor2", role: "vendor", email: process.env.SEED_VENDOR2_EMAIL ?? "vendor2@vendorgate.test", full_name: "Neha Vendor" },
   // Owns the already-approved F1 (Sharma Traders) after demo:reset, so the demo vendor starts with no application.
   // Owns the MSME test vendor (F17, Kaveri Spices) after demo:reset. A reserved .example address: never emailed.
   { key: "msme", role: "vendor", email: process.env.SEED_MSME_VENDOR_EMAIL ?? "orders@kaverispices.example", full_name: "Lakshmi Narayan (Kaveri Spices)" },

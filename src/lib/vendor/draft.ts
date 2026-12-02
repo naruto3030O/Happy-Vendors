@@ -158,13 +158,13 @@ function judgeQualityFromScore(blur: number) {
 /** Get the draft, creating the vendors row + submission on first use. */
 /**
  * Opens the account's draft, creating one if there is none. `allowNew` (Dev Mode, demo supplier)
- * also starts a fresh draft next to a submitted application. It never deletes anything, and a
- * pending application still has to be fixed first.
+ * also starts a fresh draft next to a submitted application (a pending one stays fixable from the
+ * home page). It never deletes anything.
  */
 export async function ensureDraft(db: Db, ownerId: string, opts: { allowNew?: boolean } = {}): Promise<Draft> {
   const state = await applicationState(db, ownerId);
   if (state.kind === "draft") return state.draft;
-  if (state.kind !== "none" && !(opts.allowNew && state.kind === "locked")) throw new DraftError(state.kind === "pending" ? "Your application is waiting for fixes — use “What to fix”." : "Your application has been submitted and can't be edited now.");
+  if (state.kind !== "none" && !(opts.allowNew && (state.kind === "locked" || state.kind === "pending"))) throw new DraftError(state.kind === "pending" ? "Your application is waiting for fixes — use “What to fix”." : "Your application has been submitted and can't be edited now.");
   const { data: v, error } = await db.from("vendors").insert({ owner_profile_id: ownerId, status: "draft" }).select("id").single();
   if (error || !v) throw new Error(`Could not start an application: ${error?.message}`);
   const { data: sub, error: subErr } = await db

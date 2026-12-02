@@ -49,8 +49,9 @@ export type FixView = {
 export const targetId = (t: FixTarget) => (t.kind === "field" ? t.key : `doc:${t.slot}`);
 
 export async function getFixView(db: Db, ownerId: string): Promise<FixView | null> {
-  const { data: vendor } = await db.from("vendors").select("id, status").eq("owner_profile_id", ownerId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (!vendor || vendor.status !== "pending") return null;
+  // The latest application waiting for fixes (a demo supplier may also have a newer draft).
+  const { data: vendor } = await db.from("vendors").select("id, status").eq("owner_profile_id", ownerId).eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!vendor) return null;
   const { data: sub } = await db.from("submissions").select("id, version, form_data").eq("vendor_id", vendor.id).order("version", { ascending: false }).limit(1).maybeSingle();
   if (!sub) return null;
   const scope = await fixScope(db, sub.id);
