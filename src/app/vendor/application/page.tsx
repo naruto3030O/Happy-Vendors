@@ -75,6 +75,7 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
           {status === "pending" && (
             <Link href="/vendor/fix" className={btn("dark", "md", "px-8 text-base md:text-lg")}>Fix and resubmit</Link>
           )}
+          <Link href="/vendor/runs" className={linkText}>View run history</Link>
           <span className="ml-auto">
             <RealtimeRefresh channel="vendor-status" subs={[{ table: "runs" }, { table: "messages" }]} poll={status === "processing"} />
           </span>

@@ -10,12 +10,13 @@ import { HeaderRule, Logo } from "./brand";
 
 const NAV = [
   { href: "/vendor", label: "My application", match: (p: string) => p === "/vendor" || p.startsWith("/vendor/application") },
+  { href: "/vendor/runs", label: "Run history", match: (p: string) => p === "/vendor/runs" },
   { href: "/vendor/notifications", label: "Notifications", match: (p: string) => p.startsWith("/vendor/notifications") },
   { href: "/vendor/help", label: "Help", match: (p: string) => p.startsWith("/vendor/help") },
 ];
 
 /**
- * Signed-in supplier header: logo, the three areas, and the profile pill (name + company) with
+ * Signed-in supplier header: logo, the main navigation, and the profile pill (name + company) with
  * Sign out. The form steps (/vendor/apply, /vendor/fix) hide the nav to keep the vendor on task.
  */
 export function VendorHeader({ name, company, unread }: { name: string; company: string | null; unread: number }) {
@@ -26,7 +27,7 @@ export function VendorHeader({ name, company, unread }: { name: string; company:
       <div className="mx-auto flex h-16 w-full max-w-[111rem] items-center gap-4 px-4 md:px-[4.5rem]">
         <Logo href="/vendor" />
         {!focusMode && (
-          <nav aria-label="Main" className="ml-6 hidden items-center gap-10 md:flex xl:ml-16 xl:gap-12">
+          <nav aria-label="Main" className="ml-6 hidden items-center gap-8 whitespace-nowrap lg:flex xl:ml-16 xl:gap-12">
             {NAV.map((n) => {
               const active = n.match(path);
               return (
@@ -52,7 +53,7 @@ export function VendorHeader({ name, company, unread }: { name: string; company:
         <ProfileMenu name={name} company={company} />
       </div>
       {!focusMode && (
-        <nav aria-label="Main (mobile)" className="no-scrollbar flex gap-6 overflow-x-auto overscroll-x-contain px-4 pb-3 md:hidden">
+        <nav aria-label="Main (mobile)" className="no-scrollbar flex gap-6 overflow-x-auto overscroll-x-contain px-4 pb-3 lg:hidden">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={n.match(path) ? "page" : undefined} className={cn("shrink-0 border-b-[0.1875rem] py-1 text-base", n.match(path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
               {n.label}
