@@ -180,57 +180,62 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
           </h2>
           <p className="text-base text-soft">Version {view.version}</p>
         </div>
-        <ol className="grid gap-5">
+        <ol className="grid gap-8">
           {view.items.map((item, n) => {
             const t = item.target;
             const id = t ? tid(t) : item.id;
             const s = item.secondary;
             const sid = s ? tid(s) : null;
+            // Heading → explanation → field → "Or replace the …" right under it; more space between items.
             return (
-              <li key={item.id} className="grid gap-6 rounded-[28px] bg-lilac px-5 py-6 md:rounded-[36px] md:px-10 md:py-8">
-                <div className="flex flex-wrap items-start gap-x-5 gap-y-2 text-base md:text-xl">
-                  <span className="font-semibold text-ink">{n + 1}.</span>
-                  <div className="grid min-w-0 flex-1 gap-1">
-                    <p className="font-medium text-ink">{item.label}</p>
-                    <p className="text-base text-ink/85 md:text-lg">{item.message}</p>
-                  </div>
-                  {t ? (
-                    <span className="flex flex-wrap items-center gap-4">
-                      {(done(t) || (s && done(s))) && (
-                        <span className="inline-flex items-center gap-1 text-base text-link">
-                          <Check aria-hidden className="size-5" /> Changed
-                        </span>
-                      )}
-                      {item.help && (
-                        <Link href="/vendor/help" className={linkText}>
-                          Get help
-                        </Link>
-                      )}
-                      <TextButton aria-expanded={opened.has(id)} aria-controls={`edit-${id}`} onClick={() => toggle(id)}>
-                        {opened.has(id) ? "Close" : `Fix ${midSentence(labelOf(t))}`}
-                      </TextButton>
-                    </span>
-                  ) : (
-                    <span className="text-base text-soft">Our team will contact you about this.</span>
-                  )}
+              <li key={item.id} className="grid gap-4 rounded-[28px] bg-lilac px-5 py-6 md:rounded-[36px] md:px-10 md:py-8">
+                <div className="grid gap-2">
+                  <h3 className="flex flex-wrap items-baseline gap-x-3 text-lg font-medium text-ink md:text-xl">
+                    <span className="font-semibold">{n + 1}.</span>
+                    {item.label}
+                    {t && (done(t) || (s && done(s))) && (
+                      <span className="inline-flex items-center gap-1 text-base font-normal text-link">
+                        <Check aria-hidden className="size-5" /> Changed
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-base text-ink/85 md:text-lg">{item.message}</p>
                 </div>
-                {t && opened.has(id) && (
-                  <div id={`edit-${id}`} className={cn(t.kind === "slot" && "max-w-[820px]")}>
-                    {editor(t)}
-                  </div>
-                )}
-                {s && sid && (
-                  <div className="grid gap-5">
-                    <TextButton className="justify-self-start text-base md:text-lg" aria-expanded={opened.has(sid)} aria-controls={`edit-${sid}`} onClick={() => toggle(sid)}>
-                      {opened.has(sid) ? "Close" : item.secondaryLabel}
+                {t ? (
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <TextButton aria-expanded={opened.has(id)} aria-controls={`edit-${id}`} onClick={() => toggle(id)}>
+                      {opened.has(id) ? "Close" : `Fix ${midSentence(labelOf(t))}`}
                     </TextButton>
-                    {opened.has(sid) && (
-                      <div id={`edit-${sid}`} className={cn(s.kind === "slot" && "max-w-[820px]")}>
-                        {editor(s)}
-                      </div>
+                    {item.help && (
+                      <Link href="/vendor/help" className={linkText}>
+                        Get help
+                      </Link>
                     )}
                   </div>
+                ) : (
+                  <p className="text-base text-soft">Our team will contact you about this.</p>
                 )}
+                {(t && opened.has(id)) || (s && sid) ? (
+                  <div className="grid gap-3">
+                    {t && opened.has(id) && (
+                      <div id={`edit-${id}`} className={cn(t.kind === "slot" && "max-w-[820px]")}>
+                        {editor(t)}
+                      </div>
+                    )}
+                    {s && sid && (
+                      <>
+                        <TextButton className="justify-self-start text-base md:text-lg" aria-expanded={opened.has(sid)} aria-controls={`edit-${sid}`} onClick={() => toggle(sid)}>
+                          {opened.has(sid) ? "Close" : item.secondaryLabel}
+                        </TextButton>
+                        {opened.has(sid) && (
+                          <div id={`edit-${sid}`} className={cn(s.kind === "slot" && "max-w-[820px]")}>
+                            {editor(s)}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                ) : null}
               </li>
             );
           })}

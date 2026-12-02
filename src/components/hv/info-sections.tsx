@@ -29,8 +29,8 @@ export function KeepTheseReady({ id, headingLevel: H = "h2" }: { id?: string; he
 
 const STEPS = [
   { n: "01", title: "Upload documents", text: "We read them and fill your form automatically." },
-  { n: "02", title: "AI checks", text: "Automated checks usually take under a minute. Our team confirms the result." },
-  { n: "03", title: "Get verified", text: "Our team confirms, and you’re ready to work with us." },
+  { n: "02", title: "AI checks", text: "Automated checks usually take under a minute." },
+  { n: "03", title: "Get verified", text: "Our team confirms the result, and you’re ready to work with us." },
 ];
 
 export function HowItWorks({ id, headingLevel: H = "h2" }: { id?: string; headingLevel?: "h2" | "h3" }) {

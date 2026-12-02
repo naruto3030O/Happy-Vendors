@@ -74,7 +74,11 @@ export default async function VendorHome() {
         </div>
       </div>
 
-      <section aria-label="Your applications">
+      <section aria-labelledby="apps-h" className="grid gap-5">
+        <div className="grid gap-2">
+          <h2 id="apps-h" className="text-2xl font-semibold text-ink md:text-[30px]">Your applications</h2>
+          <p className="text-base text-ink md:text-lg">Each row shows the application’s current status and what to do next.</p>
+        </div>
         {/* Wide screens: a table. Phones: one block per application. */}
         <table className="hidden w-full border-separate border-spacing-y-0 text-left md:table">
           <thead>

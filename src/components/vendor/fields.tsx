@@ -83,7 +83,7 @@ export function Field({
 }) {
   const id = fieldId(name);
   return (
-    <div className="grid content-start gap-2.5">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>
         {label}
         {required ? <span className="sr-only"> (required)</span> : <span className="font-normal text-soft"> (optional)</span>}

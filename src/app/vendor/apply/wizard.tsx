@@ -506,7 +506,7 @@ export function ApplicationWizard({
 
       {step === "documents" && (
         <section aria-label="Documents" className="grid gap-6">
-          <div className="grid gap-6 lg:grid-cols-2 lg:gap-x-[72px] lg:gap-y-10">{MAIN_SLOTS.map((s) => slotCard(s))}</div>
+          <div className="grid gap-8 lg:grid-cols-2 lg:gap-x-[72px] lg:gap-y-12">{MAIN_SLOTS.map((s) => slotCard(s))}</div>
           <div className="lg:w-[calc(50%-36px)]">{slotCard("msme_certificate")}</div>
           <p className="text-base text-ink md:text-xl">
             Documents marked with <span className="text-[#E53935]">*</span> are mandatory to upload.
@@ -531,7 +531,7 @@ export function ApplicationWizard({
             </div>
           )}
           <SectionCard title="Company details" id="sec-company">
-            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+            <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
               {field("legal_name", text("legal_name", { autoComplete: "organization" }), { hint: "Exactly as on your GST certificate.", className: "md:col-span-2" })}
               {field("trade_name", text("trade_name"))}
               {field(
@@ -563,7 +563,7 @@ export function ApplicationWizard({
           </SectionCard>
 
           <SectionCard title="Contact details" id="sec-contact">
-            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+            <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
               {field("contact_name", text("contact_name", { autoComplete: "name" }))}
               {field("contact_email", text("contact_email", { type: "email", inputMode: "email", autoComplete: "email" }), { hint: "Use your company email address if you have one." })}
               {field("contact_phone", <PhoneInput name="contact_phone" value={values.contact_phone ?? ""} onChange={(v) => set("contact_phone", v)} invalid={!!issueFor("contact_phone").error} />)}
@@ -574,7 +574,7 @@ export function ApplicationWizard({
           </SectionCard>
 
           <SectionCard title="Tax registration" id="sec-tax">
-            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+            <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
               {field("gstin", <GstinInput name="gstin" value={values.gstin ?? ""} onChange={(v) => set("gstin", v)} invalid={!!issueFor("gstin").error} />)}
               {field("pan", <PanInput name="pan" value={values.pan ?? ""} onChange={(v) => set("pan", v)} invalid={!!issueFor("pan").error} />, { source: panFromGstin ? "GSTIN (characters 3–12)" : undefined })}
               {field("udyam_number", text("udyam_number", { placeholder: "UDYAM-MH-26-0012345" }), { hint: "Only if you are registered as a micro, small or medium enterprise." })}
@@ -586,7 +586,7 @@ export function ApplicationWizard({
           </SectionCard>
 
           <SectionCard title="Bank details" id="sec-bank" description="Where we’ll pay you. The account must be in your company’s name. We store the number encrypted and only ever show the last 4 digits.">
-            <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+            <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
               {field("bank.holder_name", text("bank.holder_name"), { hint: "As printed on your cheque.", className: "md:col-span-2" })}
               {field(
                 "bank.ifsc",

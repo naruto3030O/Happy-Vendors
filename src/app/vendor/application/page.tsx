@@ -65,13 +65,19 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
 
   return (
     <div className="grid gap-12 md:gap-16">
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="grid gap-6">
         <PageTitle green="status" sub={<>{vendor.legal_name ?? "Your application"} · <span className="font-mono">{applicationNo(vendor.id)}</span></>}>
           Application
         </PageTitle>
-        <div className="ml-auto flex items-center gap-4">
+        {/* Status and the next action, as their own group. */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <StatusText status={status} className="text-lg md:text-xl" />
-          <RealtimeRefresh channel="vendor-status" subs={[{ table: "runs" }, { table: "messages" }]} poll={status === "processing"} />
+          {status === "pending" && (
+            <Link href="/vendor/fix" className={btn("dark", "md", "px-8 text-base md:text-lg")}>Fix and resubmit</Link>
+          )}
+          <span className="ml-auto">
+            <RealtimeRefresh channel="vendor-status" subs={[{ table: "runs" }, { table: "messages" }]} poll={status === "processing"} />
+          </span>
         </div>
       </div>
 
@@ -115,31 +121,33 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
         <section aria-labelledby="fix-h" className="grid gap-6">
           <SectionHeading id="fix-h">What to fix</SectionHeading>
           <p className="text-base text-ink md:text-lg">Change only these items — everything else is saved and stays as it is.</p>
-          <ol className="grid gap-4">
+          <ol className="grid gap-6">
             {fixItems.map((item, n) => {
               const route = fixRoute({ check_code: item.check_code ?? "", field: item.field, slot: item.slot });
               const target = route.primary ? fixTargetId(route.primary) : null;
               const label = fixActionLabel(item.check_code ?? "", route);
+              // Issue title → one-sentence explanation → action, grouped tightly.
               return (
-                <li key={n} className="flex flex-wrap items-start gap-x-5 gap-y-2 rounded-3xl bg-lilac px-6 py-5 text-base md:text-lg">
-                  <span className="font-semibold text-ink">{n + 1}.</span>
-                  <span className="grid min-w-0 flex-1 gap-1">
-                    <span className="font-medium text-ink">{label}</span>
-                    <span className="text-ink/85">{item.message}</span>
-                  </span>
-                  {item.check_code === "DUPLICATE_APPLICATION" && (
-                    <Link href="/vendor/help" className={linkText}>Get help</Link>
-                  )}
-                  {target && (
-                    <Link href={`/vendor/fix?open=${encodeURIComponent(target)}`} className={linkText}>
-                      Fix<span className="sr-only">: {label}</span>
-                    </Link>
+                <li key={n} className="grid gap-2 rounded-3xl bg-lilac px-6 py-5 text-base md:text-lg">
+                  <p className="font-medium text-ink">
+                    <span className="mr-2 font-semibold">{n + 1}.</span>
+                    {label}
+                  </p>
+                  <p className="text-ink/85">{item.message}</p>
+                  {(target || item.check_code === "DUPLICATE_APPLICATION") && (
+                    <p className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                      {target && (
+                        <Link href={`/vendor/fix?open=${encodeURIComponent(target)}`} className={linkText}>
+                          Fix<span className="sr-only">: {label}</span>
+                        </Link>
+                      )}
+                      {item.check_code === "DUPLICATE_APPLICATION" && <Link href="/vendor/help" className={linkText}>Get help</Link>}
+                    </p>
                   )}
                 </li>
               );
             })}
           </ol>
-          <Link href="/vendor/fix" className={btn("dark", "md", "justify-self-start px-9 text-lg")}>Fix and resubmit</Link>
         </section>
       )}
 

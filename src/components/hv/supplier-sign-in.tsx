@@ -38,13 +38,14 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
       <p className="mt-1 text-lg font-medium text-ink md:text-2xl">Become a Happy Vendors supplier</p>
     </div>
   );
+  // A secondary row directly under the primary button (UI_FIX_2 B).
   const footer = (
-    <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#C9C9C9] pt-8">
-      <p className="text-lg font-medium text-ink md:text-2xl">Not a vendor?</p>
-      <Link href={staffHref} className={`${linkText} inline-flex items-center gap-2 text-lg md:text-2xl`}>
-        Staff log-in <ArrowRight aria-hidden className="size-5" strokeWidth={1.5} />
+    <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 text-base text-soft">
+      Not a vendor?
+      <Link href={staffHref} className={`${linkText} inline-flex items-center gap-1.5 text-base`}>
+        Staff sign in <ArrowRight aria-hidden className="size-4" strokeWidth={1.5} />
       </Link>
-    </div>
+    </p>
   );
 
   if (state.status === "sent" && !changing) {
@@ -99,9 +100,9 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
           {banner.text}
         </Note>
       )}
-      <p className="mt-6 text-base text-ink md:text-xl">We’ll email you a one-time sign-in link. No password needed — your application is saved, so you can continue on any device.</p>
-      <form action={action} onSubmit={() => setChanging(false)} className="mt-10 grid gap-3" noValidate>
+      <form action={action} onSubmit={() => setChanging(false)} className="mt-8 grid gap-3" noValidate>
         {next && <input type="hidden" name="next" value={next} />}
+        <p className="mb-3 text-base text-ink md:text-lg">We’ll email you a one-time sign-in link. No password needed — your application is saved, so you can continue on any device.</p>
         <label htmlFor="ml-email" className="text-lg font-medium text-ink md:text-xl">Business email</label>
         <input
           ref={emailRef}
