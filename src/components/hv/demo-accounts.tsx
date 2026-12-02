@@ -3,6 +3,7 @@
 import { LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { demoSignIn } from "@/app/actions/auth";
+import { cn } from "@/lib/utils";
 import { DemoSelect, useDevMode } from "./dev-mode";
 
 /**
@@ -13,7 +14,7 @@ import { DemoSelect, useDevMode } from "./dev-mode";
  *    (the modal marks <html data-modal="open">), so it never covers a popup's buttons.
  *  - "inline": a small "Demo accounts" dropdown inside a form (the sign-in popup, /staff).
  */
-export function DemoAccounts({ title, options, next, variant = "float" }: { title: string; options: { value: string; label: string }[]; next?: string; variant?: "float" | "inline" }) {
+export function DemoAccounts({ title, options, next, variant = "float", className }: { title: string; options: { value: string; label: string }[]; next?: string; variant?: "float" | "inline"; className?: string }) {
   const { on } = useDevMode();
   const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function DemoAccounts({ title, options, next, variant = "float" }: { titl
   );
   if (variant === "inline") {
     return (
-      <form ref={form} action={demoSignIn} aria-busy={!!busy} className="hv-gradient mt-4 grid gap-2 rounded-2xl px-4 py-3">
+      <form ref={form} action={demoSignIn} aria-busy={!!busy} className={cn("hv-gradient mt-4 grid gap-2 rounded-2xl px-4 py-3", className)}>
         {next && <input type="hidden" name="next" value={next} />}
         <label className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#3F3F3F]">
           <span className="font-medium">Demo accounts</span>

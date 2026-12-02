@@ -119,25 +119,28 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
           aria-describedby="ml-status"
           className="h-16 w-full rounded-2xl border border-[#BDBDBD] bg-white px-4 text-lg text-ink outline-none placeholder:text-[#ADADAD] focus:border-ink focus:ring-2 focus:ring-brand/30 aria-invalid:border-[#C62828]"
         />
-        <div id="ml-status" role="status" aria-live="polite" className="min-h-6">
+        {/* Takes no space until there is a message (empty:hidden), so the button sits right under the field. */}
+        <div id="ml-status" role="status" aria-live="polite" className="empty:hidden">
           {err && <Note tone={err.kind === "rate_limited" ? "warn" : "error"}>{err.message}</Note>}
         </div>
-        <button type="submit" disabled={pending} className={btn("dark", "lg", "mt-6 h-[4.375rem] w-full text-lg md:text-xl")}>
+        <button type="submit" disabled={pending} className={btn("dark", "lg", "mt-2 h-[4.375rem] w-full text-lg md:text-xl")}>
           {pending ? "Sending…" : "Email me a sign-in link"}
         </button>
       </form>
       {footer}
-      <DemoVendorAccounts next={next} variant="inline" />
+      {/* The button and staff link moved up 3.25rem; the demo dropdown keeps its place. */}
+      <DemoVendorAccounts next={next} variant="inline" className="mt-[4.25rem]" />
     </div>
   );
 }
 
 /** Dev mode: open a seeded supplier account with one click (no email). */
-export function DemoVendorAccounts({ next, variant }: { next?: string; variant?: "float" | "inline" }) {
+export function DemoVendorAccounts({ next, variant, className }: { next?: string; variant?: "float" | "inline"; className?: string }) {
   return (
     <DemoAccounts
       title="Demo vendor accounts"
       variant={variant}
+      className={className}
       next={next}
       options={[
         { value: "vendor:vendor", label: "Vikram Vendor — new supplier, starts a fresh application" },
