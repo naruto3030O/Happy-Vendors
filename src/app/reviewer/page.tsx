@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { SlaCountdown } from "@/components/review/sla-countdown";
 import { OutcomeTiles, PendingAgeingPanel, StatRow } from "@/components/dashboard/widgets";
-import { btn, Lead, PageTitle, Section, TextLink } from "@/components/hv/ui";
+import { btn, H2, Lead, PageTitle, Section, TextLink } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
 import { plainText } from "@/lib/labels";
 import { QueueDropdowns } from "./queue-filters";
@@ -73,8 +73,14 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
         ]}
       />
 
-      <section aria-labelledby="cases-h" className="grid gap-4">
-        <h2 id="cases-h" className="sr-only">Cases</h2>
+      <section aria-labelledby="cases-h" className="grid gap-6 border-t border-dotted border-[#9A9A9A] pt-8">
+        <div className="grid gap-3">
+          <div className="grid gap-2">
+            <H2 id="cases-h">
+              Cases<span className="ml-3 align-middle text-base font-normal text-soft md:text-lg">{rows.length} shown</span>
+            </H2>
+            <p className="text-base text-ink/80 md:text-lg">Cases waiting for a person, highest priority first.</p>
+          </div>
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-dotted border-[#9A9A9A]">
           <nav aria-label="Whose cases" className="flex gap-8">
             {tab("All", "all")}
@@ -84,6 +90,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
           <div className="pb-3">
             <QueueDropdowns />
           </div>
+        </div>
         </div>
 
         {rows.length === 0 ? (
@@ -155,10 +162,10 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
         )}
       </section>
 
-      <Section title={`Team outcomes · last ${d.days} days`} id="outcomes">
+      <Section title={`Team outcomes · last ${d.days} days`} id="outcomes" lead="What each run ended in, across the whole team.">
         <OutcomeTiles counts={d.byOutcome} />
       </Section>
-      <Section title="Waiting on vendors" id="waiting">
+      <Section title="Waiting on vendors" id="waiting" lead="Applications sent back for fixes, and how long they have waited.">
         <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
       </Section>
     </div>
