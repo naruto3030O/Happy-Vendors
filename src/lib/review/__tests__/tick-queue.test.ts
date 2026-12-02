@@ -9,15 +9,17 @@ function fakeServer(opts: { delays?: number[]; failFirst?: number } = {}) {
   const stored: Server = {};
   let call = 0;
   const sent: { key: string; checked: boolean; seq: number }[] = [];
-  const send = async (key: string, checked: boolean, seq: number): Promise<TickResult<Server>> => {
+  const requests: number[] = [];
+  const send = async (items: { key: string; checked: boolean; seq: number }[]): Promise<TickResult<Server>> => {
     const n = call++;
-    sent.push({ key, checked, seq });
+    requests.push(items.length);
+    sent.push(...items);
     await new Promise((r) => setTimeout(r, opts.delays?.[n] ?? 1));
     if (opts.failFirst && n < opts.failFirst) return { ok: false, error: "Network problem" };
-    if (!stored[key] || stored[key].seq < seq) stored[key] = { checked, seq };
+    for (const { key, checked, seq } of items) if (!stored[key] || stored[key].seq < seq) stored[key] = { checked, seq };
     return { ok: true, ticks: { ...stored } };
   };
-  return { stored, sent, send };
+  return { stored, sent, send, requests };
 }
 
 describe("checklist save queue", () => {
@@ -48,13 +50,15 @@ describe("checklist save queue", () => {
     expect(s.stored.gstin_matches.checked).toBe(false);
   });
 
-  it("different items are saved one after another, none lost", async () => {
+  it("six quick ticks on different items: none lost, at most two requests", async () => {
     const s = fakeServer({ delays: [20, 1, 1] });
     const q = new TickQueue<Server>(s.send, () => {});
-    q.set("a", true);
-    q.set("b", true);
-    await q.set("c", true);
-    expect(Object.fromEntries(Object.entries(s.stored).map(([k, v]) => [k, v.checked]))).toEqual({ a: true, b: true, c: true });
+    for (const k of ["a", "b", "c", "d", "e"]) q.set(k, true);
+    expect(q.anyPending()).toBe(true);
+    await q.set("f", true);
+    expect(Object.fromEntries(Object.entries(s.stored).map(([k, v]) => [k, v.checked]))).toEqual({ a: true, b: true, c: true, d: true, e: true, f: true });
+    expect(s.requests.length).toBeLessThanOrEqual(2); // the first item alone, then the other five together
+    expect(q.anyPending()).toBe(false);
   });
 
   it("a failed save says so and Retry sends the last wish again", async () => {

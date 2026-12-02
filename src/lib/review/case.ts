@@ -66,19 +66,33 @@ async function requireOpenCase(db: Db, runId: string) {
 
 /** Save one checklist tick immediately (Section 7.1 "saved on every tick"). */
 export async function tickChecklist(db: Db, input: { runId: string; actorId: string; key: string; checked: boolean; seq?: number; now?: Date }): Promise<Ticks> {
+  return tickChecklistItems(db, { runId: input.runId, actorId: input.actorId, now: input.now, items: [{ key: input.key, checked: input.checked, seq: input.seq }] });
+}
+
+/**
+ * Save several ticks in one write (the case view sends everything still pending at once, so a
+ * reload has the shortest possible window). Last action wins per item: an item whose `seq` is not
+ * newer than the stored one is left as it is.
+ */
+export async function tickChecklistItems(db: Db, input: { runId: string; actorId: string; items: { key: string; checked: boolean; seq?: number }[]; now?: Date }): Promise<Ticks> {
   const c = await requireOpenCase(db, input.runId);
   assertIndependent(c, input.actorId);
-  const { items } = await activeChecklist(db);
-  if (!items.some((i) => i.key === input.key)) throw new CaseError("Unknown checklist item.");
+  const { items: config } = await activeChecklist(db);
+  for (const i of input.items) if (!config.some((x) => x.key === i.key)) throw new CaseError("Unknown checklist item.");
   const at = (input.now ?? new Date()).toISOString();
   const current = await loadTicks(db, input.runId);
-  // Last action wins: a save that arrives after a newer one for the same item changes nothing.
-  const stored = current[input.key]?.seq;
-  if (input.seq !== undefined && stored !== undefined && stored >= input.seq) return current;
-  const ticks = { ...current, [input.key]: { checked: input.checked, by: input.actorId, at, ...(input.seq !== undefined ? { seq: input.seq } : {}) } };
+  const ticks: Ticks = { ...current };
+  const applied: { key: string; checked: boolean }[] = [];
+  for (const i of input.items) {
+    const stored = ticks[i.key]?.seq;
+    if (i.seq !== undefined && stored !== undefined && stored >= i.seq) continue; // stale
+    ticks[i.key] = { checked: i.checked, by: input.actorId, at, ...(i.seq !== undefined ? { seq: i.seq } : {}) };
+    applied.push(i);
+  }
+  if (!applied.length) return current;
   const { error } = await db.from("review_progress").upsert({ run_id: input.runId, checklist: ticks, updated_by: input.actorId, updated_at: at }, { onConflict: "run_id" });
   if (error) throw new Error(`Could not save the tick: ${error.message}`);
-  await db.from("audit_log").insert({ actor_id: input.actorId, actor_role: "staff", action: input.checked ? "checklist.ticked" : "checklist.unticked", entity: "run", entity_id: input.runId, after: { item: input.key } });
+  await db.from("audit_log").insert(applied.map((i) => ({ actor_id: input.actorId, actor_role: "staff", action: i.checked ? "checklist.ticked" : "checklist.unticked", entity: "run", entity_id: input.runId, after: { item: i.key } })));
   return ticks;
 }
 

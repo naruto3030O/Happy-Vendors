@@ -171,6 +171,37 @@ function DocViewer({ doc }: { doc: CaseData["documents"][number] }) {
   );
 }
 
+/**
+ * While `active`: the browser asks before a reload or close, and in-app links ask
+ * "Leave anyway?" (the App Router has no route-change event, so link clicks are caught first).
+ */
+function useLeaveGuard(active: boolean, message: string) {
+  useEffect(() => {
+    if (!active) return;
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // older browsers need it set
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) return;
+      if (!window.confirm(message)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [active, message]);
+}
+
 /** Per item: "Saving…", "Saved", or "Couldn't save — Retry" (with the reason). */
 function SaveStatus({ state, onRetry }: { state?: { state: SaveState; error?: string }; onRetry: () => void }) {
   if (!state) return null;
@@ -194,8 +225,8 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
   const [queue] = useState(
     () =>
       new TickQueue<Ticks>(
-        async (key, checked, seq) => {
-          const r = await tickAction(data.runId, key, checked, seq);
+        async (items) => {
+          const r = await tickAction(data.runId, items);
           return r.ok ? r : { ok: false, error: r.error };
         },
         (key, state, res) => {
@@ -245,6 +276,18 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
   const injection = data.findings.some((f) => f.check_code.startsWith("PROMPT_INJECTION"));
   const rec = REC_TEXT[data.recommendation ?? ""];
 
+  // Section-level save state, and a warning before leaving while anything is unsaved (A3).
+  const states = Object.values(saveState).map((x) => x.state);
+  const unsaved = states.some((x) => x === "saving" || x === "error");
+  const saveSummary = states.includes("saving")
+    ? { text: "Saving changes…", tone: "muted" as const }
+    : states.includes("error")
+      ? { text: "Some changes weren’t saved — use Retry", tone: "bad" as const }
+      : states.length
+        ? { text: "All changes saved", tone: "ok" as const }
+        : { text: "Saved on every tick", tone: "muted" as const };
+  useLeaveGuard(unsaved, "Your checklist is still saving. Leave anyway?");
+
   function tick(key: string, checked: boolean) {
     setTicks((t) => ({ ...t, [key]: { checked, by: data.me.id, at: new Date().toISOString() } }));
     void queue.set(key, checked);
@@ -286,7 +329,10 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
       <section aria-labelledby="chk-h" className="grid gap-4 rounded-3xl bg-lilac px-5 py-6 md:px-6">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="chk-h" className="text-2xl font-semibold text-ink">Checklist</h2>
-          <span className="text-sm text-soft">Saved on every tick<DevOnly> · v{data.checklistVersion ?? "?"}</DevOnly></span>
+          <span className={cn("text-sm", saveSummary.tone === "bad" ? "text-[#C62828]" : saveSummary.tone === "ok" ? "text-link" : "text-soft")} role="status" aria-live="polite">
+            {saveSummary.text}
+            <DevOnly> · v{data.checklistVersion ?? "?"}</DevOnly>
+          </span>
         </div>
         <ul className="grid gap-3">
           {data.checklist.map((i) => (

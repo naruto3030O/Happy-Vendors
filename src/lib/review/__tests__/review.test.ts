@@ -13,7 +13,7 @@ import { getFixture } from "../../../../fixtures/definitions";
 import { offlineIfscLookup, runFixture } from "../../../../fixtures/runner";
 import { seedReferenceData } from "../../../../fixtures/seed-reference";
 import { openCases } from "../assign";
-import { CaseError, decideCase, rerunCase, setAvailability, tickChecklist } from "../case";
+import { CaseError, decideCase, rerunCase, setAvailability, tickChecklist, tickChecklistItems } from "../case";
 import { istClock, levelReached, slaElapsed, slaSweep } from "../sla";
 
 const OWNER = "00000000-0000-4000-8000-0000000000b1";
@@ -155,6 +155,15 @@ describe("checklist ticks: last action wins on the server (QA 4)", () => {
     expect(stored.checked).toBe(false);
     // A newer action still applies.
     expect((await tickChecklist(db, { runId, actorId: REVIEWER, key: "pan_verified", checked: true, seq: 300 })).pan_verified.checked).toBe(true);
+  }, 60_000);
+
+  it("a batch of six ticks is saved in one write and survives a reload", async () => {
+    const runId = await open("F1");
+    const keys = DEFAULT_CHECKLIST.slice(0, 6).map((i) => i.key);
+    await tickChecklistItems(db, { runId, actorId: REVIEWER, items: keys.map((key, n) => ({ key, checked: true, seq: 1000 + n })) });
+    expect(rows("review_progress")).toHaveLength(1);
+    const reloaded = rows("review_progress")[0].checklist as Record<string, { checked: boolean }>;
+    expect(keys.every((k) => reloaded[k]?.checked)).toBe(true);
   }, 60_000);
 });
 

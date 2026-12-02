@@ -22,7 +22,8 @@ export class TickQueue<T> {
   private lastSeq = 0;
 
   constructor(
-    private readonly send: (key: string, checked: boolean, seq: number) => Promise<TickResult<T>>,
+    /** Saves every item still pending in one request (one write on the server). */
+    private readonly send: (items: { key: string; checked: boolean; seq: number }[]) => Promise<TickResult<T>>,
     private readonly onState: (key: string, state: SaveState, result?: { ticks?: T; error?: string }) => void,
     private readonly now: () => number = () => Date.now(),
   ) {}
@@ -33,7 +34,7 @@ export class TickQueue<T> {
     const seq = (this.lastSeq = Math.max(this.now(), this.lastSeq + 1));
     this.desired.set(key, { checked, seq });
     this.onState(key, "saving");
-    this.chain = this.chain.then(() => this.flush(key));
+    this.chain = this.chain.then(() => this.flush());
     return this.chain;
   }
 
@@ -49,20 +50,28 @@ export class TickQueue<T> {
     return !!d && this.confirmed.get(key) !== d.seq;
   }
 
-  private async flush(key: string) {
-    const want = this.desired.get(key);
-    if (!want || this.sent.get(key) === want.seq) return; // a newer save already covered it
-    this.sent.set(key, want.seq);
+  /** True while any item has an unconfirmed wish. */
+  anyPending(): boolean {
+    return [...this.desired.keys()].some((k) => this.pending(k));
+  }
+
+  private async flush() {
+    // Everything not yet sent goes out together; a batch already covering an item is skipped.
+    const batch = [...this.desired.entries()].filter(([k, d]) => this.sent.get(k) !== d.seq).map(([key, d]) => ({ key, checked: d.checked, seq: d.seq }));
+    if (!batch.length) return;
+    for (const b of batch) this.sent.set(b.key, b.seq);
     let r: TickResult<T>;
     try {
-      r = await this.send(key, want.checked, want.seq);
+      r = await this.send(batch);
     } catch {
       r = { ok: false, error: "Network problem" };
     }
-    if (this.desired.get(key)?.seq !== want.seq) return; // stale: a newer action is queued behind this one
-    if (r.ok) {
-      this.confirmed.set(key, want.seq);
-      this.onState(key, "saved", { ticks: r.ticks });
-    } else this.onState(key, "error", { error: r.error });
+    for (const b of batch) {
+      if (this.desired.get(b.key)?.seq !== b.seq) continue; // stale: a newer action is queued behind this one
+      if (r.ok) {
+        this.confirmed.set(b.key, b.seq);
+        this.onState(b.key, "saved", { ticks: r.ticks });
+      } else this.onState(b.key, "error", { error: r.error });
+    }
   }
 }

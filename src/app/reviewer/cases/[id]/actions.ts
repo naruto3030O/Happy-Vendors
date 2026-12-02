@@ -8,7 +8,7 @@ import { getAppSettings } from "@/lib/config/settings-cache";
 import { currentSettings } from "@/lib/config/versions";
 import { runPipeline } from "@/lib/pipeline/orchestrator";
 import { assignCase, openCases } from "@/lib/review/assign";
-import { ageCaseForDemo, CaseError, decideCase, rerunCase, revealAccountNumber, tickChecklist, type DecideInput, type Ticks } from "@/lib/review/case";
+import { ageCaseForDemo, CaseError, decideCase, rerunCase, revealAccountNumber, tickChecklistItems, type DecideInput, type Ticks } from "@/lib/review/case";
 import { slaSweep, type SweepReport } from "@/lib/review/sla";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as createServerClient } from "@/lib/supabase/server";
@@ -34,11 +34,11 @@ async function verifyPassword(email: string, password: string): Promise<boolean>
   return true;
 }
 
-export async function tickAction(runId: string, key: string, checked: boolean, seq?: number): Promise<{ ok: true; ticks: Ticks } | Fail> {
+export async function tickAction(runId: string, items: { key: string; checked: boolean; seq?: number }[]): Promise<{ ok: true; ticks: Ticks } | Fail> {
   const me = await requireRole(["reviewer", "admin"], `/reviewer/cases/${runId}`);
   try {
-    const s = typeof seq === "number" && Number.isFinite(seq) ? seq : undefined;
-    return { ok: true, ticks: await tickChecklist(createAdminClient(), { runId, actorId: me.id, key, checked, seq: s }) };
+    const clean = (Array.isArray(items) ? items : []).slice(0, 100).map((i) => ({ key: String(i.key), checked: !!i.checked, seq: typeof i.seq === "number" && Number.isFinite(i.seq) ? i.seq : undefined }));
+    return { ok: true, ticks: await tickChecklistItems(createAdminClient(), { runId, actorId: me.id, items: clean }) };
   } catch (e) {
     return failure(e, "Couldn't save the tick. Please try again.");
   }
