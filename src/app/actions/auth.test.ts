@@ -1,14 +1,21 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { sendMagicLink } from "./auth";
+import { demoSignIn, sendMagicLink } from "./auth";
 
+const { getUser, generateLink, verifyOtp, lookupInvite, startInvitedApplication, getAppSettings } = vi.hoisted(() => ({
+  getUser: vi.fn(), generateLink: vi.fn(), verifyOtp: vi.fn(), lookupInvite: vi.fn(), startInvitedApplication: vi.fn(), getAppSettings: vi.fn(),
+}));
+vi.mock("next/headers", () => ({ cookies: async () => ({ set: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error(path); } }));
+vi.mock("@/lib/config/settings-cache", () => ({ getAppSettings }));
+vi.mock("@/lib/invites/service", () => ({ lookupInvite, startInvitedApplication }));
 const { signInWithOtp, maybeSingle, insert } = vi.hoisted(() => ({
   signInWithOtp: vi.fn(), maybeSingle: vi.fn(), insert: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { signInWithOtp } }),
+  createClient: async () => ({ auth: { signInWithOtp, getUser, verifyOtp } }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }), insert }) }),
+  createAdminClient: () => ({ auth: { admin: { generateLink } }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }), insert }) }),
 }));
 vi.mock("@/lib/site-url", () => ({ linkBase: async () => "https://app.example" }));
 
@@ -49,4 +56,39 @@ it("keeps the same response for employees and does not call OTP", async () => {
   maybeSingle.mockResolvedValue({ data: { role: "requester" } });
   expect(await requestLink()).toMatchObject({ status: "requested" });
   expect(signInWithOtp).not.toHaveBeenCalled();
+});
+
+function demoInvite() {
+  // Fixture value exercises the token format check without using a real invite.
+  const data = new FormData();
+  data.set("demo_invite", "fixture_token_placeholder");
+  data.set("role", "vendor");
+  return demoSignIn(data);
+}
+
+it("blocks demo invite sign-in when the global demo setting is off", async () => {
+  getAppSettings.mockResolvedValue({ demo_mode: false });
+  await expect(demoInvite()).rejects.toThrow("/?error=demo_off");
+  expect(generateLink).not.toHaveBeenCalled();
+});
+
+it("preserves another account's browser session", async () => {
+  getAppSettings.mockResolvedValue({ demo_mode: true });
+  maybeSingle.mockResolvedValue({ data: { id: "vendor-profile", role: "vendor" } });
+  getUser.mockResolvedValue({ data: { user: { id: "requester-profile" } } });
+  const result = await demoInvite().catch((error: Error) => error.message.startsWith("/invite/"));
+  expect(result).toBe(true);
+  expect(generateLink).not.toHaveBeenCalled();
+});
+
+it("signs in the seeded vendor and starts the invited application in one action", async () => {
+  getAppSettings.mockResolvedValue({ demo_mode: true });
+  maybeSingle.mockResolvedValue({ data: { id: "vendor-profile", role: "vendor" } });
+  getUser.mockResolvedValue({ data: { user: null } });
+  lookupInvite.mockResolvedValue({ status: "valid" });
+  generateLink.mockResolvedValue({ data: { properties: { hashed_token: "fixture" } }, error: null });
+  verifyOtp.mockResolvedValue({ error: null });
+  await expect(demoInvite()).rejects.toThrow("/vendor/apply?invited=1");
+  expect(verifyOtp).toHaveBeenCalledTimes(1);
+  expect(startInvitedApplication).toHaveBeenCalledTimes(1);
 });

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
-import { acceptVendorInvite, InviteError } from "@/lib/invites/service";
+import { InviteError, startInvitedApplication } from "@/lib/invites/service";
 import { cookies } from "next/headers";
 import { BROWSER_SESSION_COOKIE, SEEN_COOKIE } from "@/lib/auth/session-policy";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ export async function acceptInviteAction(formData: FormData) {
   const token = String(formData.get("token") ?? "");
   const me = await requireRole(["vendor"], `/invite/${token}`);
   try {
-    await acceptVendorInvite(createAdminClient(), me.id, token);
+    await startInvitedApplication(createAdminClient(), me.id, token);
   } catch (e) {
     const msg = e instanceof InviteError ? e.message : "We couldn't accept this invite. Please try again.";
     if (!(e instanceof InviteError)) console.error("invite.accept_failed");

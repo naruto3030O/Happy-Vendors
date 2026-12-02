@@ -76,7 +76,7 @@ export function SupplierSignIn({ next, banner, invite = false }: { next?: string
         </form>
         <p className="mt-4 text-center text-base text-soft">Didn’t get the email? Check your spam folder</p>
         {footer}
-      <DemoVendorAccounts next={next} variant="inline" />
+      {!invite && <DemoVendorAccounts next={next} variant="inline" />}
       </div>
     );
   }
@@ -118,7 +118,7 @@ export function SupplierSignIn({ next, banner, invite = false }: { next?: string
       </form>
       {footer}
       {/* The button and staff link moved up 3.25rem; the demo dropdown keeps its place. */}
-      <DemoVendorAccounts next={next} variant="inline" className="mt-[4.25rem]" />
+      {!invite && <DemoVendorAccounts next={next} variant="inline" className="mt-[4.25rem]" />}
     </div>
   );
 }

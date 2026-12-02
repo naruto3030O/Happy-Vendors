@@ -21,10 +21,15 @@ export function InviteLinkFallback({ link, audience }: { link?: string | null; a
   if (!link) return null;
   return (
     <DevOnly>
-      <label className="hv-gradient grid gap-2 rounded-2xl p-3 text-sm">
-        Copy the {audience.toLowerCase()} invite link
-        <Input readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
-      </label>
+      <div className="hv-gradient grid gap-2 rounded-2xl p-3 text-sm">
+        <label className="grid gap-2">
+          Copy the {audience.toLowerCase()} invite link
+          <Input readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+        </label>
+        {audience === "Vendor" && (
+          <p>Paste this link into a private window or separate browser profile. Turn on Dev Mode there to open it as Vikram Vendor.</p>
+        )}
+      </div>
     </DevOnly>
   );
 }

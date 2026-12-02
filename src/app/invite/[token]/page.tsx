@@ -1,13 +1,15 @@
+import { redirect } from "next/navigation";
+import { demoSignIn } from "@/app/actions/auth";
+import { DevOnly } from "@/components/hv/dev-mode";
 import type { Metadata } from "next";
 import { HeroArt } from "@/components/hv/hero-art";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { getAppSettings } from "@/lib/config/settings-cache";
-import { lookupInvite } from "@/lib/invites/service";
+import { lookupInvite, ownsAcceptedInvite } from "@/lib/invites/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authBanner, Banner } from "@/components/auth/banners";
 import { SLOT_CARD, SlotIcon } from "@/components/hv/brand";
 import { AuthPage } from "@/components/hv/auth-page";
-import { DemoAccounts } from "@/components/hv/demo-accounts";
 import { SupplierSignIn } from "@/components/hv/supplier-sign-in";
 import { btn, PageTitle } from "@/components/hv/ui";
 import { acceptInviteAction, signOutForInvite } from "./actions";
@@ -24,7 +26,11 @@ const fmt = (d: string) => new Date(`${d}T00:00:00+05:30`).toLocaleDateString("e
 export default async function InvitePage({ params, searchParams }: PageProps<"/invite/[token]">) {
   const { token } = await params;
   const sp = await searchParams;
-  const [invite, me, settings] = await Promise.all([lookupInvite(createAdminClient(), token), getCurrentProfile(), getAppSettings()]);
+  const db = createAdminClient();
+  const [invite, me, settings] = await Promise.all([lookupInvite(db, token), getCurrentProfile(), getAppSettings()]);
+  if (invite?.status === "used" && me?.role === "vendor" && await ownsAcceptedInvite(db, invite.id, me.id)) {
+    redirect("/vendor/apply");
+  }
   const here = `/invite/${token}`;
   const error = typeof sp.error === "string" ? sp.error : null;
 
@@ -41,7 +47,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
           {invite.status === "used" ? "This invite has already been used. If that was you, sign in to continue your application." : invite.status === "cancelled" ? "This invite was cancelled." : "This invite has expired."} Ask {invite.requesterName} for a new one if you need it.
         </Banner>
       )}
-      {error && !banner && <Banner tone="error">{error}</Banner>}
+      {error && !banner && invite?.status === "valid" && <Banner tone="error">{error}</Banner>}
       {invite && (
         <>
           <p className="text-base text-ink md:text-lg">Your application starts with your company name and contact email filled in. Keep these ready:</p>
@@ -70,15 +76,22 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
               </form>
             </div>
           )}
-          {invite.status === "valid" && !me && (
+          {(invite.status === "valid" || invite.status === "used") && !me && (
             <section aria-label="Sign in" className="rounded-[1.75rem] bg-lilac px-5 py-7 md:rounded-[2.25rem] md:px-10 md:py-10">
               <SupplierSignIn invite next={here} banner={banner} />
             </section>
           )}
         </>
       )}
-      {invite?.status === "valid" && !me && settings.demo_mode && (
-        <DemoAccounts title="Demo vendor accounts" next={here} options={[{ value: "vendor:vendor", label: "Vikram Vendor — accept this invite as the supplier" }]} />
+      {(invite?.status === "valid" || invite?.status === "used") && !me && settings.demo_mode && (
+        <DevOnly>
+          <form action={demoSignIn} className="hv-gradient grid justify-items-start gap-3 rounded-2xl p-5">
+            <input type="hidden" name="role" value="vendor" />
+            <input type="hidden" name="account" value="vendor" />
+            <input type="hidden" name="demo_invite" value={token} />
+            <button type="submit" className={btn("dark", "md")}>Open with invite link as Vikram Vendor</button>
+          </form>
+        </DevOnly>
       )}
     </AuthPage>
   );

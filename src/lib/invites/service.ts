@@ -177,6 +177,23 @@ export async function lookupInvite(db: Db, token: string, now = new Date()): Pro
   return { id: inv.id, companyName: inv.company_name, requesterName: who?.full_name ?? "A Happy Vendors employee", neededBy: String(inv.needed_by), category: inv.category, status };
 }
 
+/** Continue an accepted invite only for the supplier account that claimed it. */
+export async function ownsAcceptedInvite(db: Db, inviteId: string, ownerId: string): Promise<boolean> {
+  const { data: invite } = await db.from("vendor_invites").select("vendor_id")
+    .eq("id", inviteId).eq("status", "accepted").maybeSingle();
+  if (!invite?.vendor_id) return false;
+  const { data: vendor } = await db.from("vendors").select("id")
+    .eq("id", invite.vendor_id).eq("owner_profile_id", ownerId).eq("invite_id", inviteId).maybeSingle();
+  return !!vendor;
+}
+
+/** A retry by the vendor who already claimed the invite can continue their application. */
+export async function startInvitedApplication(db: Db, ownerId: string, token: string) {
+  const invite = await lookupInvite(db, token);
+  if (invite?.status === "used" && await ownsAcceptedInvite(db, invite.id, ownerId)) return;
+  await acceptVendorInvite(db, ownerId, token);
+}
+
 /**
  * The signed-in vendor accepts: the invite is bound to their (new or draft) application, which
  * inherits company name, contact email, category and expected spend. One use only.

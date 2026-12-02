@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isRole, requiredRolesFor, ROLE_HOME, safeNextPath, type Role } from "@/lib/auth/roles";
 import { BROWSER_SESSION_COOKIE, cookieOptions, isLockedOut, LOCKOUT, SEEN_COOKIE, SIGNED_OUT_REASONS, signInPathForRole, type SignedOutReason } from "@/lib/auth/session-policy";
 import { getAppSettings } from "@/lib/config/settings-cache";
+import { InviteError, lookupInvite, ownsAcceptedInvite, startInvitedApplication } from "@/lib/invites/service";
 import { linkBase } from "@/lib/site-url";
 
 /** Start the session-policy cookies (idle timer + browser-session marker) after any sign-in. */
@@ -165,21 +166,42 @@ export async function demoSignIn(formData: FormData) {
   const back = role === "vendor" ? "/" : "/staff";
   if (!(await getAppSettings()).demo_mode) redirect(`${back}?error=demo_off`);
 
+  const inviteToken = String(formData.get("demo_invite") ?? "");
+  if (inviteToken && (role !== "vendor" || !/^[A-Za-z0-9_-]{20,100}$/.test(inviteToken))) redirect(back);
+  const invitePath = `/invite/${inviteToken}`;
   const admin = createAdminClient();
+  const supabase = await createClient();
   const account = String(formData.get("account") ?? "");
   const email = role === "vendor" && DEMO_VENDOR_ACCOUNTS[account] ? DEMO_VENDOR_ACCOUNTS[account] : DEMO_EMAILS[role];
   const { data: profile } = await admin.from("profiles").select("id, role").eq("email", email).maybeSingle();
-  if (profile?.role !== role) redirect(`${back}?error=demo_missing`);
+  if (profile?.role !== role) redirect(`${inviteToken ? invitePath : back}?error=demo_missing`);
+  if (inviteToken) {
+    const { data: { user } } = await supabase.auth.getUser();
+    // A demo invite may never replace another account in the current browser session.
+    if (user && user.id !== profile.id) redirect(invitePath);
+    const invite = await lookupInvite(admin, inviteToken);
+    const canContinue = invite?.status === "used" && await ownsAcceptedInvite(admin, invite.id, profile.id);
+    if (invite?.status !== "valid" && !canContinue) redirect(invitePath);
+    if (user && canContinue) redirect("/vendor/apply");
+  }
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
-  if (error || !data.properties?.hashed_token) redirect(`${back}?error=demo_missing`);
+  if (error || !data.properties?.hashed_token) redirect(`${inviteToken ? invitePath : back}?error=demo_missing`);
 
-  const supabase = await createClient();
   // The token's own verification type ("magiclink" for an existing account).
   const type = (data.properties.verification_type === "signup" ? "signup" : "magiclink") as "signup" | "magiclink";
   const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: data.properties.hashed_token, type });
-  if (vErr) redirect(`${back}?error=demo_missing`);
+  if (vErr) redirect(`${inviteToken ? invitePath : back}?error=demo_missing`);
   await audit("auth.demo_sign_in", { email, role }, profile.id, role);
   await startSessionCookies();
+  if (inviteToken) {
+    try {
+      await startInvitedApplication(admin, profile.id, inviteToken);
+    } catch (error) {
+      const message = error instanceof InviteError ? error.message : "We couldn't start the application. Please try again.";
+      redirect(`${invitePath}?error=${encodeURIComponent(message)}`);
+    }
+    redirect("/vendor/apply?invited=1");
+  }
   redirect(homeFor(role, safeNextPath(String(formData.get("next") ?? "")) ));
 }
 

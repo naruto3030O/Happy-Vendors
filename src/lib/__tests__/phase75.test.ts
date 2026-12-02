@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_CHECKLIST, DEFAULT_RULES } from "@/lib/config/defaults";
-import { acceptVendorInvite, createVendorInvite, InviteError, lookupInvite, requesterStats, resendVendorInvite, reviewInviteSpend } from "@/lib/invites/service";
+import { acceptVendorInvite, createVendorInvite, InviteError, lookupInvite, requesterStats, resendVendorInvite, startInvitedApplication, reviewInviteSpend } from "@/lib/invites/service";
 import { assessMsme } from "@/lib/pipeline/msme";
 import { daysUntil, scorePriority, type PriorityInput } from "@/lib/pipeline/priority";
 import type { Db, Rules } from "@/lib/pipeline/types";
@@ -189,6 +189,9 @@ describe("vendor invites", () => {
     const token = inv.link.split("/invite/")[1];
     expect((await lookupInvite(db, token, NOW))?.status).toBe("valid");
     await acceptVendorInvite(db, OWNER2, token, NOW);
+    await expect(startInvitedApplication(db, OWNER2, token)).resolves.toBeUndefined();
+    await expect(startInvitedApplication(db, OWNER, token)).rejects.toThrow(/already been used/);
+    expect(rows("audit_log").filter((entry) => entry.action === "invite.accepted")).toHaveLength(1);
     const s = await applicationState(db, OWNER2);
     expect(s.kind).toBe("draft");
     if (s.kind === "draft") {
