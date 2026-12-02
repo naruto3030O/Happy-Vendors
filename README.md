@@ -120,8 +120,6 @@ supabase/           migrations (schema, row-level security, realtime) and RLS te
 fixtures/           test companies, their documents and recorded AI readings
 ```
 
-The full build specification and every design decision are in [`CLAUDE.md`](CLAUDE.md).
-
 ## Security notes
 
 - Roles are enforced by Postgres row-level security, not only by hidden buttons.
