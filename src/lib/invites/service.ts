@@ -11,7 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { DEFAULT_RULES } from "@/lib/config/defaults";
 import { sendEmail, type EmailResult } from "@/lib/email/send";
-import { siteUrl } from "@/lib/env";
+import { linkBase } from "@/lib/site-url";
 import type { Db, Rules } from "@/lib/pipeline/types";
 import { daysUntil } from "@/lib/pipeline/priority";
 import { ensureDraft, applicationState, DraftError } from "@/lib/vendor/draft";
@@ -43,8 +43,8 @@ export type InviteInput = z.input<typeof InviteSchema>;
 type InviteRules = (typeof DEFAULT_RULES)["invites"];
 const inviteRules = (rules: Rules) => ({ ...DEFAULT_RULES.invites, ...((rules.invites as Partial<InviteRules> | undefined) ?? {}) });
 
-export function inviteLink(token: string) {
-  return `${siteUrl()}/invite/${token}`;
+export async function inviteLink(token: string) {
+  return `${await linkBase()}/invite/${token}`;
 }
 
 async function audit(db: Db, actorId: string | null, role: string, action: string, inviteId: string, after: unknown, before: unknown = null) {
@@ -105,7 +105,7 @@ export async function createVendorInvite(
     .select("id, company_name, contact_email")
     .single();
   if (error || !data) throw new Error(`Could not create the invite: ${error?.message}`);
-  const link = inviteLink(token);
+  const link = await inviteLink(token);
   const email = await sendInviteEmail(db, data, actor.name, link);
   await audit(db, actor.id, actor.role, "invite.created", data.id, { company: v.company_name, needed_by: v.needed_by, urgent, urgent_justification: urgent ? v.urgent_justification : null, spend: v.expected_annual_spend_inr, spend_status: spendStatus, email: `${email.status}: ${email.detail}` });
   return { id: data.id, link, email, spendStatus, urgent };
@@ -117,7 +117,7 @@ export async function resendVendorInvite(db: Db, actor: { id: string; role: stri
   if (inv.status !== "sent") throw new InviteError("Only an invite that hasn't been accepted or cancelled can be resent.");
   const token = newToken();
   await db.from("vendor_invites").update({ token_hash: hashToken(token), expires_at: new Date(now.getTime() + inviteRules(rules).expiry_days * 86_400_000).toISOString() }).eq("id", inviteId);
-  const link = inviteLink(token);
+  const link = await inviteLink(token);
   const email = await sendInviteEmail(db, inv, actor.name, link);
   await audit(db, actor.id, actor.role, "invite.resent", inviteId, { email: `${email.status}: ${email.detail}` });
   return { link, email };

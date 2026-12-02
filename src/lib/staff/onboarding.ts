@@ -12,7 +12,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendEmail, type EmailResult } from "@/lib/email/send";
-import { siteUrl } from "@/lib/env";
+import { linkBase } from "@/lib/site-url";
 import type { Db } from "@/lib/pipeline/types";
 import { redistributeFrom } from "@/lib/review/assign";
 import { hashToken, newToken } from "@/lib/invites/service";
@@ -92,7 +92,7 @@ async function audit(db: Db, actorId: string | null, action: string, entityId: s
   await db.from("audit_log").insert({ actor_id: actorId, actor_role: actorId ? "admin" : "system", action, entity: "profile", entity_id: entityId, before, after });
 }
 
-const link = (path: string, token: string) => `${siteUrl()}${path}?token=${token}`;
+const link = async (path: string, token: string) => `${await linkBase()}${path}?token=${token}`;
 
 export async function inviteStaff(
   db: Db,
@@ -117,7 +117,7 @@ export async function inviteStaff(
     .select("id")
     .single();
   if (error || !row) throw new Error(`Couldn't create the invite: ${error?.message}`);
-  const url = link("/staff/accept", token);
+  const url = await link("/staff/accept", token);
   const sent = await sendEmail({
     to: email,
     subject: `${actor.name} invited you to Happy Vendors (${input.role})`,
@@ -179,7 +179,7 @@ export async function requestPasswordReset(db: Db, email: string, now = new Date
   await db.from("auth_tokens").update({ cancelled_at: now.toISOString() }).eq("email", e).eq("kind", "password_reset").is("used_at", null).is("cancelled_at", null);
   const token = newToken();
   await db.from("auth_tokens").insert({ kind: "password_reset", email: e, token_hash: hashToken(token), expires_at: new Date(now.getTime() + RESET_TTL_MS).toISOString() });
-  const url = link("/staff/reset", token);
+  const url = await link("/staff/reset", token);
   const sent = await sendEmail({ to: e, subject: "Reset your Happy Vendors password", text: `Reset your password here (the link works once, for 1 hour):\n${url}\n\nIf you didn't ask for this, ignore this email.`, html: `<p><a href="${url}">Reset your password</a> — the link works once, for 1 hour.</p><p>If you didn't ask for this, ignore this email.</p>` });
   await audit(db, null, "staff.password_reset_requested", p.id, { email_status: `${sent.status}: ${sent.detail}` });
   return { link: url };

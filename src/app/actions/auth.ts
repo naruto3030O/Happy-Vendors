@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isRole, requiredRolesFor, ROLE_HOME, safeNextPath, type Role } from "@/lib/auth/roles";
 import { BROWSER_SESSION_COOKIE, cookieOptions, isLockedOut, LOCKOUT, SEEN_COOKIE, SIGNED_OUT_REASONS, signInPathForRole, type SignedOutReason } from "@/lib/auth/session-policy";
 import { getAppSettings } from "@/lib/config/settings-cache";
-import { siteUrl } from "@/lib/env";
+import { linkBase } from "@/lib/site-url";
 
 /** Start the session-policy cookies (idle timer + browser-session marker) after any sign-in. */
 async function startSessionCookies() {
@@ -56,7 +56,7 @@ export async function sendMagicLink(_prev: MagicLinkState, formData: FormData): 
     return { status: "sent", email, sentAt: Date.now() };
   }
 
-  const callback = new URL("/auth/callback", siteUrl());
+  const callback = new URL("/auth/callback", await linkBase());
   const next = safeNextPath(parsed.data.next);
   if (next) callback.searchParams.set("next", next);
   const supabase = await createClient();

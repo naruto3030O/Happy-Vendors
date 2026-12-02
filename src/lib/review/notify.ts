@@ -6,7 +6,7 @@
  *  - Urgent (80 %) and breach escalation can't be muted; everything else respects "mute non-urgent".
  */
 import { sendEmail } from "@/lib/email/send";
-import { siteUrl } from "@/lib/env";
+import { linkBase } from "@/lib/site-url";
 import type { Db } from "@/lib/pipeline/types";
 
 export type NoticeType = "assigned" | "reassigned" | "reminder_50" | "urgent_80" | "breach_escalation" | "daily_digest";
@@ -51,7 +51,7 @@ export async function notifyStaff(db: Db, n: Notice, now = new Date(), opts: { e
     throw new Error(`Could not store notification: ${error.message}`);
   }
   if (!wantsEmail) return "in_app";
-  const url = `${siteUrl()}${n.link}`;
+  const url = `${await linkBase()}${n.link}`;
   const r = await sendEmail({
     to: who!.email as string,
     subject: n.title,
