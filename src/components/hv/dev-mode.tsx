@@ -49,7 +49,7 @@ export function DevModeProvider({ available, children }: { available: boolean; c
     <Ctx.Provider value={value}>
       {children}
       {/* Phones: room under the page so the small switch never sits on top of content at the end. */}
-      {available && <div aria-hidden className="h-14 sm:hidden" />}
+      {available && <div aria-hidden className="h-18 sm:hidden" />}
       {available && <DevModeSwitch />}
     </Ctx.Provider>
   );
@@ -69,9 +69,9 @@ function DevModeSwitch() {
       role="switch"
       aria-checked={on}
       onClick={() => set(!on)}
-      // Centred in the one-line footer (3.5rem tall, pill 2rem → 0.75rem below), or above a bottom bar.
+      // Keep the lower edge above the footer inset or fixed action bar.
       style={{ bottom: "calc(var(--hv-bottom-bar, 0px) + var(--hv-pill-gap, 0.75rem))" }}
-      className="hv-gradient fixed right-3 z-[60] inline-flex h-9 items-center gap-2 rounded-full pr-2 pl-3.5 text-sm text-[#3F3F3F] shadow-[0_2px_0.625rem_rgba(0,0,0,0.08)] [--hv-pill-gap:0.75rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:right-4 sm:h-8 sm:gap-2 sm:pr-1.5 sm:pl-3.5 sm:text-[max(13px,0.8125rem)] sm:[--hv-pill-gap:0.75rem] md:right-8"
+      className="hv-gradient fixed right-3 z-[60] inline-flex h-9 origin-bottom-right scale-150 items-center gap-2 rounded-full pr-2 pl-3.5 text-sm text-[#3F3F3F] shadow-[0_2px_0.625rem_rgba(0,0,0,0.08)] [--hv-pill-gap:0.75rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:right-4 sm:h-8 sm:gap-2 sm:pr-1.5 sm:pl-3.5 sm:text-[max(13px,0.8125rem)] sm:[--hv-pill-gap:0.75rem] md:right-8"
     >
       Dev Mode
       <span aria-hidden className={cn("grid size-5 place-items-center rounded-full bg-white")}>
