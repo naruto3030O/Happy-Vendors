@@ -10,6 +10,7 @@ import { SlaCountdown } from "@/components/review/sla-countdown";
 import { OutcomeTiles, PendingAgeingPanel, StatRow } from "@/components/dashboard/widgets";
 import { btn, H2, Lead, PageTitle, Section, TextLink } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
+import { applicationNo } from "@/lib/vendor/status";
 import { plainText } from "@/lib/labels";
 import { QueueDropdowns } from "./queue-filters";
 
@@ -109,7 +110,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
           )
         ) : (
           <div role="table" aria-label="Open cases" className="grid gap-3">
-            <div role="row" className={cn("hidden gap-x-8 px-6 pb-2 text-sm font-medium text-soft lg:grid", COLS)}>
+            <div role="row" className={cn("hidden gap-x-4 px-6 pb-2 xl:gap-x-8 text-sm font-medium text-soft lg:grid", COLS)}>
               <span role="columnheader">Priority</span>
               <span role="columnheader">Vendor</span>
               <span role="columnheader">AI suggestion</span>
@@ -121,7 +122,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
               const rec = REC[r.recommendation ?? ""];
               const RecIcon = rec?.icon;
               return (
-                <div role="row" key={r.runId} className={cn("relative grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac py-4 pr-6 pl-6", COLS, r.sla === "breached" && "ring-2 ring-[#C62828]")}>
+                <div role="row" key={r.runId} className={cn("relative grid items-center gap-x-4 gap-y-3 xl:gap-x-8 rounded-3xl bg-lilac py-4 pr-6 pl-6", COLS, r.sla === "breached" && "ring-2 ring-[#C62828]")}>
                   <div role="cell">
                     <details>
                       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -136,15 +137,18 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
                       </ul>
                     </details>
                   </div>
-                  <div role="cell" className="min-w-0">
-                    <p className="text-base font-semibold text-ink">{r.legalName}</p>
-                    <p className="text-sm text-soft">{TIER[r.tier]}</p>
+                  <div role="cell" className="grid min-w-0 gap-1">
+                    <p className="text-base font-semibold break-words text-ink">{r.legalName}</p>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-soft">
+                      <span className="whitespace-nowrap tabular-nums"><span className="sr-only">Application </span>{applicationNo(r.vendorId)}</span>
+                      <span>{TIER[r.tier]}</span>
+                    </div>
                   </div>
-                  <p role="cell" className={cn("flex items-center gap-2 text-base whitespace-nowrap", rec?.tone)}>
+                  <p role="cell" className={cn("flex min-w-0 items-start gap-2 text-base", rec?.tone)}>
                     {RecIcon && <RecIcon aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />}
                     <span>AI suggests: {rec?.label ?? "—"}</span>
                   </p>
-                  <p role="cell" className="text-base text-ink">
+                  <p role="cell" className="min-w-0 text-base break-words text-ink">
                     <span className="text-sm text-soft lg:hidden">Owner: </span>
                     {r.assignedTo ? <>{names[r.assignedTo] ?? "—"}{r.assignedTo === profile.id && <span className="text-soft"> (you)</span>}</> : <span className="text-[#9A5B00]">Unassigned</span>}
                   </p>
@@ -152,7 +156,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
                   <div role="cell">
                     <Link href={`/reviewer/cases/${r.runId}`} className={btn("dark", "sm")}>
                       Open case <ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />
-                      <span className="sr-only"> for {r.legalName}</span>
+                      <span className="sr-only"> for {r.legalName}, application {applicationNo(r.vendorId)}</span>
                     </Link>
                   </div>
                 </div>
