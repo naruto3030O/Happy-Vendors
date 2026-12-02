@@ -12,7 +12,13 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
   const next = safeNextPath(searchParams.get("next")) ?? "/";
-  const failed = (kind: "link_expired" | "link_invalid") => NextResponse.redirect(new URL(`/?error=${kind}${next !== "/" ? `&next=${encodeURIComponent(next)}` : ""}`, origin));
+  const failed = (kind: "link_expired" | "link_browser" | "link_invalid") => {
+    console.info("auth.magic_link_callback", kind);
+    const destination = new URL(next.startsWith("/invite/") ? next : "/", origin);
+    destination.searchParams.set("error", kind);
+    if (destination.pathname === "/" && next !== "/") destination.searchParams.set("next", next);
+    return NextResponse.redirect(destination);
+  };
 
   if (searchParams.get("error_code") === "otp_expired") return failed("link_expired");
   if (code) {
@@ -24,8 +30,8 @@ export async function GET(request: NextRequest) {
       res.cookies.set(BROWSER_SESSION_COOKIE, "1", cookieOptions());
       return res;
     }
-    // A missing PKCE verifier means the link was opened in another browser; anything else is an old link.
-    return failed(/code verifier|pkce/i.test(error.message) ? "link_invalid" : "link_expired");
+    if (error.name === "AuthPKCECodeVerifierMissingError" || error.code === "bad_code_verifier") return failed("link_browser");
+    return failed(error.code === "otp_expired" || error.code === "flow_state_expired" ? "link_expired" : "link_invalid");
   }
   return failed("link_invalid");
 }

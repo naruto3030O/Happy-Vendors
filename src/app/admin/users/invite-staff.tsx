@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { InviteEmailStatus, InviteLinkFallback } from "@/components/hv/invite-result";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,14 +32,12 @@ export function InviteStaffForm({ domain }: { domain: string | null }) {
         <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send invite"}</Button>
         <span className="text-xs text-muted-foreground">{domain ? `Only @${domain} addresses (Security settings).` : "Any email domain is allowed — set one under Security."} The link works once, for 48 hours.</span>
         {state.error && <p className="text-sm text-[#C62828]">✖ {state.error}</p>}
-        {state.ok && <p role="status" className="text-sm text-link">✔ Invite created ({state.email}).</p>}
+        {state.ok && <p role="status" className="text-sm text-link">Invite created.</p>}
       </div>
-      {state.ok && state.link && (
-        <div className="rounded-md hv-gradient p-2 text-sm sm:col-span-3">
-          <p>Demo mode — the invite link (email may not be set up):</p>
-          <Input readOnly value={state.link} aria-label="Staff invite link" />
-        </div>
-      )}
+      <div className="grid gap-2 sm:col-span-3">
+        <InviteEmailStatus email={state.email} />
+        <InviteLinkFallback link={state.link} audience="Staff" />
+      </div>
     </form>
   );
 }

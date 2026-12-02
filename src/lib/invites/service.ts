@@ -116,7 +116,13 @@ export async function resendVendorInvite(db: Db, actor: { id: string; role: stri
   const inv = await ownInvite(db, actor, inviteId);
   if (inv.status !== "sent") throw new InviteError("Only an invite that hasn't been accepted or cancelled can be resent.");
   const token = newToken();
-  await db.from("vendor_invites").update({ token_hash: hashToken(token), expires_at: new Date(now.getTime() + inviteRules(rules).expiry_days * 86_400_000).toISOString() }).eq("id", inviteId);
+  const { data: updated, error } = await db.from("vendor_invites")
+    .update({ token_hash: hashToken(token), expires_at: new Date(now.getTime() + inviteRules(rules).expiry_days * 86_400_000).toISOString() })
+    .eq("id", inviteId)
+    .eq("status", "sent")
+    .select("id")
+    .maybeSingle();
+  if (error || !updated) throw new InviteError("Couldn't replace the invite link. Refresh the page and try again.");
   const link = await inviteLink(token);
   const email = await sendInviteEmail(db, inv, actor.name, link);
   await audit(db, actor.id, actor.role, "invite.resent", inviteId, { email: `${email.status}: ${email.detail}` });

@@ -22,9 +22,11 @@ export function authBanner(params: { signed_out?: string; error?: string }, audi
   }
   switch (params.error) {
     case "link_expired":
-      return { tone: "warn", text: "That sign-in link has expired or was already used. Each link works once, for one hour — request a new one below." };
+      return { tone: "warn", text: "That sign-in link expired or was already used. Request a fresh link and open the newest email." };
+    case "link_browser":
+      return { tone: "warn", text: "This browser is missing the sign-in information for that link. Request a fresh link in this browser and open the newest email here." };
     case "link_invalid":
-      return { tone: "warn", text: "That sign-in link didn't work. Open it in the same browser you requested it from, or request a new one below." };
+      return { tone: "warn", text: "We couldn't complete sign-in with that link. Request a fresh link and open the newest email in the same browser." };
     case "demo_off":
       return { tone: "warn", text: "Demo accounts are switched off." };
     case "demo_missing":

@@ -137,6 +137,8 @@ const AUDIT_LABEL: Record<string, string> = {
   "auth.sign_in": "Signed in",
   "auth.demo_sign_in": "Signed in (demo)",
   "auth.sign_in_failed": "Sign-in failed",
+  "auth.magic_link_request_accepted": "Supplier sign-in request accepted by Auth",
+  "auth.magic_link_request_failed": "Supplier sign-in request failed",
   "auth.magic_link_refused_staff": "Supplier sign-in link refused (staff email)",
   "run.created": "Checks started",
   "run.started": "Checks started",

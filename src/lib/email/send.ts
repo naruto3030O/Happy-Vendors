@@ -45,11 +45,10 @@ export async function sendEmail(e: Email, opts: { fetchImpl?: typeof fetch; atte
         const body = (await res.json().catch(() => ({}))) as { id?: string };
         return { status: "sent", detail: body.id ? `resend ${body.id}` : "resend" };
       }
-      const text = await res.text().catch(() => "");
-      last = `HTTP ${res.status} ${text.slice(0, 200)}`;
+      last = `Resend HTTP ${res.status}`;
       if (res.status !== 429 && res.status < 500) break; // a real refusal (bad key, unverified domain…): don't retry
-    } catch (err) {
-      last = err instanceof Error ? err.message : String(err);
+    } catch {
+      last = "Could not reach Resend";
     }
     if (i < attempts) await new Promise((r) => setTimeout(r, (opts.baseDelayMs ?? 800) * 2 ** (i - 1)));
   }

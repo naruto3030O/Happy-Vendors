@@ -12,12 +12,13 @@ import { cn } from "@/lib/utils";
 
 const KEY = "hv-dev-mode";
 const EVT = "hv-dev-mode-change";
+let browserPreference = false;
 
 function read() {
   try {
     return localStorage.getItem(KEY) === "1";
   } catch {
-    return false;
+    return browserPreference;
   }
 }
 function subscribe(cb: () => void) {
@@ -29,6 +30,7 @@ function subscribe(cb: () => void) {
   };
 }
 function write(on: boolean) {
+  browserPreference = on;
   try {
     localStorage.setItem(KEY, on ? "1" : "0");
   } catch {

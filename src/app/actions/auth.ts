@@ -34,7 +34,7 @@ function homeFor(role: Role, next: string | null) {
 
 export type MagicLinkState =
   | { status: "idle" }
-  | { status: "sent"; email: string; sentAt: number }
+  | { status: "requested"; email: string }
   | { status: "error"; kind: "invalid" | "rate_limited" | "failed"; message: string; email?: string };
 
 const magicSchema = z.object({ email: z.email("Enter a valid email address."), next: z.string().optional() });
@@ -52,8 +52,8 @@ export async function sendMagicLink(_prev: MagicLinkState, formData: FormData): 
 
   const { data: existing } = await createAdminClient().from("profiles").select("role").eq("email", email).maybeSingle();
   if (existing && existing.role !== "vendor") {
-    await audit("auth.magic_link_refused_staff", { email });
-    return { status: "sent", email, sentAt: Date.now() };
+    await audit("auth.magic_link_refused_staff", {});
+    return { status: "requested", email };
   }
 
   const callback = new URL("/auth/callback", await linkBase());
@@ -62,12 +62,14 @@ export async function sendMagicLink(_prev: MagicLinkState, formData: FormData): 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: callback.toString(), shouldCreateUser: true } });
   if (error) {
+    await audit("auth.magic_link_request_failed", { status: error.status, code: error.code });
     if (error.status === 429 || /rate limit/i.test(error.message)) {
-      return { status: "error", kind: "rate_limited", email, message: "Too many sign-in emails were requested for this address. Please wait a minute, then try again." };
+      return { status: "error", kind: "rate_limited", email, message: "The sign-in email service is limiting requests. Try again later." };
     }
     return { status: "error", kind: "failed", email, message: "We couldn't send the link just now. Please try again in a moment." };
   }
-  return { status: "sent", email, sentAt: Date.now() };
+  await audit("auth.magic_link_request_accepted", {});
+  return { status: "requested", email };
 }
 
 // ───────────────────────────────────────────────────────────── staff: email + password
@@ -115,7 +117,7 @@ export async function signInStaff(_prev: StaffState, formData: FormData): Promis
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: parsed.data.password });
   if (error || !data.user) {
-    if (error?.status === 429) return { error: "Too many sign-in attempts from here. Please wait a minute and try again.", kind: "rate_limited" };
+    if (error?.status === 429) return { error: "The sign-in service is limiting requests. Try again later.", kind: "rate_limited" };
     await audit("auth.sign_in_failed", { email });
     // Same message for an unknown email and a wrong password (no account enumeration).
     return isLockedOut(await failuresSinceLastSuccess(email))

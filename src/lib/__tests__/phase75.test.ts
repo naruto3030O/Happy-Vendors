@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_CHECKLIST, DEFAULT_RULES } from "@/lib/config/defaults";
-import { acceptVendorInvite, createVendorInvite, InviteError, lookupInvite, requesterStats, reviewInviteSpend } from "@/lib/invites/service";
+import { acceptVendorInvite, createVendorInvite, InviteError, lookupInvite, requesterStats, resendVendorInvite, reviewInviteSpend } from "@/lib/invites/service";
 import { assessMsme } from "@/lib/pipeline/msme";
 import { daysUntil, scorePriority, type PriorityInput } from "@/lib/pipeline/priority";
 import type { Db, Rules } from "@/lib/pipeline/types";
@@ -197,6 +197,17 @@ describe("vendor invites", () => {
     }
     expect(rows("vendors")[0].invite_id).toBe(inv.id);
     await expect(acceptVendorInvite(db, OWNER, token, NOW)).rejects.toThrow(/already been used/);
+  });
+
+  it("replaces a vendor invite link even when email is skipped", async () => {
+    const invite = await createVendorInvite(db, requester, rules, input, NOW);
+    const oldToken = invite.link.split("/invite/")[1];
+    const refreshed = await resendVendorInvite(db, requester, invite.id, rules, NOW);
+    const freshToken = refreshed.link.split("/invite/")[1];
+
+    expect(refreshed.email.status).toBe("skipped");
+    expect(await lookupInvite(db, oldToken, NOW)).toBeNull();
+    expect((await lookupInvite(db, freshToken, NOW))?.status).toBe("valid");
   });
 
   it("dashboard stats per requester", () => {

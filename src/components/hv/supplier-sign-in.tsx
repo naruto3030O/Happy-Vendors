@@ -2,38 +2,27 @@
 
 import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { sendMagicLink, type MagicLinkState } from "@/app/actions/auth";
 import { DemoAccounts } from "./demo-accounts";
 import { btn, linkText, Note, TextButton } from "./ui";
 
-const RESEND_AFTER_S = 60; // Supabase allows one link per address per minute
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
 /**
  * The supplier sign-in card (inside the landing-page modal): email → one-time link.
- * States: enter email · sending · "Check your inbox" with resend countdown · errors · arrival banners
+ * States: enter email · sending · "Check your inbox" with resend · errors · arrival banners
  * (signed out for being idle, link expired, …).
  */
-export function SupplierSignIn({ next, banner }: { next?: string; banner?: { tone: "info" | "warn" | "error"; text: string } | null }) {
+export function SupplierSignIn({ next, banner, invite = false }: { next?: string; invite?: boolean; banner?: { tone: "info" | "warn" | "error"; text: string } | null }) {
   const [state, action, pending] = useActionState(sendMagicLink, { status: "idle" } as MagicLinkState);
   const [changing, setChanging] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
   const emailRef = useRef<HTMLInputElement>(null);
 
-  const sentAt = state.status === "sent" ? state.sentAt : null;
-  useEffect(() => {
-    if (!sentAt) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [sentAt]);
-  const wait = sentAt ? Math.min(RESEND_AFTER_S, Math.max(0, RESEND_AFTER_S - Math.floor((now - sentAt) / 1000))) : 0;
   const staffHref = next ? `/staff?next=${encodeURIComponent(next)}` : "/staff";
 
   const heading = (
     <div>
       <h2 className="text-[2.5rem] leading-tight font-semibold text-ink md:text-5xl">
-        Sign <span className="text-brand">in</span>
+        {invite ? <>Start <span className="text-brand">application</span></> : <>Sign <span className="text-brand">in</span></>}
       </h2>
       <p className="mt-1 text-lg font-medium text-ink md:text-2xl">Become a Happy Vendors supplier</p>
     </div>
@@ -43,12 +32,12 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
     <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 text-base text-soft">
       Not a vendor?
       <Link href={staffHref} className={`${linkText} inline-flex items-center gap-1.5 text-base`}>
-        Staff sign in <ArrowRight aria-hidden className="size-4" strokeWidth={1.5} />
+        Employee sign-in <ArrowRight aria-hidden className="size-4" strokeWidth={1.5} />
       </Link>
     </p>
   );
 
-  if (state.status === "sent" && !changing) {
+  if (state.status === "requested" && !changing) {
     return (
       <div>
         {heading}
@@ -58,7 +47,7 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
           </span>
           <span>
             <span className="block text-lg font-semibold text-ink md:text-xl">Check your inbox</span>
-            <span className="block text-base text-ink">We sent a sign-in link to</span>
+            <span className="block text-base text-ink">If this address can use vendor sign-in, look for a link at</span>
           </span>
         </div>
         <div className="mt-8 flex items-center justify-between gap-3 rounded-2xl border border-line bg-fill px-5 py-5">
@@ -73,7 +62,7 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
             Change<span className="sr-only"> email address</span>
           </TextButton>
         </div>
-        <p className="mt-3 text-base text-soft">The link works once and expires in 1 hour. Open it in this browser.</p>
+        <p className="mt-3 text-base text-soft">Open the newest sign-in email in the same browser and on the same site where you requested it. Each link works once.</p>
         <div className="mt-8 grid grid-cols-2 gap-4">
           <a href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noreferrer" className={btn("outline", "lg", "h-16 border-line text-lg font-semibold")}>Open Gmail</a>
           <a href="https://outlook.live.com/mail/0/" target="_blank" rel="noreferrer" className={btn("outline", "lg", "h-16 border-line text-lg font-semibold")}>Open Outlook</a>
@@ -81,8 +70,8 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
         <form action={action} className="mt-6">
           <input type="hidden" name="email" value={state.email} />
           {next && <input type="hidden" name="next" value={next} />}
-          <button type="submit" disabled={pending || wait > 0} className={btn(wait > 0 ? "soft" : "dark", "lg", `h-16 w-full text-lg ${wait > 0 ? "!bg-[#DCDCDC] !text-[#5E5E5E] !opacity-100 shadow-none" : ""}`)}>
-            {pending ? "Sending…" : wait > 0 ? `Resend in ${mmss(wait)}` : "Resend link"}
+          <button type="submit" disabled={pending} className={btn("dark", "lg", "h-16 w-full text-lg")}>
+            {pending ? "Sending…" : "Resend link"}
           </button>
         </form>
         <p className="mt-4 text-center text-base text-soft">Didn’t get the email? Check your spam folder</p>
@@ -114,7 +103,7 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
           autoComplete="email"
           required
           placeholder="name@yourcompany.com"
-          defaultValue={err?.email ?? (state.status === "sent" ? state.email : "")}
+          defaultValue={err?.email ?? (state.status === "requested" ? state.email : "")}
           aria-invalid={!!err}
           aria-describedby="ml-status"
           className="h-16 w-full rounded-2xl border border-[#BDBDBD] bg-white px-4 text-lg text-ink outline-none placeholder:text-[#ADADAD] focus:border-ink focus:ring-2 focus:ring-brand/30 aria-invalid:border-[#C62828]"

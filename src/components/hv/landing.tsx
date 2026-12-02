@@ -121,7 +121,7 @@ export function LandingHelp() {
     <section id="help" aria-labelledby="help-h" className="scroll-mt-28">
       <h2 id="help-h" className="text-2xl font-semibold text-ink md:text-[1.875rem]">Help</h2>
       <p className="mt-2 max-w-4xl text-base text-ink md:text-xl">
-        Stuck on a step? Reply to any email from us, or sign in and open <span className="font-medium">Help</span> — your application stays saved while you sort it out. Employees of our company use <Link href="/staff" className="font-medium text-link underline underline-offset-4">staff sign in</Link>.
+        Stuck on a step? Reply to any email from us, or sign in and open <span className="font-medium">Help</span> — your application stays saved while you sort it out. Employees of our company use <Link href="/staff" className="font-medium text-link underline underline-offset-4">Employee sign-in</Link>.
       </p>
     </section>
   );

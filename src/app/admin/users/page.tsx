@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Banner } from "@/components/auth/banners";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ResendInviteForm } from "@/components/hv/invite-result";
 import { Panel } from "@/components/dashboard/widgets";
 import {cancelStaffInviteAction, deactivateStaffAction, reactivateStaffAction, resendStaffInviteAction, setOutOfOfficeAction } from "../actions";
 import { InviteStaffForm } from "./invite-staff";
@@ -45,14 +45,6 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
       <PageTitle green="users" sub="Invite employees, change their role or availability, and see every supplier account.">Staff and</PageTitle>
       {str("error") && <Banner tone="error">{str("error")}</Banner>}
       {str("done") && <Banner tone="info">{str("done")}</Banner>}
-      {str("resent") && <Banner tone="info">A fresh invite link was sent; the old one no longer works.</Banner>}
-      {str("demo_link") && (
-        <div className="rounded-md hv-gradient p-2 text-sm">
-          <p>Demo mode — new invite link:</p>
-          <Input readOnly value={str("demo_link")} aria-label="New staff invite link" />
-        </div>
-      )}
-
       <Panel title="Invite staff" lead={`A one-time link valid for 48 hours, for a ${settings.session_policy.allowed_staff_email_domain ? `@${settings.session_policy.allowed_staff_email_domain} ` : ""}work email.`}>
         <InviteStaffForm domain={settings.session_policy.allowed_staff_email_domain} />
       </Panel>
@@ -74,7 +66,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
               {(invites ?? []).map((i) => {
                 const expired = new Date(i.expires_at).getTime() < now;
                 return (
-                  <tr key={i.id} className="border-t align-middle">
+                  <tr key={i.email} className="border-t align-middle">
                     <td className="py-3 pr-3">{i.full_name ?? "—"}<span className="block text-sm text-soft">{i.email}</span></td>
                     <td className="py-3 pr-3">{expired ? <span className="text-[#9A5B00]">Invite expired</span> : <>Invited<span className="block text-sm text-soft">until {ist(i.expires_at)}</span></>}</td>
                     <td className="py-2 pr-2 capitalize">{i.role}</td>
@@ -82,7 +74,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                     <td className="py-3 pr-3 text-right">—</td>
                     <td className="py-3">
                       <div className="flex gap-2">
-                        <form action={resendStaffInviteAction}><input type="hidden" name="id" value={i.id} /><Button size="sm" variant="outline" type="submit">Resend</Button></form>
+                        <ResendInviteForm id={i.id} audience="Staff" action={resendStaffInviteAction} />
                         <form action={cancelStaffInviteAction}><input type="hidden" name="id" value={i.id} /><Button size="sm" variant="ghost" type="submit">Cancel</Button></form>
                       </div>
                     </td>

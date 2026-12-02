@@ -4,13 +4,13 @@ import { getCurrentProfile } from "@/lib/auth/session";
 import { getAppSettings } from "@/lib/config/settings-cache";
 import { lookupInvite } from "@/lib/invites/service";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Banner } from "@/components/auth/banners";
+import { authBanner, Banner } from "@/components/auth/banners";
 import { SLOT_CARD, SlotIcon } from "@/components/hv/brand";
 import { AuthPage } from "@/components/hv/auth-page";
 import { DemoAccounts } from "@/components/hv/demo-accounts";
 import { SupplierSignIn } from "@/components/hv/supplier-sign-in";
 import { btn, PageTitle } from "@/components/hv/ui";
-import { acceptInviteAction } from "./actions";
+import { acceptInviteAction, signOutForInvite } from "./actions";
 
 export const metadata: Metadata = { title: "You're invited · Happy Vendors" };
 
@@ -28,6 +28,8 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
   const here = `/invite/${token}`;
   const error = typeof sp.error === "string" ? sp.error : null;
 
+  const banner = authBanner({ error: error ?? undefined }, "vendor", settings.session_policy.idle_timeout_minutes);
+
   return (
     <AuthPage logoHref="/" aside={<HeroArt src="/brand/robot-handoff.webp" width={899} height={1000} />}>
       <PageTitle green="invited" sub={invite ? <><span className="font-medium">{invite.requesterName}</span> invited <span className="font-medium">{invite.companyName}</span> to supply <span className="font-medium">{invite.category}</span>, needed by <span className="font-medium">{fmt(invite.neededBy)}</span>.</> : undefined}>
@@ -39,7 +41,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
           {invite.status === "used" ? "This invite has already been used. If that was you, sign in to continue your application." : invite.status === "cancelled" ? "This invite was cancelled." : "This invite has expired."} Ask {invite.requesterName} for a new one if you need it.
         </Banner>
       )}
-      {error && <Banner tone="error">{error}</Banner>}
+      {error && !banner && <Banner tone="error">{error}</Banner>}
       {invite && (
         <>
           <p className="text-base text-ink md:text-lg">Your application starts with your company name and contact email filled in. Keep these ready:</p>
@@ -57,15 +59,20 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
           {invite.status === "valid" && me?.role === "vendor" && (
             <form action={acceptInviteAction}>
               <input type="hidden" name="token" value={token} />
-              <button type="submit" className={btn("dark", "lg", "h-14 min-w-64 text-lg")}>Start my application</button>
+              <button type="submit" className={btn("dark", "lg", "h-14 min-w-64 text-lg")}>Start application</button>
             </form>
           )}
           {invite.status === "valid" && me && me.role !== "vendor" && (
-            <Banner tone="info">You&apos;re signed in as staff. Open this link in a private window, or sign out, to accept it as the supplier.</Banner>
+            <div className="grid gap-3">
+              <Banner tone="info">You&apos;re signed in as an employee. Open the invite in a private window to keep your employee session, or sign out here to continue as the supplier.</Banner>
+              <form action={signOutForInvite.bind(null, token)}>
+                <button type="submit" className={btn("outline", "lg")}>Sign out and continue</button>
+              </form>
+            </div>
           )}
           {invite.status === "valid" && !me && (
             <section aria-label="Sign in" className="rounded-[1.75rem] bg-lilac px-5 py-7 md:rounded-[2.25rem] md:px-10 md:py-10">
-              <SupplierSignIn next={here} />
+              <SupplierSignIn invite next={here} banner={banner} />
             </section>
           )}
         </>

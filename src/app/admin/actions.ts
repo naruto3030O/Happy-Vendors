@@ -1,5 +1,6 @@
 "use server";
 
+import type { EmailResult } from "@/lib/email/send";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { clearSettingsCache } from "@/lib/config/settings-cache";
@@ -144,7 +145,7 @@ export async function setOutOfOfficeAction(formData: FormData): Promise<void> {
   revalidatePath("/admin/users");
 }
 
-export type InviteStaffState = { ok?: boolean; error?: string; link?: string | null; email?: string };
+export type InviteStaffState = { ok?: boolean; error?: string; link?: string | null; email?: EmailResult };
 
 /** Admin → Users → "Invite staff" (no self-signup for staff). Demo mode shows the link on screen. */
 export async function inviteStaffAction(_prev: InviteStaffState, formData: FormData): Promise<InviteStaffState> {
@@ -154,22 +155,22 @@ export async function inviteStaffAction(_prev: InviteStaffState, formData: FormD
   try {
     const r = await inviteStaff(db, { id: me.id, name: me.fullName ?? "An administrator" }, { email: String(formData.get("email") ?? ""), role: String(formData.get("role") ?? ""), fullName: String(formData.get("full_name") ?? "") }, { allowedDomain: settings.session_policy.allowed_staff_email_domain });
     revalidatePath("/admin/users");
-    return { ok: true, link: settings.demo_mode ? r.link : null, email: r.email.status === "sent" ? "emailed" : `not emailed (${r.email.detail})` };
+    return { ok: true, link: settings.demo_mode ? r.link : null, email: r.email };
   } catch (e) {
-    return { error: e instanceof OnboardingError ? e.message : "Couldn't send the invite." };
+    return { error: e instanceof OnboardingError ? e.message : "Couldn't create the invite." };
   }
 }
 
-export async function resendStaffInviteAction(formData: FormData) {
+export async function resendStaffInviteAction(_prev: InviteStaffState, formData: FormData): Promise<InviteStaffState> {
   const me = await admin();
   const settings = await getAppSettings();
-  let link = "";
   try {
-    ({ link } = await resendStaffInvite(createAdminClient(), { id: me.id, name: me.fullName ?? "An administrator" }, String(formData.get("id")), { allowedDomain: settings.session_policy.allowed_staff_email_domain }));
+    const result = await resendStaffInvite(createAdminClient(), { id: me.id, name: me.fullName ?? "An administrator" }, String(formData.get("id")), { allowedDomain: settings.session_policy.allowed_staff_email_domain });
+    revalidatePath("/admin/users");
+    return { ok: true, email: result.email, link: settings.demo_mode ? result.link : null };
   } catch (e) {
-    redirect(`/admin/users?error=${encodeURIComponent(e instanceof Error ? e.message : "Couldn't resend.")}`);
+    return { error: e instanceof OnboardingError ? e.message : "Couldn't resend the invite." };
   }
-  redirect(settings.demo_mode ? `/admin/users?demo_link=${encodeURIComponent(link)}` : "/admin/users?resent=1");
 }
 
 export async function cancelStaffInviteAction(formData: FormData) {

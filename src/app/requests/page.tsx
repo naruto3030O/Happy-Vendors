@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { CircleAlert, CircleCheck, CircleDashed, CircleX, Clock, Send } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, CircleX, Clock } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { istToday } from "@/lib/time";
 import { DEFAULT_RULES } from "@/lib/config/defaults";
@@ -12,6 +12,7 @@ import { Banner } from "@/components/auth/banners";
 import { H2, PageTitle, Section } from "@/components/hv/ui";
 import { cn } from "@/lib/utils";
 import { cancelInviteAction, resendInviteAction } from "./actions";
+import { ResendInviteForm } from "@/components/hv/invite-result";
 import { InviteForm } from "./invite-form";
 
 export const metadata: Metadata = { title: "My vendor requests · Happy Vendors" };
@@ -21,7 +22,7 @@ type Tone = "muted" | "progress" | "action" | "ok" | "bad";
 
 function progress(r: Row, now: number): { text: string; tone: Tone } {
   if (r.status === "cancelled") return { text: "Cancelled", tone: "muted" };
-  if (r.status === "sent") return new Date(r.expires_at).getTime() < now ? { text: "Link expired — resend it", tone: "action" } : { text: "Invite sent — waiting for the vendor", tone: "progress" };
+  if (r.status === "sent") return new Date(r.expires_at).getTime() < now ? { text: "Link expired — resend it", tone: "action" } : { text: "Invite created — waiting for the vendor", tone: "progress" };
   const v: Record<string, { text: string; tone: Tone }> = {
     draft: { text: "Vendor is filling in the application", tone: "progress" },
     processing: { text: "Automated checks running", tone: "progress" },
@@ -80,15 +81,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         My vendor
       </PageTitle>
       {str("error") && <Banner tone="error">{str("error")}</Banner>}
-      {str("resent") && <Banner tone="info">A fresh invite link was sent; the old one no longer works.</Banner>}
-      {str("demo_link") && (
-        <div className="hv-gradient grid gap-2 rounded-2xl p-5">
-          <p className="text-base text-[#3F3F3F]"><span className="font-medium">Demo</span> – the new invite link:</p>
-          <input readOnly value={str("demo_link")} aria-label="New vendor invite link" className="h-12 rounded-xl bg-white px-4" />
-        </div>
-      )}
-
-      <Section title="Invite a vendor" id="invite" lead="Tell us who you need, by when and why. The vendor gets a one-time link to apply.">
+      <Section title="Invite a vendor" id="invite" lead="Invite a supplier you already know. Enter their contact details and why your team needs them.">
         <InviteForm urgentWithinDays={inv.urgent_within_days} spendThreshold={inv.spend_confirm_above_inr} today={today} />
       </Section>
 
@@ -109,7 +102,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
             </div>
           <ul className="grid gap-3">
             {list.map((r) => (
-              <li key={r.id} className="grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac py-4 pr-6 pl-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_9rem]">
+              <li key={r.id} id={`invite-${r.id}`} className="scroll-mt-28 grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac py-4 pr-6 pl-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_9rem]">
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-ink">{r.company_name}</p>
                   <p className="text-sm break-all text-soft">{r.contact_email}</p>
@@ -122,7 +115,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
                   </p>
                   <p className="text-sm text-soft">
                     Supplies {r.category}
-                    {r.spend_status === "unverified" && <span className="text-[#9A5B00]"> · spend awaiting admin</span>}
+                    {r.spend_status === "unverified" && <span className="text-[#9A5B00]"> · Spend needs Admin confirmation</span>}
                     {r.spend_status === "confirmed" && <span className="text-link"> · spend confirmed</span>}
                   </p>
                 </div>
@@ -132,12 +125,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
                 <div className="flex gap-5 md:justify-end">
                   {r.status === "sent" && (
                     <>
-                      <form action={resendInviteAction}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <button type="submit" className="inline-flex items-center gap-1.5 font-medium text-link underline underline-offset-4">
-                          <Send aria-hidden className="size-4" /> Resend<span className="sr-only"> invite to {r.company_name}</span>
-                        </button>
-                      </form>
+                      <ResendInviteForm id={r.id} audience="Vendor" action={resendInviteAction} />
                       <form action={cancelInviteAction}>
                         <input type="hidden" name="id" value={r.id} />
                         <button type="submit" className="text-soft underline underline-offset-4 hover:text-ink">Cancel<span className="sr-only"> invite to {r.company_name}</span></button>

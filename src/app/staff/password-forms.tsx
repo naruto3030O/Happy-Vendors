@@ -5,15 +5,9 @@ import { Check, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/vendor/fields";
 import { Input } from "@/components/ui/input";
+import { passwordChecks } from "@/lib/staff/password";
 import { Label } from "@/components/ui/label";
 import { acceptInviteAction, forgotPasswordAction, resetPasswordAction, type ForgotState, type PasswordState } from "./actions";
-
-const RULES: [string, (p: string) => boolean][] = [
-  ["12 or more characters", (p) => p.length >= 12],
-  ["a lowercase and an uppercase letter", (p) => /[a-z]/.test(p) && /[A-Z]/.test(p)],
-  ["a number", (p) => /\d/.test(p)],
-  ["a symbol", (p) => /[^A-Za-z0-9]/.test(p)],
-];
 
 /** New password + confirm, with the strength rules ticking as you type (enforced again on the server). */
 function PasswordFields({ email }: { email: string }) {
@@ -26,13 +20,12 @@ function PasswordFields({ email }: { email: string }) {
         <Label htmlFor="password">New password</Label>
         <Input id="password" name="password" type={show ? "text" : "password"} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required aria-describedby="pw-rules" />
         <ul id="pw-rules" className="mt-1 grid gap-1 text-sm md:text-base">
-          {RULES.map(([label, ok]) => (
-            <li key={label} className={`flex items-center gap-2 ${ok(pw) ? "text-link" : "text-soft"}`}>
-              {ok(pw) ? <Check aria-hidden className="size-4" strokeWidth={2.5} /> : <Circle aria-hidden className="size-4" strokeWidth={1.5} />} {label}
-              <span className="sr-only">{ok(pw) ? " — done" : " — not yet"}</span>
+          {passwordChecks(pw, email).map(({ label, passed }) => (
+            <li key={label} className={`flex items-center gap-2 ${(pw && passed) ? "text-link" : "text-soft"}`}>
+              {(pw && passed) ? <Check aria-hidden className="size-4" strokeWidth={2.5} /> : <Circle aria-hidden className="size-4" strokeWidth={1.5} />} {label}
+              <span className="sr-only">{(pw && passed) ? " — done" : " — not yet"}</span>
             </li>
           ))}
-          <li className="flex items-center gap-2 text-soft"><Circle aria-hidden className="size-4" strokeWidth={1.5} /> not your email name or a common password</li>
         </ul>
       </div>
       <div className="grid gap-2.5">

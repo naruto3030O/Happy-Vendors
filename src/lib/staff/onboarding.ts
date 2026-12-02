@@ -15,7 +15,10 @@ import { sendEmail, type EmailResult } from "@/lib/email/send";
 import { linkBase } from "@/lib/site-url";
 import type { Db } from "@/lib/pipeline/types";
 import { redistributeFrom } from "@/lib/review/assign";
+import { passwordProblems } from "./password";
 import { hashToken, newToken } from "@/lib/invites/service";
+
+export { passwordProblems } from "./password";
 
 export const INVITE_TTL_MS = 48 * 3_600_000;
 export const RESET_TTL_MS = 3_600_000;
@@ -72,20 +75,6 @@ export function supabaseAuthAdmin(db: SupabaseClient): AuthAdmin {
       return m;
     },
   };
-}
-
-/** Plain-language password rules; empty = strong enough. */
-export function passwordProblems(pw: string, email: string): string[] {
-  const out: string[] = [];
-  if (pw.length < 12) out.push("at least 12 characters");
-  if (!/[a-z]/.test(pw)) out.push("a lowercase letter");
-  if (!/[A-Z]/.test(pw)) out.push("an uppercase letter");
-  if (!/\d/.test(pw)) out.push("a number");
-  if (!/[^A-Za-z0-9]/.test(pw)) out.push("a symbol");
-  const local = email.split("@")[0]?.toLowerCase() ?? "";
-  if (local.length >= 3 && pw.toLowerCase().includes(local)) out.push("not your email name");
-  if (/^(password|happyvendors|qwerty|letmein|welcome)/i.test(pw)) out.push("not a common password");
-  return out;
 }
 
 async function audit(db: Db, actorId: string | null, action: string, entityId: string | null, after: unknown, before: unknown = null) {
@@ -162,7 +151,7 @@ export async function acceptStaffInvite(db: Db, auth: AuthAdmin, token: string, 
   const t = await lookupToken(db, "staff_invite", token, now);
   if (!t || t.status !== "valid") tokenError(t, "invite");
   const problems = passwordProblems(input.password, t.email);
-  if (problems.length) throw new OnboardingError(`Your password needs ${problems.join(", ")}.`, "password");
+  if (problems.length) throw new OnboardingError(`Check your password against these requirements: ${problems.join(", ")}.`, "password");
   const fullName = input.fullName.trim() || t.fullName || t.email.split("@")[0];
   const { id } = await auth.createUser({ email: t.email, password: input.password, role: t.role!, fullName });
   await db.from("profiles").upsert({ id, email: t.email, role: t.role, full_name: fullName, status: "active" }, { onConflict: "id" });
@@ -189,7 +178,7 @@ export async function resetPassword(db: Db, auth: AuthAdmin, token: string, pass
   const t = await lookupToken(db, "password_reset", token, now);
   if (!t || t.status !== "valid") tokenError(t, "reset");
   const problems = passwordProblems(password, t.email);
-  if (problems.length) throw new OnboardingError(`Your password needs ${problems.join(", ")}.`, "password");
+  if (problems.length) throw new OnboardingError(`Check your password against these requirements: ${problems.join(", ")}.`, "password");
   const { data: p } = await db.from("profiles").select("id, status").eq("email", t.email).maybeSingle();
   if (!p || p.status !== "active") throw new OnboardingError("This account can't sign in.");
   await auth.setPassword(p.id, password);

@@ -38,7 +38,7 @@ export function SiteFooter({ staffHref = "/staff", helpHref = "/vendor/help" }: 
         <span aria-hidden>·</span>
         <Link href={helpHref} className="hover:text-ink hover:underline">Help</Link>
         <span aria-hidden>·</span>
-        <Link href={staffHref} className="hover:text-ink hover:underline">Staff sign in</Link>
+        <Link href={staffHref} className="hover:text-ink hover:underline">Employee sign-in</Link>
       </nav>
       </footer>
     </>

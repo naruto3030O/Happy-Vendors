@@ -5,15 +5,49 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { diffJson, type Change } from "@/lib/config/versions";
 import { CHECK_LABEL, SEVERITY_LABEL, slotLabel } from "@/lib/labels";
-import { DevOnly } from "@/components/hv/dev-mode";
+import { DevOnly, useDevMode } from "@/components/hv/dev-mode";
 
 /** "severity.BANK_NAME_FAIL" → "What fails do › Bank account isn’t in the company’s name" (plain words; the path itself in Dev Mode). */
 const SECTION: Record<string, string> = { severity: "When a check fails", name_match: "Name matching", quality: "Photo quality", ai: "AI confidence", required_documents: "Required documents", required_fields: "Required details", pending: "Pending applications", priority_weights: "Priority score", invites: "Vendor invites", session_policy: "Security", sla_hours: "Review deadlines", autonomy_level: "Autonomy", demo_mode: "Demo mode" };
-const words = (seg: string) => CHECK_LABEL[seg] ?? SECTION[seg] ?? (/^[a-z_]+$/.test(seg) && seg.includes("_") ? slotLabel(seg) : seg.replace(/_/g, " "));
+const SETTINGS_LABELS: Record<string, string> = {
+  idle_timeout_minutes: "Idle timeout",
+  require_relogin_every_session: "Require sign-in each browser session",
+  step_up_before_decision: "Confirm identity before a review decision",
+  allowed_staff_email_domain: "Allowed employee email domain",
+  tier1: "Strategic suppliers",
+  high: "High priority",
+  standard: "Standard priority",
+};
+const words = (key: string) => CHECK_LABEL[key] ?? SECTION[key] ?? SETTINGS_LABELS[key] ?? slotLabel(key);
 const pathWords = (path: string) => path.split(".").map(words).join(" › ");
-const value = (v: unknown) => (typeof v === "string" && SEVERITY_LABEL[v] ? SEVERITY_LABEL[v] : v);
 
-const show = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v));
+function show(value: unknown, path: string): string {
+  if (value == null) return path === "session_policy.allowed_staff_email_domain" ? "Any domain" : "—";
+  if (typeof value === "boolean") return value ? "On" : "Off";
+  if (typeof value === "number" && path.startsWith("sla_hours.")) return `${value} hours`;
+  if (typeof value === "number" && path === "session_policy.idle_timeout_minutes") return `${value} minutes`;
+  if (Array.isArray(value)) return value.length ? value.map((item) => show(item, path)).join(", ") : "None";
+  if (typeof value === "object") return Object.entries(value).map(([key, item]) => `${words(key)} ${show(item, path ? `${path}.${key}` : key)}`).join(", ");
+  if (value === "assist") return "Review every case";
+  if (value === "auto_clean") return "Automatically approve clean cases";
+  return typeof value === "string" ? SEVERITY_LABEL[value] ?? (/^[a-z]+(?:_[a-z0-9]+)+$/.test(value) ? words(value) : value) : String(value);
+}
+
+function Baseline({ data }: { data: unknown }) {
+  const { on } = useDevMode();
+  if (on) return <pre className="max-h-64 overflow-auto text-xs">{JSON.stringify(data, null, 2)}</pre>;
+  const fields = data && typeof data === "object" ? Object.entries(data) : [];
+  return (
+    <dl className="grid gap-2 text-base">
+      {fields.map(([key, item]) => (
+        <div key={key}>
+          <dt className="font-medium">{words(key)}</dt>
+          <dd>{show(item, key)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function ChangeList({ changes }: { changes: Change[] }) {
   if (!changes.length) return <p className="text-base text-soft">No changes.</p>;
@@ -21,7 +55,7 @@ export function ChangeList({ changes }: { changes: Change[] }) {
     <ul className="grid gap-2 text-base">
       {changes.map((c) => (
         <li key={c.path} className="break-words">
-          <span className="font-medium">{pathWords(c.path)}</span>: <del className="text-[#C62828]">{show(value(c.before))}</del> → <ins className="text-link no-underline">{show(value(c.after))}</ins>
+          <span className="font-medium">{pathWords(c.path)}</span>: <del className="text-[#C62828]">{show(c.before, c.path)}</del> → <ins className="text-link no-underline">{show(c.after, c.path)}</ins>
           <DevOnly><span className="block text-sm text-soft">{c.path}</span></DevOnly>
         </li>
       ))}
@@ -132,7 +166,7 @@ export function VersionHistory({ versions, restore }: { versions: VersionEntry[]
             </div>
             {open === v.version && (
               <div className="mt-2">
-                {i < versions.length - 1 ? <ChangeList changes={diffJson(versions[i + 1].data, v.data)} /> : <pre className="max-h-64 overflow-auto text-xs">{JSON.stringify(v.data, null, 2)}</pre>}
+                {i < versions.length - 1 ? <ChangeList changes={diffJson(versions[i + 1].data, v.data)} /> : <Baseline data={v.data} />}
               </div>
             )}
           </li>

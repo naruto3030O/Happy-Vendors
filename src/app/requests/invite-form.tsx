@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { useActionState, useState } from "react";
 import { DemoBox } from "@/components/hv/dev-mode";
+import { InviteEmailStatus, InviteLinkFallback } from "@/components/hv/invite-result";
 import { btn, Note } from "@/components/hv/ui";
 import { ErrorText, Field, inputClass, TextInput, WarnText } from "@/components/vendor/fields";
 import { cn } from "@/lib/utils";
@@ -17,8 +18,12 @@ const inr = (n: number) => (n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)} crore` : n >
 
 /** "Invite a vendor": urgent need-by needs a reason; big spend waits for an admin to confirm. */
 export function InviteForm({ urgentWithinDays, spendThreshold, today }: { urgentWithinDays: number; spendThreshold: number; today: string }) {
-  const [state, action, pending] = useActionState(createInviteAction, {} as InviteFormState);
   const [v, setV] = useState<Values>(EMPTY);
+  const [state, action, pending] = useActionState(async (previous: InviteFormState, formData: FormData) => {
+    const result = await createInviteAction(previous, formData);
+    if (result.ok) setV(EMPTY);
+    return result;
+  }, {});
   const set = (k: keyof Values) => (val: string) => setV((p) => ({ ...p, [k]: val }));
   const days = v.needed_by ? Math.round((new Date(`${v.needed_by}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) / 86_400_000) : null;
   const urgent = days !== null && days < urgentWithinDays;
@@ -27,9 +32,29 @@ export function InviteForm({ urgentWithinDays, spendThreshold, today }: { urgent
   const issue = (f: string) => (state.field === f && state.error ? { error: state.error } : undefined);
   const addDays = (n: number) => new Date(new Date(`${today}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
+  const [dismissed, setDismissed] = useState<InviteFormState | null>(null);
+
+  if (state.ok && state !== dismissed) {
+    return (
+      <div className="grid gap-4">
+        <Note tone="ok" role="status" icon={<Check />}>
+          Invite created for {state.company}.
+          {state.urgent && " Marked urgent."}
+          {state.spendStatus === "unverified" && " Spend needs Admin confirmation."}
+        </Note>
+        <InviteEmailStatus email={state.email} />
+        <div className="flex flex-wrap gap-3">
+          <a href={`#invite-${state.id}`} className={btn("outline", "md")}>View invite</a>
+          <button type="button" className={btn("dark", "md")} onClick={() => setDismissed(state)}>New request</button>
+        </div>
+        <InviteLinkFallback link={state.link} audience="Vendor" />
+      </div>
+    );
+  }
+
   return (
     <>
-      <DemoBox title="fill the invite with a test case (E16 urgent MSME · ₹80 L needs an admin)" className="mb-8">
+      <DemoBox title="fill the invite with a test case" className="mb-8">
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
@@ -45,7 +70,7 @@ export function InviteForm({ urgentWithinDays, spendThreshold, today }: { urgent
             className={btn("soft", "md")}
             onClick={() => setV({ company_name: "Bharat Logistics Private Limited", contact_email: "accounts@bharatlogistics.example", needed_by: addDays(20), category: "Logistics", spend: "8000000", reason: "Second transport partner for the southern region.", urgent_justification: "" })}
           >
-            Large spend, needs admin (₹80 lakh)
+            Spend needs Admin confirmation (₹80 lakh)
           </button>
         </div>
       </DemoBox>
@@ -96,20 +121,7 @@ export function InviteForm({ urgentWithinDays, spendThreshold, today }: { urgent
         <div className="flex flex-wrap items-center gap-5 md:col-span-2">
           <button type="submit" disabled={pending} className={btn("dark", "lg", "h-14 min-w-56 text-lg")}>{pending ? "Sending…" : "Send invite"}</button>
           {state.error && !state.field && <ErrorText>{state.error}</ErrorText>}
-          {state.ok && (
-            <Note tone="ok" role="status" icon={<Check />}>
-              Invite sent to {state.email}
-              {state.urgent ? " · marked urgent" : ""}
-              {state.spendStatus === "unverified" ? " · spend waiting for an admin to confirm" : ""}.
-            </Note>
-          )}
         </div>
-        {state.ok && state.link && (
-          <div className="hv-gradient grid gap-2 rounded-2xl p-5 md:col-span-2">
-            <p className="text-base text-[#3F3F3F]"><span className="font-medium">Demo</span> – the vendor&apos;s one-time link (email may not be set up). Open it in a private window:</p>
-            <input readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} aria-label="Vendor invite link" className={inputClass} />
-          </div>
-        )}
       </form>
     </>
   );

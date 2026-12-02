@@ -24,7 +24,7 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
   const toConfirm = (invites ?? []).filter((i) => i.spend_status === "unverified");
 
   const SPEND: Record<string, string> = { not_required: "No confirmation needed", unverified: "Waiting for you", confirmed: "Confirmed", rejected: "Not counted" };
-  const STATUS: Record<string, string> = { sent: "Sent — waiting for the vendor", accepted: "Accepted by the vendor", cancelled: "Cancelled" };
+  const STATUS: Record<string, string> = { sent: "Created — waiting for the vendor", accepted: "Accepted by the vendor", cancelled: "Cancelled" };
   const table = (list: typeof invites) => (
     <DataTable
       rows={list ?? []}
