@@ -5,7 +5,7 @@ import { DevOnly } from "@/components/hv/dev-mode";
 import { checkLabel, decisionLabel, fieldLabel, plainFinding, plainText, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
 import { LiveBadge } from "@/components/realtime-refresh";
-import { formatDuration } from "@/lib/dashboard/metrics";
+import { formatDuration, OUTCOME_LABEL } from "@/lib/dashboard/metrics";
 
 export type StageRow = {
   order: number;
@@ -83,6 +83,7 @@ const STAGE_HELP: Record<string, string> = {
   decision: "Rules in code turn the findings into approve / fix / human review.",
   notify: "Tell the vendor exactly what to fix — or that we are reviewing.",
 };
+const REC_PHRASE: Record<string, string> = { approve: "approval", reject: "rejection (a person must confirm)", review: "a reviewer’s decision", request_info: "asking the vendor to fix" };
 const TERMINAL = new Set(["passed", "warning", "failed", "skipped"]);
 
 function stageMs(s: StageRow, now: number): number | null {
@@ -290,14 +291,27 @@ export function LiveRunView(props: {
       )}
 
       {decisionOut?.recommendation && (
-        <div className="border-l-8 border-brand py-2 pl-5 text-base md:text-lg">
-          <p>
-            <strong>{decisionLabel(run.decision ?? decisionOut.runDecision)}</strong> · AI recommends: <strong>{recommendationLabel(decisionOut.recommendation)}</strong>
-            {decisionOut.assignedTo?.full_name ? ` · assigned to ${decisionOut.assignedTo.full_name}` : ""}
-            {decisionOut.dueAt ? ` · due ${new Date(decisionOut.dueAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST` : ""}
+        // Outcome → plain-language reason → next action, before the stage list.
+        <section aria-label="Outcome" className="grid gap-2 border-l-8 border-brand py-2 pl-5">
+          <p className="text-xl font-semibold text-ink md:text-2xl">
+            {OUTCOME_LABEL[(run.decision ?? decisionOut.runDecision) as keyof typeof OUTCOME_LABEL] ?? decisionLabel(run.decision ?? decisionOut.runDecision)}
+            <span className="font-normal text-ink/80"> · AI recommends {REC_PHRASE[decisionOut.recommendation] ?? recommendationLabel(decisionOut.recommendation).toLowerCase()}</span>
           </p>
-          {decisionOut.reasons?.length ? <p className="mt-1 text-soft">{plainText(decisionOut.reasons.join(" "))}</p> : null}
-        </div>
+          {decisionOut.reasons?.length ? <p className="text-base text-ink/85 md:text-lg">{plainText(decisionOut.reasons.join(" "))}</p> : null}
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-soft">
+            {(run.decision ?? decisionOut.runDecision) === "needs_review" ? (
+              <>
+                <a href={`/reviewer/cases/${runId}`} className="font-medium text-link underline underline-offset-4">Open the case to decide</a>
+                {decisionOut.assignedTo?.full_name ? <span>Assigned to {decisionOut.assignedTo.full_name}</span> : null}
+                {decisionOut.dueAt ? <span>Due {new Date(decisionOut.dueAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST</span> : null}
+              </>
+            ) : (run.decision ?? decisionOut.runDecision) === "pending" ? (
+              <span>Next: the vendor fixes the listed items and resubmits; the checks then run again.</span>
+            ) : (
+              <span>Nothing more to do on this run.</span>
+            )}
+          </p>
+        </section>
       )}
 
       <p className="sr-only" aria-live="polite">
@@ -326,9 +340,9 @@ export function LiveRunView(props: {
                   <span className="text-sm text-soft">{meta.text}</span>
                   {ms !== null && <span className="text-sm text-soft tabular-nums">{formatDuration(ms)}</span>}
                   {stageFindings.length > 0 && <span className="text-sm">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
-                  {STAGE_HELP[s.key] && <span className="basis-full pl-11 text-base text-soft">{STAGE_HELP[s.key]}</span>}
+                  {STAGE_HELP[s.key] && <span className="basis-full pt-1.5 pl-11 text-base text-soft">{STAGE_HELP[s.key]}</span>}
                   {s.summary && (
-                    <span className="basis-full pl-11 text-base text-ink">
+                    <span className="basis-full pt-1 pl-11 text-base text-ink">
                       {plainText(plainSummary(s.summary))}
                       {plainText(plainSummary(s.summary)) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
                     </span>
