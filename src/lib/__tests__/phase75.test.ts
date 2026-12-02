@@ -202,6 +202,16 @@ describe("vendor invites", () => {
     await expect(acceptVendorInvite(db, OWNER, token, NOW)).rejects.toThrow(/already been used/);
   });
 
+  it("keeps a second invite from attaching to an existing invited draft", async () => {
+    const first = await createVendorInvite(db, requester, rules, input, NOW);
+    const second = await createVendorInvite(db, requester, rules, { ...input, company_name: "Another supplier" }, NOW);
+    await acceptVendorInvite(db, OWNER2, first.link.split("/invite/")[1], NOW);
+    const secondToken = second.link.split("/invite/")[1];
+    await expect(acceptVendorInvite(db, OWNER2, secondToken, NOW)).rejects.toThrow(/already has a draft/);
+    expect((await lookupInvite(db, secondToken, NOW))?.status).toBe("valid");
+    expect(rows("vendors")[0].invite_id).toBe(first.id);
+  });
+
   it("replaces a vendor invite link even when email is skipped", async () => {
     const invite = await createVendorInvite(db, requester, rules, input, NOW);
     const oldToken = invite.link.split("/invite/")[1];

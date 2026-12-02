@@ -210,6 +210,9 @@ export async function acceptVendorInvite(db: Db, ownerId: string, token: string,
   } catch (e) {
     throw new InviteError(e instanceof DraftError ? e.message : "Couldn't start the application.");
   }
+  if (draft.invite && draft.invite.id !== pub.id) {
+    throw new InviteError("This account already has a draft for another invitation. Open this invite with a separate vendor account.");
+  }
   const { data: inv } = await db.from("vendor_invites").select("id, company_name, contact_email, category, expected_annual_spend_inr, requested_by").eq("id", pub.id).single();
   const { data: sub } = await db.from("submissions").select("form_data").eq("id", draft.submissionId).single();
   const fd = { ...((sub?.form_data ?? {}) as Record<string, unknown>) };
