@@ -41,8 +41,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
   const now = nowMs();
 
   return (
-    <div className="grid gap-6">
-      <PageTitle green="users">Staff and</PageTitle>
+    <div className="grid gap-8">
+      <PageTitle green="users" sub="Invite employees, change their role or availability, and see every supplier account.">Staff and</PageTitle>
       {str("error") && <Banner tone="error">{str("error")}</Banner>}
       {str("done") && <Banner tone="info">{str("done")}</Banner>}
       {str("resent") && <Banner tone="info">A fresh invite link was sent; the old one no longer works.</Banner>}
@@ -53,11 +53,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         </div>
       )}
 
-      <Panel title="Invite staff">
+      <Panel title="Invite staff" lead={`A one-time link valid for 48 hours, for a ${settings.session_policy.allowed_staff_email_domain ? `@${settings.session_policy.allowed_staff_email_domain} ` : ""}work email.`}>
         <InviteStaffForm domain={settings.session_policy.allowed_staff_email_domain} />
       </Panel>
 
-      <Panel title={`Staff (${staff.length} accounts, ${invites?.length ?? 0} invited)`}>
+      <Panel title="Staff accounts" count={`${staff.length} ${staff.length === 1 ? "account" : "accounts"} · ${invites?.length ?? 0} invited`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-base">
             <thead className="text-left text-sm font-medium text-soft">
@@ -146,7 +146,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         <Insight className="mt-4">Deactivate ends every session at once, blocks sign-in and moves open cases to the least-loaded reviewer. The person&apos;s history stays in the audit log. The last admin can&apos;t be deactivated or demoted.</Insight>
       </Panel>
 
-      <Panel title={`Suppliers (${vendors.length})`}>
+      <Panel title="Supplier accounts" count={`${vendors.length} ${vendors.length === 1 ? "account" : "accounts"}`}>
         <p className="mb-3 text-base text-soft">Supplier accounts are created by email sign-in and are always suppliers.</p>
         <ul className="grid gap-2 text-base">
           {vendors.map((v) => (

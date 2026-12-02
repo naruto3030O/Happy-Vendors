@@ -34,12 +34,9 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
 
   return (
     <div className="grid gap-10">
-      <div className="flex flex-wrap items-end gap-4">
-        <PageTitle green="log" sub="Every action in the system, newest first. Nobody — admins included — can edit or delete an entry. Times in IST.">
-          Audit
-        </PageTitle>
-        <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="ml-auto text-base font-medium text-link underline underline-offset-4">Export CSV (these filters)</a>
-      </div>
+      <PageTitle green="log" sub="Every action in the system, newest first. Nobody — admins included — can edit or delete an entry. Times in IST.">
+        Audit
+      </PageTitle>
       <form className="flex flex-wrap items-end gap-3 border-b border-dotted border-[#9A9A9A] pb-6" method="get">
         <label className="grid gap-1.5">
           <span className="text-sm text-soft">Action</span>
@@ -85,8 +82,13 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         </label>
         <Button type="submit" className="h-11">Filter</Button>
         <Link href="/admin/audit" className="pb-2.5 text-base font-medium text-link underline underline-offset-4">Clear</Link>
+        {/* The result count and the export sit with the filters they apply to. */}
+        <span className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1 pb-2.5 text-base">
+          <span className="text-soft">{rows.length === 300 ? "300+ entries" : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`}</span>
+          <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="font-medium text-link underline underline-offset-4">Export CSV (these filters)</a>
+        </span>
       </form>
-      <Panel title={`Entries (${rows.length}${rows.length === 300 ? "+, newest first" : ""})`}>
+      <Panel title="Entries" count={rows.length === 300 ? "latest 300, newest first" : "newest first"}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-base">
             <thead className="text-left text-sm font-medium text-soft">

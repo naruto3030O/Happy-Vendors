@@ -65,11 +65,11 @@ export default async function AdminInvitesPage({ searchParams }: PageProps<"/adm
       </PageTitle>
       {typeof sp.error === "string" && <Banner tone="error">{sp.error}</Banner>}
       {toConfirm.length ? (
-        <Panel title={`Spend waiting for your confirmation (${toConfirm.length})`}>{table(toConfirm)}</Panel>
+        <Panel title="Spend waiting for your confirmation" count={`${toConfirm.length} to confirm`}>{table(toConfirm)}</Panel>
       ) : (
         <p className="flex flex-wrap items-baseline gap-x-4 border-t border-dotted border-[#9A9A9A] pt-6"><span className="text-xl font-semibold text-ink">Spend waiting for your confirmation</span><span className="text-base text-ink/80">Nothing to confirm.</span></p>
       )}
-      <Panel title={`All invites (${invites?.length ?? 0})`}>{table(invites)}</Panel>
+      <Panel title="All invites" count={`${invites?.length ?? 0} ${invites?.length === 1 ? "invite" : "invites"}`}>{table(invites)}</Panel>
     </div>
   );
 }
