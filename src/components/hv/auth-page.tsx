@@ -15,15 +15,15 @@ export async function AuthPage({ children, aside, logoHref = "/staff" }: { child
     <DevModeProvider available={settings.demo_mode}>
       <div className="flex min-h-full flex-col bg-white text-ink">
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
-          <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center px-4 md:px-[72px]">
+          <div className="mx-auto flex h-16 w-full max-w-[111rem] items-center px-4 md:px-[4.5rem]">
             <Logo href={logoHref} />
           </div>
-          <div className="mx-auto max-w-[1776px] px-4 md:px-[72px]">
+          <div className="mx-auto max-w-[111rem] px-4 md:px-[4.5rem]">
             <HeaderRule />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1776px] flex-1 px-4 py-10 md:px-[72px] md:py-14">
-          {aside ? <HeroLayout art={aside}>{children}</HeroLayout> : <div className="grid w-full max-w-[760px] content-start gap-8 lg:pl-12">{children}</div>}
+        <main className="mx-auto w-full max-w-[111rem] flex-1 px-4 py-10 md:px-[4.5rem] md:py-14">
+          {aside ? <HeroLayout art={aside}>{children}</HeroLayout> : <div className="grid w-full max-w-[47.5rem] content-start gap-8 lg:pl-12">{children}</div>}
         </main>
         <SiteFooter helpHref="/#help" />
       </div>

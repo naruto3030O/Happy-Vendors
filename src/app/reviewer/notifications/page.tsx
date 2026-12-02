@@ -33,7 +33,7 @@ export default async function NotificationsPage() {
   const unread = current.filter((n) => !n.read_at).length;
 
   return (
-    <div className="grid max-w-[1100px] gap-12">
+    <div className="grid max-w-[68.75rem] gap-12">
       <div className="flex flex-wrap items-end gap-4">
         <PageTitle green="notifications" sub={`${unread ? `${unread} unread` : "All read"} · every email we send you also appears here.`}>
           Your

@@ -815,6 +815,11 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - Demo: "New application" appears whenever no draft is in progress, also beside a pending application, which stays fixable (`getFixView` finds the latest pending one). Second empty demo supplier: Neha Vendor (`SEED_VENDOR2_EMAIL`, default `vendor2@vendorgate.test`).
     - Phones (< 640 px): the footer is in normal flow and the Dev Mode switch is a small chip with room reserved under the page. Phone navs swipe without a scrollbar (`no-scrollbar`).
     - `npm run seed` only adds missing settings and never overwrites existing ones; `demo:reset` still resets them.
+80. **Laptop scale (2026-12-02).**
+    - Every size is in rem: arbitrary Tailwind values, DataTable widths and the bottom-bar variable. Only 1–2 px hairlines stay in px, and email HTML stays in px.
+    - From 1280 to 1919 px wide the root font size is `clamp(12px, 0.8333vw, 16px)`: 12 px up to 1440 px (the design's 75 % zoom look), 16 px at 1920 px and above. Below 1280 px it is the browser default. Breakpoints are unaffected.
+    - The floating Demo accounts card hides while a modal is open (`html[data-modal="open"]`). The sign-in popup and `/staff` have a small inline "Demo accounts" dropdown instead.
+    - The footer is one line, 3.5 rem tall with 14 px text; the Dev Mode pill is 2 rem tall and centred in it. The case view's sticky panel is `100dvh − 10rem`, so its pinned Approve never sits under the footer.
 
 ---
 
@@ -1143,3 +1148,15 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - Greeting: "Welcome!" when no name is known, else the account or contact name.
 - Found while doing this: `npm run seed` had reset demo mode to off on the live project. It was turned back on, and the seed now keeps existing settings.
 - 266 tests and 57 RLS checks pass; `next build` passes.
+
+**Laptop scale (2026-12-02)** (Assumption 80):
+- All sizes in rem, and the root scales to 12 px on 1280–1440 px laptops (75 % zoom look), reaching 16 px at 1920 px; 2K and phones are unchanged.
+- The demo card no longer covers the sign-in popup; inline "Demo accounts" dropdowns in the popup and on `/staff`.
+- Minimal one-line footer with the pill centred.
+- Measured in headless Chrome at 1280×720, 1366×768, 1536×864, 1920×1080 and 2560×1440 on the landing page, sign-in popup, staff sign-in, vendor home, dashboard, review queue, audit and case view:
+  - no sideways scrolling anywhere
+  - hero heading on two lines
+  - sign-in popup fully visible with its button uncovered
+  - footer 42–56 px with 14 px text, and the pill exactly centred in it
+  - the case view's checklist and Approve visible above the footer once the panel sticks (this also fixed Approve sitting under the footer)
+- 266 tests pass; `next build` passes.

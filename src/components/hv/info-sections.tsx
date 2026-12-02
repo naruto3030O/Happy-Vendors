@@ -9,7 +9,7 @@ const READY = ["gst_certificate", "pan_card", "cancelled_cheque", "incorporation
 export function KeepTheseReady({ id, headingLevel: H = "h2" }: { id?: string; headingLevel?: "h2" | "h3" }) {
   return (
     <section id={id} aria-labelledby={id ? `${id}-h` : undefined} className="scroll-mt-28">
-      <H id={id ? `${id}-h` : undefined} className="text-2xl font-semibold text-ink md:text-[30px]">Keep these ready</H>
+      <H id={id ? `${id}-h` : undefined} className="text-2xl font-semibold text-ink md:text-[1.875rem]">Keep these ready</H>
       <p className="mt-2 text-base text-ink md:text-xl">Have these basic legal documents handy before starting</p>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {READY.map((slot) => (
@@ -36,12 +36,12 @@ const STEPS = [
 export function HowItWorks({ id, headingLevel: H = "h2" }: { id?: string; headingLevel?: "h2" | "h3" }) {
   return (
     <section id={id} aria-labelledby={id ? `${id}-h` : undefined} className="scroll-mt-28">
-      <H id={id ? `${id}-h` : undefined} className="text-2xl font-semibold text-ink md:text-[30px]">How it works</H>
+      <H id={id ? `${id}-h` : undefined} className="text-2xl font-semibold text-ink md:text-[1.875rem]">How it works</H>
       <p className="mt-2 text-base text-ink md:text-xl">Three simple steps to start receiving purchase orders</p>
       <ol className="mt-8 grid gap-8 md:grid-cols-3">
         {STEPS.map((s) => (
           <li key={s.n}>
-            <span aria-hidden className="block text-5xl font-semibold text-brand md:text-[60px]">{s.n}</span>
+            <span aria-hidden className="block text-5xl font-semibold text-brand md:text-[3.75rem]">{s.n}</span>
             <p className="mt-2 text-xl font-medium text-ink md:text-2xl">{s.title}</p>
             <p className="mt-1 text-base text-ink md:text-xl">{s.text}</p>
           </li>
@@ -63,7 +63,7 @@ const FAQS: { q: string; a: string }[] = [
 export function Faqs({ id, headingLevel: H = "h2" }: { id?: string; headingLevel?: "h2" | "h3" }) {
   return (
     <section id={id} aria-labelledby={id ? `${id}-h` : undefined} className="scroll-mt-28">
-      <H id={id ? `${id}-h` : undefined} className="text-2xl font-semibold text-ink md:text-[30px]">FAQs</H>
+      <H id={id ? `${id}-h` : undefined} className="text-2xl font-semibold text-ink md:text-[1.875rem]">FAQs</H>
       <div className="mt-6 divide-y divide-dashed divide-[#BDBDBD] border-y border-dashed border-[#BDBDBD]">
         {FAQS.map((f) => (
           <details key={f.q} className="group py-5">

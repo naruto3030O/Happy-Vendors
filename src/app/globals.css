@@ -147,9 +147,26 @@
     scroll-padding-top: 5rem; /* the sticky header */
   }
 }
+
+/*
+ * Responsive scale. Every size is in rem, so the root font size scales the whole design.
+ * The design was drawn for a 2K monitor; on laptops (1280–1919 px wide) it scales down to what
+ * it looks like there at 75 % zoom: 12 px at ≤ 1440 px, growing smoothly to 16 px at 1920 px.
+ * ≥ 1920 px and below 1280 px (tablets, phones) keep the browser default (16 px), so phone
+ * text stays readable. Breakpoints are unaffected: media queries use the browser default, not this.
+ */
+@media (min-width: 1280px) and (max-width: 1919.98px) {
+  html {
+    font-size: clamp(12px, 0.8333vw, 16px);
+  }
+}
 /* The demo gradient (dev mode only): pink → green → blue → cyan. */
 .hv-gradient {
   background: linear-gradient(100deg, #f4c9ff 0%, #c1ffbc 33%, #bac3ff 75%, #9dfff4 100%);
+}
+/* The floating demo accounts card never covers a modal's buttons. */
+html[data-modal="open"] .hv-demo-float {
+  display: none;
 }
 .hv-progress {
   background: linear-gradient(90deg, #2d7500 0%, #5be407 100%);
@@ -172,6 +189,7 @@
 @layer base {
   .hv-staff .text-xs,
   .hv-staff .text-\[11px\],
+  .hv-staff .text-\[0\.6875rem\],
   .hv-staff .text-\[0\.8rem\] {
     font-size: 0.875rem;
     line-height: 1.3rem;

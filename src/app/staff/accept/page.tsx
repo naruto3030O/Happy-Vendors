@@ -26,7 +26,7 @@ export default async function AcceptStaffInvite({ searchParams }: PageProps<"/st
         </Banner>
       )}
       {t?.status === "valid" && (
-        <section aria-label="Create your password" className="rounded-[28px] bg-lilac px-5 py-7 md:rounded-[36px] md:px-10 md:py-10">
+        <section aria-label="Create your password" className="rounded-[1.75rem] bg-lilac px-5 py-7 md:rounded-[2.25rem] md:px-10 md:py-10">
           <AcceptInviteForm token={token} email={t.email} fullName={t.fullName} />
         </section>
       )}

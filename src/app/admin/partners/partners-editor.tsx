@@ -15,7 +15,7 @@ export function PartnersEditor({ current, nextVersion }: { current: Partner[]; n
   return (
     <div className="grid gap-4">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[45rem] text-sm">
           <thead className="text-left text-muted-foreground">
             <tr>
               <th className="py-1 pr-2 font-medium">Legal name</th>

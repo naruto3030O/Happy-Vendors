@@ -25,7 +25,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <div className="flex min-h-full flex-col bg-white text-ink">
         <LinkErrorFromHash />
         <LandingHero next={next} banner={banner} openSignIn={openSignIn} />
-        <main className="mx-auto grid w-full max-w-[1776px] gap-20 px-4 pb-10 md:px-[72px] lg:px-[120px]">
+        <main className="mx-auto grid w-full max-w-[111rem] gap-20 px-4 pb-10 md:px-[4.5rem] lg:px-[7.5rem]">
           <HowItWorks id="how" />
           <KeepTheseReady id="need" />
           <Faqs id="faqs" />

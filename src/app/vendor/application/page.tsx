@@ -92,7 +92,7 @@ export default async function ApplicationStatus({ searchParams }: { searchParams
         <ol className="grid gap-0">
           {steps.map((s, i) => (
             <li key={s.key} className="relative flex gap-5 pb-8 last:pb-0" aria-current={s.state === "current" || s.state === "action" ? "step" : undefined}>
-              {i < steps.length - 1 && <span aria-hidden className={cn("absolute top-10 bottom-0 left-[19px] w-0.5", s.state === "done" ? "bg-brand" : "bg-track")} />}
+              {i < steps.length - 1 && <span aria-hidden className={cn("absolute top-10 bottom-0 left-[1.1875rem] w-0.5", s.state === "done" ? "bg-brand" : "bg-track")} />}
               <span
                 aria-hidden
                 className={cn(

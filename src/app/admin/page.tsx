@@ -58,7 +58,7 @@ export default async function AdminDashboard() {
 
       <section aria-labelledby="waiting-h" className="grid gap-5 border-t border-dotted border-[#9A9A9A] pt-8">
         <div className="grid gap-2">
-          <h2 id="waiting-h" className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">Where work is waiting</h2>
+          <h2 id="waiting-h" className="text-2xl leading-tight font-semibold text-ink md:text-[1.875rem] md:leading-[2.5rem]">Where work is waiting</h2>
           <p className="text-base text-ink/80 md:text-lg">Open applications right now: with a reviewer, or back with the vendor to fix.</p>
         </div>
         <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">

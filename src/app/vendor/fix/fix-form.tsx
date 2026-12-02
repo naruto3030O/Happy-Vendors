@@ -112,7 +112,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
       k === "state" ? <SelectInput {...common} placeholder="Choose your state…" options={STATES.map((s) => ({ value: s.name, label: s.name }))} /> :
       <TextInput {...common} />;
     return (
-      <div className="max-w-[760px]">
+      <div className="max-w-[47.5rem]">
         <Field name={k} label={FIELD_LABELS[k]} required issue={issue} hint={view.values[k] ? <>You entered: <span className="font-mono">{view.values[k]}</span></> : undefined}>
           {input}
         </Field>
@@ -159,7 +159,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
   const labelOf = (t: FixTarget) => (t.kind === "slot" ? SLOT_CARD[t.slot].title : FIELD_LABELS[t.key]);
 
   return (
-    <div className="grid gap-10 pb-[200px] md:gap-12">
+    <div className="grid gap-10 pb-[12.5rem] md:gap-12">
       <PageTitle green="fix" sub="Change only these items — everything else on your application is saved and stays as it is. When you resubmit, we run all the checks again.">
         What to
       </PageTitle>
@@ -188,7 +188,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
             const sid = s ? tid(s) : null;
             // Heading → explanation → field → "Or replace the …" right under it; more space between items.
             return (
-              <li key={item.id} className="grid gap-4 rounded-[28px] bg-lilac px-5 py-6 md:rounded-[36px] md:px-10 md:py-8">
+              <li key={item.id} className="grid gap-4 rounded-[1.75rem] bg-lilac px-5 py-6 md:rounded-[2.25rem] md:px-10 md:py-8">
                 <div className="grid gap-2">
                   <h3 className="flex flex-wrap items-baseline gap-x-3 text-lg font-medium text-ink md:text-xl">
                     <span className="font-semibold">{n + 1}.</span>
@@ -218,7 +218,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
                 {(t && opened.has(id)) || (s && sid) ? (
                   <div className="grid gap-3">
                     {t && opened.has(id) && (
-                      <div id={`edit-${id}`} className={cn(t.kind === "slot" && "max-w-[820px]")}>
+                      <div id={`edit-${id}`} className={cn(t.kind === "slot" && "max-w-[51.25rem]")}>
                         {editor(t)}
                       </div>
                     )}
@@ -228,7 +228,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
                           {opened.has(sid) ? "Close" : item.secondaryLabel}
                         </TextButton>
                         {opened.has(sid) && (
-                          <div id={`edit-${sid}`} className={cn(s.kind === "slot" && "max-w-[820px]")}>
+                          <div id={`edit-${sid}`} className={cn(s.kind === "slot" && "max-w-[51.25rem]")}>
                             {editor(s)}
                           </div>
                         )}
@@ -244,7 +244,7 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
           <div className="grid gap-4">
             <p className="text-base text-soft md:text-lg">Related items you may also change:</p>
             {extra.map((t) => (
-              <div key={tid(t)} className="grid gap-5 rounded-[28px] bg-lilac px-5 py-5 md:px-10">
+              <div key={tid(t)} className="grid gap-5 rounded-[1.75rem] bg-lilac px-5 py-5 md:px-10">
                 <TextButton className="justify-self-start text-base md:text-lg" onClick={() => toggle(tid(t))}>
                   {opened.has(tid(t)) ? "Close" : `Change ${labelOf(t).toLowerCase()}`}
                 </TextButton>
@@ -272,12 +272,12 @@ export function FixForm({ view, ownerId, open, rules, thresholds }: { view: FixV
         <div aria-hidden className="h-3 bg-track">
           <div className="h-full bg-brand" style={{ width: `${Math.round((units.filter((u) => u.some(done)).length / Math.max(1, units.length)) * 100)}%` }} />
         </div>
-        <div className="mx-auto flex max-w-[1776px] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
+        <div className="mx-auto flex max-w-[111rem] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
           <p className="mr-auto text-sm text-soft md:text-base">{nothingChanged ? "Fix at least one item to resubmit." : "Automated checks usually take under a minute."}</p>
           <button type="button" onClick={() => router.push("/vendor/application")} className={btn("outline", "lg", "h-14 w-36 border-[#9A9A9A] text-lg md:h-16 md:w-44 md:text-xl")}>
             Back
           </button>
-          <button type="button" onClick={() => void resubmit()} disabled={progress !== null || busy > 0 || nothingChanged} className={btn("dark", "lg", "h-14 min-w-44 text-lg md:h-16 md:min-w-[290px] md:text-xl")}>
+          <button type="button" onClick={() => void resubmit()} disabled={progress !== null || busy > 0 || nothingChanged} className={btn("dark", "lg", "h-14 min-w-44 text-lg md:h-16 md:min-w-[18.125rem] md:text-xl")}>
             {busy ? "Waiting for uploads…" : "Resubmit"}
           </button>
         </div>

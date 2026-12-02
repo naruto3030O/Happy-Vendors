@@ -469,7 +469,7 @@ export function ApplicationWizard({
     save.kind === "saving" ? <span className="text-soft">Saving…</span> : save.kind === "saved" && save.at ? <span className="text-link">✓ Saved {istTime(save.at)}</span> : save.kind === "error" ? <span className="text-[#C62828]">{save.message}</span> : null;
 
   return (
-    <div className="grid gap-10 pb-[200px] md:gap-14">
+    <div className="grid gap-10 pb-[12.5rem] md:gap-14">
       {step === "documents" && <PageTitle green="documents" sub={<>Saved as you go — you can stop and continue later on any device. <span role="status" aria-live="polite" className="ml-2 text-sm md:text-base">{saveText}</span></>}>Upload</PageTitle>}
       {step === "details" && (
         <PageTitle green="details" sub={<>{anyPrefilled ? "Fill up your company details, some details have been filled by our AI from your uploaded documents." : "Fill up your company, tax and bank details."} <span role="status" aria-live="polite" className="ml-2 text-sm md:text-base">{saveText}</span></>}>
@@ -506,8 +506,8 @@ export function ApplicationWizard({
 
       {step === "documents" && (
         <section aria-label="Documents" className="grid gap-6">
-          <div className="grid gap-8 lg:grid-cols-2 lg:gap-x-[72px] lg:gap-y-12">{MAIN_SLOTS.map((s) => slotCard(s))}</div>
-          <div className="lg:w-[calc(50%-36px)]">{slotCard("msme_certificate")}</div>
+          <div className="grid gap-8 lg:grid-cols-2 lg:gap-x-[4.5rem] lg:gap-y-12">{MAIN_SLOTS.map((s) => slotCard(s))}</div>
+          <div className="lg:w-[calc(50%-2.25rem)]">{slotCard("msme_certificate")}</div>
           <p className="text-base text-ink md:text-xl">
             Documents marked with <span className="text-[#E53935]">*</span> are mandatory to upload.
             {!values.entity_type && " The incorporation certificate is required for companies and LLPs."}
@@ -695,7 +695,7 @@ function BottomBar({ stepIndex, onBack, primary, summary }: { stepIndex: number;
       <p className="sr-only">
         Step {stepIndex + 1} of {W_STEPS.length}: {W_STEPS[stepIndex].label}
       </p>
-      <div className="mx-auto flex max-w-[1776px] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
+      <div className="mx-auto flex max-w-[111rem] flex-wrap items-center justify-end gap-4 px-4 py-4 md:gap-7 md:px-16">
         {summary && (
           <p className="mr-auto text-sm md:text-base" role="status" aria-live="polite">
             {summary}
@@ -706,7 +706,7 @@ function BottomBar({ stepIndex, onBack, primary, summary }: { stepIndex: number;
             Back
           </button>
         )}
-        <button type="button" onClick={primary.onClick} disabled={primary.disabled} className={btn("dark", "lg", "h-14 min-w-44 text-lg md:h-16 md:min-w-[290px] md:text-xl")}>
+        <button type="button" onClick={primary.onClick} disabled={primary.disabled} className={btn("dark", "lg", "h-14 min-w-44 text-lg md:h-16 md:min-w-[18.125rem] md:text-xl")}>
           {primary.label}
         </button>
       </div>
@@ -766,7 +766,7 @@ function ReviewStep({
   const mono = (k: FieldKey) => ["gstin", "pan", "bank.ifsc", "cin_or_llpin", "udyam_number", "bank.account_number"].includes(k);
 
   return (
-    <div className="grid gap-14 md:px-[76px]">
+    <div className="grid gap-14 md:px-[4.75rem]">
       {submitError && (
         <div role="alert" className="grid gap-2">
           <ErrorText>{submitError.message}</ErrorText>
@@ -788,7 +788,7 @@ function ReviewStep({
         return (
           <section key={s.key} aria-labelledby={`rev-${s.key}`}>
             <SectionHeading id={`rev-${s.key}`}>{s.title.replace("registration", "details")}</SectionHeading>
-            <dl className="mt-8 grid gap-x-6 gap-y-5 text-base md:grid-cols-[minmax(0,490px)_minmax(0,1fr)_auto] md:text-xl">
+            <dl className="mt-8 grid gap-x-6 gap-y-5 text-base md:grid-cols-[minmax(0,30.625rem)_minmax(0,1fr)_auto] md:text-xl">
               {keys.map((k) => (
                 <div key={k} className="contents">
                   <dt className="text-soft">{FIELD_LABELS[k]}</dt>
@@ -820,7 +820,7 @@ function ReviewStep({
             .map((s) => {
               const d = docs[s];
               return (
-                <li key={s} className="grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,450px)_minmax(0,1fr)_auto] md:items-center">
+                <li key={s} className="grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,28.125rem)_minmax(0,1fr)_auto] md:items-center">
                   <span className="text-soft">{SLOT_CARD[s].title}</span>
                   {d ? (
                     <span className="flex min-w-0 items-center gap-2 text-ink">

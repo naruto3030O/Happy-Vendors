@@ -18,7 +18,7 @@ export default async function VendorLayout({ children }: LayoutProps<"/vendor">)
     <DevModeProvider available={settings.demo_mode}>
       <div className="flex min-h-full flex-col bg-white text-ink">
         <VendorHeader name={name} company={vendor?.legal_name ?? null} unread={0} />
-        <main className="mx-auto w-full max-w-[1776px] flex-1 px-4 pt-8 md:px-[72px] md:pt-14">{children}</main>
+        <main className="mx-auto w-full max-w-[111rem] flex-1 px-4 pt-8 md:px-[4.5rem] md:pt-14">{children}</main>
       </div>
       <IdleTimer timeoutMinutes={settings.session_policy.idle_timeout_minutes} />
     </DevModeProvider>

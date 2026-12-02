@@ -23,7 +23,7 @@ export function VendorHeader({ name, company, unread }: { name: string; company:
   const focusMode = path.startsWith("/vendor/apply") || path.startsWith("/vendor/fix");
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
-      <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center gap-4 px-4 md:px-[72px]">
+      <div className="mx-auto flex h-16 w-full max-w-[111rem] items-center gap-4 px-4 md:px-[4.5rem]">
         <Logo href="/vendor" />
         {!focusMode && (
           <nav aria-label="Main" className="ml-6 hidden items-center gap-10 md:flex xl:ml-16 xl:gap-12">
@@ -43,7 +43,7 @@ export function VendorHeader({ name, company, unread }: { name: string; company:
                       <span className="sr-only"> new</span>
                     </span>
                   )}
-                  {active && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-brand" />}
+                  {active && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[0.1875rem] rounded-full bg-brand" />}
                 </Link>
               );
             })}
@@ -54,14 +54,14 @@ export function VendorHeader({ name, company, unread }: { name: string; company:
       {!focusMode && (
         <nav aria-label="Main (mobile)" className="no-scrollbar flex gap-6 overflow-x-auto overscroll-x-contain px-4 pb-3 md:hidden">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={n.match(path) ? "page" : undefined} className={cn("shrink-0 border-b-[3px] py-1 text-base", n.match(path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
+            <Link key={n.href} href={n.href} aria-current={n.match(path) ? "page" : undefined} className={cn("shrink-0 border-b-[0.1875rem] py-1 text-base", n.match(path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
               {n.label}
               {n.href === "/vendor/notifications" && unread > 0 ? ` (${unread})` : ""}
             </Link>
           ))}
         </nav>
       )}
-      <div className="mx-auto max-w-[1776px] px-4 md:px-[72px]">
+      <div className="mx-auto max-w-[111rem] px-4 md:px-[4.5rem]">
         <HeaderRule />
       </div>
     </header>
@@ -95,7 +95,7 @@ function ProfileMenu({ name, company }: { name: string; company: string | null }
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex max-w-[300px] items-center gap-2.5 rounded-full border border-[#C9C9C9] py-1 pr-3 pl-1 text-left hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-6"
+        className="flex max-w-[18.75rem] items-center gap-2.5 rounded-full border border-[#C9C9C9] py-1 pr-3 pl-1 text-left hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-6"
       >
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-black text-sm font-semibold text-white">{initials(name)}</span>
         <span className="hidden min-w-0 sm:grid">
@@ -106,7 +106,7 @@ function ProfileMenu({ name, company }: { name: string; company: string | null }
         <span className="sr-only">Account menu</span>
       </button>
       {open && (
-        <div role="menu" className="hv-fade-in absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+        <div role="menu" className="hv-fade-in absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_0.5rem_1.875rem_rgba(0,0,0,0.12)]">
           <p className="px-4 py-2 text-sm text-soft sm:hidden">{name}{company ? ` · ${company}` : ""}</p>
           <form action={signOut}>
             <button role="menuitem" type="submit" className="flex w-full items-center gap-3 px-4 py-3 text-left text-base hover:bg-fill">

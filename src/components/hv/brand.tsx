@@ -28,8 +28,8 @@ export function SiteFooter({ staffHref = "/staff", helpHref = "/vendor/help" }: 
     <>
       {/* Phones (< 640px): the footer sits in normal flow at the page bottom, so it never covers
           buttons. Wider screens: pinned to the bottom, with room for the Dev Mode switch. */}
-      <div aria-hidden className="hidden h-[88px] shrink-0 sm:block" />
-      <footer className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[#EFEFEF] bg-white px-4 py-5 text-sm text-soft sm:fixed sm:inset-x-0 sm:bottom-0 sm:z-20 sm:mt-0 sm:h-[88px] sm:content-center sm:bg-white/95 sm:py-0 sm:pr-[190px] sm:backdrop-blur-sm md:justify-center md:px-[200px] md:text-lg">
+      <div aria-hidden className="hidden h-[3.5rem] shrink-0 sm:block" />
+      <footer className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#EFEFEF] bg-white px-4 py-4 text-sm text-soft sm:fixed sm:inset-x-0 sm:bottom-0 sm:z-20 sm:mt-0 sm:h-[3.5rem] sm:flex-nowrap sm:bg-white/95 sm:py-0 sm:pr-40 sm:text-[max(14px,0.875rem)] sm:backdrop-blur-sm md:justify-center md:px-40">
       <span className="inline-block">© 2026 Happy Vendors</span>
       <nav aria-label="Footer" className="inline-flex flex-wrap gap-x-1">
         <Link href="/privacy" className="hover:text-ink hover:underline">Privacy</Link>

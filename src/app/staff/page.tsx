@@ -24,7 +24,7 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/staff">)
         Staff
       </PageTitle>
       {banner && <Banner tone={banner.tone}>{banner.text}</Banner>}
-      <section aria-label="Sign in" className="rounded-[28px] bg-lilac px-5 py-7 md:rounded-[36px] md:px-10 md:py-10">
+      <section aria-label="Sign in" className="rounded-[1.75rem] bg-lilac px-5 py-7 md:rounded-[2.25rem] md:px-10 md:py-10">
         <StaffForm next={next} />
       </section>
       <p className="-mt-3 text-base text-soft">
@@ -32,6 +32,7 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/staff">)
       </p>
       {settings.demo_mode && (
         <DemoAccounts
+          variant="inline"
           title="Demo staff accounts"
           next={next}
           options={[

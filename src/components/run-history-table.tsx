@@ -35,7 +35,7 @@ export function RunHistoryTable({ runs, empty, decisions = {} }: { runs: (RunRec
       rowKey={(r) => r.id}
       empty={empty ?? "No runs match."}
       columns={[
-        { key: "started", label: "Started (IST)", width: "minmax(0,130px)", render: (r) => new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) },
+        { key: "started", label: "Started (IST)", width: "minmax(0,8.125rem)", render: (r) => new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) },
         {
           key: "vendor",
           label: "Vendor",
@@ -80,12 +80,12 @@ export function RunHistoryTable({ runs, empty, decisions = {} }: { runs: (RunRec
             </span>
           ),
         },
-        { key: "priority", label: "Priority", width: "80px", align: "right", render: (r) => <span className="tabular-nums">{r.vendor.priority_score}</span> },
-        { key: "duration", label: "Duration", width: "90px", align: "right", render: (r) => <span className="tabular-nums">{formatDuration(r.duration_ms)}</span> },
+        { key: "priority", label: "Priority", width: "5rem", align: "right", render: (r) => <span className="tabular-nums">{r.vendor.priority_score}</span> },
+        { key: "duration", label: "Duration", width: "5.625rem", align: "right", render: (r) => <span className="tabular-nums">{formatDuration(r.duration_ms)}</span> },
         {
           key: "actions",
           label: "Actions",
-          width: "150px",
+          width: "9.375rem",
           align: "right",
           render: (r) => (
             <span className="inline-flex gap-4 whitespace-nowrap">

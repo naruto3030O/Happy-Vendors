@@ -91,7 +91,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
       </form>
       <Panel title="Entries" count={rows.length === 300 ? "latest 300, newest first" : "newest first"}>
         <div className="max-w-full overflow-x-auto overscroll-x-contain">
-          <table className="w-full min-w-[820px] text-base">
+          <table className="w-full min-w-[51.25rem] text-base">
             <thead className="text-left text-sm font-medium text-soft">
               <tr>
                 <th className="py-1 pr-2 font-medium">When (IST)</th>

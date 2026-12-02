@@ -20,7 +20,7 @@ const REC: Record<string, { label: string; tone: string; icon: typeof CircleChec
   request_info: { label: "Ask the vendor", tone: "text-[#9A5B00]", icon: MessageCircleQuestion },
 };
 const TIER: Record<string, string> = { tier1: "Tier 1 · strategic", high: "High priority", standard: "Standard" };
-const COLS = "lg:grid-cols-[120px_minmax(0,2.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]";
+const COLS = "lg:grid-cols-[7.5rem_minmax(0,2.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]";
 
 /**
  * Priority queue (Section 14 reviewer workspace): every open human case, highest trust-weighted
@@ -48,7 +48,7 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
     return (
       <Link key={view} href={`/reviewer${q.size ? `?${q}` : ""}`} aria-current={active ? "page" : undefined} className={cn("relative py-2 text-base md:text-lg", active ? "font-medium text-ink" : "text-soft hover:text-ink")}>
         {label}
-        {active && <span aria-hidden className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-brand" />}
+        {active && <span aria-hidden className="absolute inset-x-0 -bottom-px h-[0.1875rem] rounded-full bg-brand" />}
       </Link>
     );
   };
@@ -99,8 +99,8 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
               Nothing matches these filters. <TextLink href="/reviewer">Show all cases</TextLink>
             </Lead>
           ) : (
-            <div className="grid items-center gap-8 py-6 md:grid-cols-[minmax(0,360px)_1fr] md:gap-14">
-              <Image src="/brand/all-caught-up.webp" alt="" width={1000} height={853} className="mx-auto h-auto w-full max-w-[300px]" />
+            <div className="grid items-center gap-8 py-6 md:grid-cols-[minmax(0,22.5rem)_1fr] md:gap-14">
+              <Image src="/brand/all-caught-up.webp" alt="" width={1000} height={853} className="mx-auto h-auto w-full max-w-[18.75rem]" />
               <div>
                 <p className="text-2xl font-semibold text-ink md:text-3xl">All caught up</p>
                 <p className="mt-2 text-base text-soft md:text-lg">No application needs a person right now. New cases appear here by themselves.</p>
@@ -125,10 +125,10 @@ export default async function ReviewQueue({ searchParams }: PageProps<"/reviewer
                   <div role="cell">
                     <details>
                       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                        <span className="text-[30px] leading-none font-semibold text-ink tabular-nums">{r.effectivePriority}</span>
+                        <span className="text-[1.875rem] leading-none font-semibold text-ink tabular-nums">{r.effectivePriority}</span>
                         <span className="ml-2 text-sm text-link underline underline-offset-4">why?</span>
                       </summary>
-                      <ul className="mt-3 grid gap-1 text-sm text-ink lg:absolute lg:z-10 lg:mt-2 lg:w-[380px] lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+                      <ul className="mt-3 grid gap-1 text-sm text-ink lg:absolute lg:z-10 lg:mt-2 lg:w-[23.75rem] lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-[0_0.5rem_1.875rem_rgba(0,0,0,0.12)]">
                         {r.priorityReasons.filter((x) => x.signal !== "Waiting time").map((x) => (
                           <li key={x.signal}><span className="font-medium tabular-nums">+{x.points}</span> {x.signal}: <span className="text-soft">{plainText(x.detail)}</span></li>
                         ))}

@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export const fieldId = (key: string) => `f-${key.replace(/\./g, "-")}`;
 
 export const inputClass =
-  "h-14 w-full rounded-xl border border-line bg-white px-4 text-base text-ink outline-none transition-colors placeholder:text-[#ADADAD] focus:border-ink focus:ring-2 focus:ring-brand/25 aria-invalid:border-[#C62828] disabled:bg-fill disabled:text-soft md:h-[60px] md:text-lg";
+  "h-14 w-full rounded-xl border border-line bg-white px-4 text-base text-ink outline-none transition-colors placeholder:text-[#ADADAD] focus:border-ink focus:ring-2 focus:ring-brand/25 aria-invalid:border-[#C62828] disabled:bg-fill disabled:text-soft md:h-[3.75rem] md:text-lg";
 
 const Input = forwardRef<HTMLInputElement, ComponentProps<"input">>(function Input({ className, ...props }, ref) {
   return <input ref={ref} {...props} className={cn(inputClass, className)} />;
@@ -354,7 +354,7 @@ export function AccountInputs({
     return (
       <div className="grid gap-2.5">
         <Label htmlFor={id}>Account number</Label>
-        <div className="flex h-14 items-center gap-4 rounded-xl border border-line bg-white px-4 text-base md:h-[60px] md:text-lg">
+        <div className="flex h-14 items-center gap-4 rounded-xl border border-line bg-white px-4 text-base md:h-[3.75rem] md:text-lg">
           <span id={id} className="font-mono tracking-wider">XXXX XXXX {savedLast4}</span>
           <span className="text-sm text-link md:text-base">✓ Saved securely</span>
           {!disabled && (

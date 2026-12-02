@@ -41,7 +41,7 @@ export function Panel({ title, lead, count, action, children, className = "", id
     <section id={id} className={`grid min-w-0 scroll-mt-28 content-start gap-5 border-t border-dotted border-[#9A9A9A] pt-8 ${className}`}>
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">
+          <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[1.875rem] md:leading-[2.5rem]">
             {title}
             {count !== undefined && count !== null ? <span className="ml-3 align-middle text-base font-normal text-soft md:text-lg">{count}</span> : null}
           </h2>
@@ -104,7 +104,7 @@ export function RunsOverTimeChart({ days }: { days: DayBucket[] }) {
         ))}
       </ul>
       <div className="flex gap-2">
-        <div className="flex h-44 flex-col justify-between pb-5 text-right text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+        <div className="flex h-44 flex-col justify-between pb-5 text-right text-[0.6875rem] tabular-nums text-muted-foreground" aria-hidden>
           {ticks.map((t) => (
             <span key={t} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">
               {Number.isInteger(t) ? t : t.toFixed(1)}
@@ -127,12 +127,12 @@ export function RunsOverTimeChart({ days }: { days: DayBucket[] }) {
                     {segs.map((o, j) => (
                       <div
                         key={o}
-                        className={`w-full max-w-6 ${j === segs.length - 1 ? "rounded-t-[4px]" : ""}`}
+                        className={`w-full max-w-6 ${j === segs.length - 1 ? "rounded-t-[0.25rem]" : ""}`}
                         style={{ height: `${(d.counts[o] / max) * 100}%`, background: OUTCOME_COLOR[o] }}
                       />
                     ))}
                   </div>
-                  <span className={`h-5 pt-1 text-[11px] text-muted-foreground ${i % 2 && i !== days.length - 1 ? "invisible sm:visible" : ""}`}>{fmtDay(d.day, { day: "numeric" })}</span>
+                  <span className={`h-5 pt-1 text-[0.6875rem] text-muted-foreground ${i % 2 && i !== days.length - 1 ? "invisible sm:visible" : ""}`}>{fmtDay(d.day, { day: "numeric" })}</span>
                   {/* tooltip */}
                   <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max min-w-36 rounded-md border bg-popover p-2 text-xs text-popover-foreground shadow-md group-hover:block group-focus:block">
                     <p className="font-medium">{fmtDay(d.day, { weekday: "short", day: "numeric", month: "short" })}</p>
@@ -261,8 +261,8 @@ export function TopChecks({ checks }: { checks: CheckStat[] }) {
           align: "right",
           render: (c) => (
             <span className="flex items-center justify-end gap-3">
-              <span className="h-2 w-full max-w-40 rounded-r-[4px] bg-muted">
-                <span className="block h-2 rounded-r-[4px] bg-brand" style={{ width: `${(c.runs / max) * 100}%` }} />
+              <span className="h-2 w-full max-w-40 rounded-r-[0.25rem] bg-muted">
+                <span className="block h-2 rounded-r-[0.25rem] bg-brand" style={{ width: `${(c.runs / max) * 100}%` }} />
               </span>
               <span className="w-20 shrink-0 tabular-nums">{c.runs} · {Math.round(c.share * 100)}%</span>
             </span>
@@ -286,8 +286,8 @@ export function PendingAgeingPanel({ items, buckets, expiryDays = 14 }: { items:
         {AGE_BUCKETS.map((b) => (
           <li key={b} className="flex items-center gap-2">
             <span className="w-20 shrink-0 text-xs text-muted-foreground">{b}</span>
-            <div className="h-2 flex-1 rounded-r-[4px] bg-muted">
-              <div className={`h-2 rounded-r-[4px] ${b === "14+ days" ? "bg-[#d03b3b]" : "bg-[#fab219]"}`} style={{ width: `${(buckets[b] / max) * 100}%` }} />
+            <div className="h-2 flex-1 rounded-r-[0.25rem] bg-muted">
+              <div className={`h-2 rounded-r-[0.25rem] ${b === "14+ days" ? "bg-[#d03b3b]" : "bg-[#fab219]"}`} style={{ width: `${(buckets[b] / max) * 100}%` }} />
             </div>
             <span className="w-6 text-right tabular-nums">{buckets[b]}</span>
           </li>

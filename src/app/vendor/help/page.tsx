@@ -15,7 +15,7 @@ export default function VendorHelp() {
       <KeepTheseReady />
       <HowItWorks />
       <section aria-labelledby="contact-h">
-        <h2 id="contact-h" className="text-2xl font-semibold text-ink md:text-[30px]">Still stuck?</h2>
+        <h2 id="contact-h" className="text-2xl font-semibold text-ink md:text-[1.875rem]">Still stuck?</h2>
         <p className="mt-2 max-w-4xl text-base text-ink md:text-xl">Reply to any email we’ve sent you and our procurement team will get back to you. Please don’t send bank details or documents by email — upload them here instead.</p>
       </section>
       <SiteFooter />

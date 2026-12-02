@@ -13,7 +13,7 @@ export default function ForgotPasswordPage() {
       <PageTitle green="password?" sub="For staff accounts (requesters, reviewers, admins). We’ll email you a one-time reset link. Suppliers don’t have passwords — they sign in with an email link on the supplier page.">
         Forgot your
       </PageTitle>
-      <section aria-label="Get a reset link" className="rounded-[28px] bg-lilac px-5 py-7 md:rounded-[36px] md:px-10 md:py-10">
+      <section aria-label="Get a reset link" className="rounded-[1.75rem] bg-lilac px-5 py-7 md:rounded-[2.25rem] md:px-10 md:py-10">
         <ForgotForm />
       </section>
       <TextLink href="/staff" className="justify-self-start text-base md:text-lg">Back to staff sign-in</TextLink>

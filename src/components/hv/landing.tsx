@@ -28,7 +28,7 @@ export function LandingHero({ next, banner, openSignIn }: { next?: string; banne
   return (
     <>
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
-        <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center gap-6 px-4 md:px-[72px]">
+        <div className="mx-auto flex h-16 w-full max-w-[111rem] items-center gap-6 px-4 md:px-[4.5rem]">
           <Logo />
           <nav aria-label="Main" className="mx-auto hidden items-center gap-10 text-base text-soft lg:flex xl:gap-16">
             {NAV.map((n) => (
@@ -41,18 +41,18 @@ export function LandingHero({ next, banner, openSignIn }: { next?: string; banne
             Sign in
           </button>
         </div>
-        <div className="mx-auto max-w-[1776px] px-4 md:px-[72px]">
+        <div className="mx-auto max-w-[111rem] px-4 md:px-[4.5rem]">
           <HeaderRule />
         </div>
       </header>
 
-      <section className="mx-auto grid w-full max-w-[1776px] items-center gap-10 px-4 pt-10 pb-16 md:px-[72px] lg:min-h-[calc(100vh-200px)] lg:grid-cols-[1.15fr_1fr] lg:pt-16">
+      <section className="mx-auto grid w-full max-w-[111rem] items-center gap-10 px-4 pt-10 pb-16 md:px-[4.5rem] lg:min-h-[calc(100vh-12.5rem)] lg:grid-cols-[1.15fr_1fr] lg:pt-16">
         <div className="lg:pl-12">
-          <h1 className="text-[40px] leading-[1.15] font-semibold tracking-tight text-ink sm:text-5xl xl:text-[64px]">
+          <h1 className="text-[2.5rem] leading-[1.15] font-semibold tracking-tight text-ink sm:text-5xl xl:text-[4rem]">
             <span aria-hidden>“ </span>Your fast lane to becoming a <span className="text-brand">supplier</span>
             <span aria-hidden> ”</span>
           </h1>
-          <p className="mt-8 max-w-[860px] text-lg text-ink md:text-[22px] md:leading-relaxed">
+          <p className="mt-8 max-w-[53.75rem] text-lg text-ink md:text-[1.375rem] md:leading-relaxed">
             Upload your GST, PAN and bank documents once. Our AI checks every detail, and if anything’s missing, we tell you exactly what to fix. No endless emails, no guessing.
           </p>
           <button type="button" onClick={() => setOpen(true)} className={btn("dark", "md", "mt-8 px-9 text-lg md:text-xl")}>
@@ -80,7 +80,7 @@ function Carousel() {
   }, [paused]);
   return (
     <div className="grid justify-items-center" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <div className="relative aspect-square w-full max-w-[640px]">
+      <div className="relative aspect-square w-full max-w-[40rem]">
         <svg aria-hidden viewBox="0 0 640 640" className="absolute inset-0 size-full">
           <rect x="105" y="105" width="430" height="430" rx="120" transform="rotate(-35 320 320)" fill="#C6EBB0" />
         </svg>
@@ -109,7 +109,7 @@ function Carousel() {
           />
         ))}
       </div>
-      <p className="mt-4 min-h-[2lh] max-w-[520px] text-center text-xl text-ink md:text-[28px]" aria-live="polite">
+      <p className="mt-4 min-h-[2lh] max-w-[32.5rem] text-center text-xl text-ink md:text-[1.75rem]" aria-live="polite">
         {SLIDES[i].caption}
       </p>
     </div>
@@ -119,7 +119,7 @@ function Carousel() {
 export function LandingHelp() {
   return (
     <section id="help" aria-labelledby="help-h" className="scroll-mt-28">
-      <h2 id="help-h" className="text-2xl font-semibold text-ink md:text-[30px]">Help</h2>
+      <h2 id="help-h" className="text-2xl font-semibold text-ink md:text-[1.875rem]">Help</h2>
       <p className="mt-2 max-w-4xl text-base text-ink md:text-xl">
         Stuck on a step? Reply to any email from us, or sign in and open <span className="font-medium">Help</span> — your application stays saved while you sort it out. Employees of our company use <Link href="/staff" className="font-medium text-link underline underline-offset-4">staff sign in</Link>.
       </p>

@@ -117,7 +117,7 @@ export function DocumentSlotCard({
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
       className={cn(
-        "relative grid min-h-[340px] content-start rounded-[28px] border border-dashed bg-lilac px-5 py-6 outline-none md:min-h-[380px] md:rounded-[36px] md:px-6",
+        "relative grid min-h-[21.25rem] content-start rounded-[1.75rem] border border-dashed bg-lilac px-5 py-6 outline-none md:min-h-[23.75rem] md:rounded-[2.25rem] md:px-6",
         over ? "border-brand bg-mint" : "border-[#E9DDF7]",
         highlight && "border-2 border-[#C62828]",
       )}
@@ -125,7 +125,7 @@ export function DocumentSlotCard({
       <div className="flex items-center gap-5 md:gap-7">
         <SlotIcon slot={slot} />
         <div className="min-w-0">
-          <h3 id={`${fieldId(`doc:${slot}`)}-h`} className="text-xl font-medium text-ink md:text-[28px]">
+          <h3 id={`${fieldId(`doc:${slot}`)}-h`} className="text-xl font-medium text-ink md:text-[1.75rem]">
             {card.title}
             {required ? (
               <span className="text-[#E53935]">
@@ -137,7 +137,7 @@ export function DocumentSlotCard({
           <p className="text-sm text-ink md:text-lg">{card.sub}</p>
         </div>
         {showDoc && !reading && (
-          <span className={cn("ml-auto grid size-11 shrink-0 place-items-center rounded-full text-white md:size-[54px]", hasProblem ? "bg-[#E08A00]" : "bg-brand")} aria-hidden>
+          <span className={cn("ml-auto grid size-11 shrink-0 place-items-center rounded-full text-white md:size-[3.375rem]", hasProblem ? "bg-[#E08A00]" : "bg-brand")} aria-hidden>
             {hasProblem ? <TriangleAlert className="size-6" strokeWidth={2} /> : <Check className="size-7" strokeWidth={2.5} />}
           </span>
         )}
@@ -157,7 +157,7 @@ export function DocumentSlotCard({
             ) : (
               <p className="text-base text-ink md:text-lg">{doc.pageCount && doc.pageCount > 1 ? `Uploaded Successfully · ${doc.pageCount} pages` : "Uploaded Successfully"}</p>
             )}
-            <div className="grid max-w-[440px] gap-1 text-sm md:text-base">
+            <div className="grid max-w-[27.5rem] gap-1 text-sm md:text-base">
               {!doc.quality.ok && doc.quality.message && <WarnText>{doc.quality.message} You can still submit it, or upload a clearer one.</WarnText>}
               {doc.warning && <WarnText>{doc.warning}</WarnText>}
               {!reading && doc.note && <p className="text-soft">{doc.note}</p>}
@@ -180,7 +180,7 @@ export function DocumentSlotCard({
         {phase.kind === "checking" && <p className="inline-flex items-center gap-2 py-10 text-base text-ink md:text-lg"><LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" /> Checking the file…</p>}
         {phase.kind === "verifying" && <p className="inline-flex items-center gap-2 py-10 text-base text-ink md:text-lg"><LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" /> Checking the upload…</p>}
         {phase.kind === "uploading" && (
-          <div className="grid w-full max-w-[420px] gap-3 py-8">
+          <div className="grid w-full max-w-[26.25rem] gap-3 py-8">
             <p className="text-base text-ink md:text-lg">Uploading… {Math.round(phase.progress * 100)}%</p>
             <div className="h-2.5 overflow-hidden rounded-full bg-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(phase.progress * 100)} aria-label={`Uploading ${card.title}`}>
               <div className="hv-progress h-full rounded-full transition-[width]" style={{ width: `${Math.max(3, phase.progress * 100)}%` }} />
@@ -188,7 +188,7 @@ export function DocumentSlotCard({
           </div>
         )}
         {phase.kind === "confirm" && (
-          <div className="grid max-w-[460px] justify-items-center gap-4 py-4">
+          <div className="grid max-w-[28.75rem] justify-items-center gap-4 py-4">
             <WarnText>{phase.message}</WarnText>
             <div className="flex flex-wrap justify-center gap-3">
               <button type="button" className={btn("dark", "sm")} onClick={() => { setPhase({ kind: "idle" }); camRef.current?.click(); }}>Retake photo</button>
@@ -198,7 +198,7 @@ export function DocumentSlotCard({
           </div>
         )}
         {phase.kind === "error" && (
-          <div className="grid max-w-[460px] justify-items-center gap-4 py-6">
+          <div className="grid max-w-[28.75rem] justify-items-center gap-4 py-6">
             <ErrorText>{phase.message}</ErrorText>
             <button type="button" className={btn("soft", "md", "px-9 text-lg font-semibold")} onClick={() => { setPhase({ kind: "idle" }); pick(); }}>Choose file</button>
           </div>

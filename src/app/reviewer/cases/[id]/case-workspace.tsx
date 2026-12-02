@@ -136,7 +136,7 @@ function DocViewer({ doc }: { doc: CaseData["documents"][number] }) {
   const [zoom, setZoom] = useState(100);
   const pages = doc.pages ?? 1;
   const isPdf = doc.mime === "application/pdf";
-  if (doc.url === null) return <p className="grid h-[200px] place-items-center rounded-3xl border border-line bg-white text-base text-soft">Loading the document…</p>;
+  if (doc.url === null) return <p className="grid h-[12.5rem] place-items-center rounded-3xl border border-line bg-white text-base text-soft">Loading the document…</p>;
   if (!doc.url) return <p className="text-base text-soft">Preview unavailable.</p>;
   const src = isPdf ? `${doc.url}#toolbar=0&navpanes=0&scrollbar=0&page=${page}&zoom=${zoom}` : doc.url;
   const iconBtn = "grid size-9 place-items-center rounded-full border border-[#C9C9C9] bg-white text-ink hover:bg-fill disabled:opacity-40";
@@ -160,9 +160,9 @@ function DocViewer({ doc }: { doc: CaseData["documents"][number] }) {
         </a>
       </div>
       {isPdf ? (
-        <iframe key={src} src={src} title={`${slotLabel(doc.slot)} document`} className="h-[560px] w-full bg-white" />
+        <iframe key={src} src={src} title={`${slotLabel(doc.slot)} document`} className="h-[35rem] w-full bg-white" />
       ) : (
-        <div className="h-[560px] overflow-auto bg-white p-3">
+        <div className="h-[35rem] overflow-auto bg-white p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={doc.url} alt={`Uploaded ${slotLabel(doc.slot)}`} style={{ width: `${zoom}%` }} className="mx-auto h-auto max-w-none" />
         </div>
@@ -444,7 +444,7 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
     <div className="grid gap-8">
       {/* AI recommendation: the biggest thing on the page */}
       <div className={cn("rounded-3xl px-6 py-6 md:px-8", data.recommendation === "reject" ? "bg-[#FDECEC]" : data.recommendation === "approve" ? "bg-mint" : "bg-[#FFF4E0]")}>
-        <p className="flex items-start gap-3 text-2xl font-semibold text-ink md:text-[30px] md:leading-[40px]">
+        <p className="flex items-start gap-3 text-2xl font-semibold text-ink md:text-[1.875rem] md:leading-[2.5rem]">
           {data.recommendation === "reject" ? <CircleAlert aria-hidden className="mt-1 size-8 shrink-0 text-[#C62828]" /> : data.recommendation === "approve" ? <CircleCheck aria-hidden className="mt-1 size-8 shrink-0 text-brand" /> : <UserRound aria-hidden className="mt-1 size-8 shrink-0 text-[#9A5B00]" />}
           <span>
             {rec?.title ?? "No recommendation recorded"}
@@ -481,13 +481,14 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
       )}
 
 
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(22.5rem,27.5rem)]">
         {/* Decision column first on phones, on the right (sticky) on desktop */}
         {/* The grid item itself is sticky (it sits in the tall row), so it stays in view while the
             evidence on the left scrolls. It scrolls on its own if it is taller than the window. */}
-        {/* Height = the visible viewport (dvh, so browser toolbars don't cut it off) minus the 64px header
-            and gaps; the panel scrolls on its own and keeps the password + Approve pinned at its bottom. */}
-        <div className="lg:sticky lg:top-20 lg:order-2 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pr-1">{decisionColumn}</div>
+        {/* Height = the visible viewport (dvh, so browser toolbars don't cut it off) minus the sticky
+            header (4rem + gap) and the fixed footer (3.5rem); the panel scrolls on its own and keeps the
+            password + Approve pinned at its bottom, never under the footer. */}
+        <div className="lg:sticky lg:top-20 lg:order-2 lg:max-h-[calc(100dvh-10rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pr-1">{decisionColumn}</div>
 
         <div className="grid min-w-0 gap-10 lg:order-1">
           {/* ── a short summary before the evidence */}
@@ -541,7 +542,7 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
                         const shown = k === "account_number" && f.value ? maskedAccount(f.value.replace(/\D/g, "").slice(-4)) : display(k, f.value);
                         const pct = Math.round(f.confidence * 100);
                         return (
-                          <li key={k} className="grid gap-1 border-b border-dotted border-[#C9C9C9] py-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_auto] sm:gap-x-6">
+                          <li key={k} className="grid gap-1 border-b border-dotted border-[#C9C9C9] py-3 sm:grid-cols-[minmax(0,11.25rem)_minmax(0,1fr)_auto] sm:gap-x-6">
                             <span className="text-sm text-soft">{fieldLabel(k)}</span>
                             <span className="min-w-0 text-base text-ink">
                               {shown || "—"}
@@ -571,7 +572,7 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
           {/* ── typed vs documents */}
           <Block title="Typed vs documents">
             <div className="grid">
-              <div aria-hidden className="hidden gap-x-6 pb-2 text-sm text-soft sm:grid sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)_minmax(0,1fr)]">
+              <div aria-hidden className="hidden gap-x-6 pb-2 text-sm text-soft sm:grid sm:grid-cols-[minmax(0,9.375rem)_minmax(0,1fr)_minmax(0,1fr)]">
                 <span>Field</span>
                 <span>Vendor typed</span>
                 <span>Documents agree?</span>
@@ -581,7 +582,7 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
                 const matches = found.filter((x) => norm(x.f!.value) === norm(row.form)).length;
                 const allMatch = found.length > 0 && matches === found.length;
                 return (
-                  <div key={row.label} className="grid gap-x-6 gap-y-1 border-t border-dotted border-[#C9C9C9] py-3 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div key={row.label} className="grid gap-x-6 gap-y-1 border-t border-dotted border-[#C9C9C9] py-3 sm:grid-cols-[minmax(0,9.375rem)_minmax(0,1fr)_minmax(0,1fr)]">
                     <span className="text-sm text-soft sm:text-base">{row.label}</span>
                     <span className="min-w-0 text-base break-words text-ink">{display(row.field, String(row.form ?? "")) || "—"}</span>
                     <div className="min-w-0 text-base">
@@ -611,7 +612,7 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
                   </div>
                 );
               })}
-              <div className="grid gap-x-6 gap-y-1 border-t border-dotted border-[#C9C9C9] py-3 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="grid gap-x-6 gap-y-1 border-t border-dotted border-[#C9C9C9] py-3 sm:grid-cols-[minmax(0,9.375rem)_minmax(0,1fr)_minmax(0,1fr)]">
                 <span className="text-sm text-soft sm:text-base">Account number</span>
                 <span className="text-base text-ink">
                   {account ? group4(account) : maskedAccount(data.bank?.account_last4) || "—"}

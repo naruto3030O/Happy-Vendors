@@ -327,7 +327,7 @@ export function LiveRunView(props: {
           return (
             <li
               key={s.key}
-              className={`rounded-r-3xl border-l-[6px] px-5 py-4 transition-colors duration-700 md:px-7 ${meta.ring} ${flashing ? "bg-mint" : "bg-lilac"} ${s.status === "waiting" ? "opacity-60" : ""}`}
+              className={`rounded-r-3xl border-l-[0.375rem] px-5 py-4 transition-colors duration-700 md:px-7 ${meta.ring} ${flashing ? "bg-mint" : "bg-lilac"} ${s.status === "waiting" ? "opacity-60" : ""}`}
             >
               <details>
                 <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1">

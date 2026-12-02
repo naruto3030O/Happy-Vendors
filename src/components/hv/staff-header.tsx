@@ -68,7 +68,7 @@ export function StaffHeader({ role, name, email, unread }: { role: Role; name: s
     ) : null;
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/85">
-      <div className="mx-auto flex h-16 w-full max-w-[1776px] items-center gap-4 px-4 md:px-[72px]">
+      <div className="mx-auto flex h-16 w-full max-w-[111rem] items-center gap-4 px-4 md:px-[4.5rem]">
         <Logo href={flat[0].href} />
         <nav aria-label="Main" className="ml-6 hidden items-center gap-7 whitespace-nowrap lg:flex xl:ml-12 xl:gap-10">
           {nav.map((n) =>
@@ -84,7 +84,7 @@ export function StaffHeader({ role, name, email, unread }: { role: Role; name: s
               <Link key={n.href} href={n.href} aria-current={isActive(n, path) ? "page" : undefined} className={cn("relative py-2 text-base whitespace-nowrap", isActive(n, path) ? "font-medium text-ink" : "text-soft hover:text-ink")}>
                 {n.label}
                 {badge(n)}
-                {isActive(n, path) && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-brand" />}
+                {isActive(n, path) && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[0.1875rem] rounded-full bg-brand" />}
               </Link>
             ),
           )}
@@ -93,13 +93,13 @@ export function StaffHeader({ role, name, email, unread }: { role: Role; name: s
       </div>
       <nav aria-label="Main (small screens)" className="no-scrollbar flex gap-6 overflow-x-auto overscroll-x-contain px-4 pb-3 lg:hidden">
         {flat.map((i) => (
-          <Link key={i.href} href={i.href} aria-current={isActive(i, path) ? "page" : undefined} className={cn("shrink-0 border-b-[3px] py-1 text-base", isActive(i, path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
+          <Link key={i.href} href={i.href} aria-current={isActive(i, path) ? "page" : undefined} className={cn("shrink-0 border-b-[0.1875rem] py-1 text-base", isActive(i, path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
             {i.label}
             {i.badge && unread > 0 ? ` (${unread})` : ""}
           </Link>
         ))}
       </nav>
-      <div className="mx-auto max-w-[1776px] px-4 md:px-[72px]">
+      <div className="mx-auto max-w-[111rem] px-4 md:px-[4.5rem]">
         <HeaderRule />
       </div>
     </header>
@@ -137,10 +137,10 @@ function NavMenu({ label, active, children }: { label: string; active: boolean; 
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("relative inline-flex items-center gap-1.5 py-2 text-base whitespace-nowrap", active ? "font-medium text-ink" : "text-soft hover:text-ink")}>
         {label}
         <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} strokeWidth={1.75} />
-        {active && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-brand" />}
+        {active && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[0.1875rem] rounded-full bg-brand" />}
       </button>
       {open && (
-        <div role="menu" className="hv-fade-in absolute left-0 z-40 mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+        <div role="menu" className="hv-fade-in absolute left-0 z-40 mt-3 w-72 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_0.5rem_1.875rem_rgba(0,0,0,0.12)]">
           {children}
         </div>
       )}
@@ -168,7 +168,7 @@ function Profile({ name, email, role }: { name: string; email: string | null; ro
         <span className="sr-only">Account menu</span>
       </button>
       {open && (
-        <div role="menu" className="hv-fade-in absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+        <div role="menu" className="hv-fade-in absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-[0_0.5rem_1.875rem_rgba(0,0,0,0.12)]">
           <p className="truncate px-5 py-2 text-sm text-soft">{email}</p>
           {role !== "requester" && (
             <Link role="menuitem" href="/reviewer/notifications#availability" className="block px-5 py-3 text-base hover:bg-fill">

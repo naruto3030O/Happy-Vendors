@@ -34,14 +34,14 @@ export default async function VendorHome() {
       <div className="grid gap-16 md:gap-20">
         <section className="grid items-center gap-8 md:grid-cols-[1fr_1.3fr] md:gap-16">
           <div className="grid justify-items-center gap-4 text-center">
-            <Image src="/brand/empty-box.webp" alt="" width={260} height={270} priority className="h-auto w-[200px] md:w-[260px]" />
+            <Image src="/brand/empty-box.webp" alt="" width={260} height={270} priority className="h-auto w-[12.5rem] md:w-[16.25rem]" />
             <p className="text-lg text-ink md:text-2xl">No applications submitted</p>
           </div>
           <div>
-            <h1 className="text-[34px] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px]">
+            <h1 className="text-[2.125rem] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[3.5rem]">
               {firstName ? `Welcome, ${firstName}!` : "Welcome!"} Let’s get you <span className="text-brand">verified</span>
             </h1>
-            <p className="mt-6 max-w-[840px] text-base text-ink md:text-xl">It takes about 10 minutes. Your progress saves automatically, so you can finish on any device.</p>
+            <p className="mt-6 max-w-[52.5rem] text-base text-ink md:text-xl">It takes about 10 minutes. Your progress saves automatically, so you can finish on any device.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <Link href="/vendor/apply" className={btn("dark", "md", "px-9 text-lg md:text-xl")}>
                 Start application <ArrowRight aria-hidden className="size-6" strokeWidth={1.5} />
@@ -71,7 +71,7 @@ export default async function VendorHome() {
   return (
     <div className="grid gap-10 md:gap-14">
       <div className="flex flex-wrap items-end gap-4">
-        <h1 className="text-[34px] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px]">
+        <h1 className="text-[2.125rem] leading-tight font-semibold tracking-tight text-ink sm:text-5xl lg:text-[3.5rem]">
           {firstName ? (
             <>
               Welcome, <span className="text-brand">{firstName}</span>
@@ -88,7 +88,7 @@ export default async function VendorHome() {
 
       <section aria-labelledby="apps-h" className="grid gap-5">
         <div className="grid gap-2">
-          <h2 id="apps-h" className="text-2xl font-semibold text-ink md:text-[30px]">Your applications</h2>
+          <h2 id="apps-h" className="text-2xl font-semibold text-ink md:text-[1.875rem]">Your applications</h2>
           <p className="text-base text-ink md:text-lg">Each row shows the application’s current status and what to do next.</p>
         </div>
         {/* Wide screens: a table. Phones: one block per application. */}
@@ -111,7 +111,7 @@ export default async function VendorHome() {
                 <tr key={v.id} className="bg-lilac [&>td]:py-10 [&>td:first-child]:rounded-l-3xl [&>td:last-child]:rounded-r-3xl">
                   <td className="px-6 lg:px-12">{n + 1}</td>
                   <td className="px-4 font-mono tracking-wide">{applicationNo(v.id)}</td>
-                  <td className="max-w-[340px] px-4">{v.legal_name || <span className="text-soft">Not filled in yet</span>}</td>
+                  <td className="max-w-[21.25rem] px-4">{v.legal_name || <span className="text-soft">Not filled in yet</span>}</td>
                   <td className="px-4">{s ? <>{istDate(s.submitted_at)}{s.version > 1 ? <span className="block text-sm text-soft">Version {s.version}</span> : null}</> : <span className="text-soft">—</span>}</td>
                   <td className="px-4"><StatusText status={v.status} /></td>
                   <td className="px-4 pr-8 text-right">

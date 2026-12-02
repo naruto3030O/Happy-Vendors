@@ -95,7 +95,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
       <Section title="My invites" count={`${list.length} ${list.length === 1 ? "invite" : "invites"}`} id="mine" lead="Where each vendor you invited is now.">
         {!list.length ? (
           <div className="grid justify-items-center gap-3 py-6 text-center">
-            <Image src="/brand/empty-box.webp" alt="" width={180} height={187} className="h-auto w-[160px]" />
+            <Image src="/brand/empty-box.webp" alt="" width={180} height={187} className="h-auto w-[10rem]" />
             <p className="text-lg text-ink md:text-xl">No invites yet</p>
             <p className="text-base text-soft">Invite your first vendor above — you’ll follow their progress here.</p>
           </div>
@@ -157,7 +157,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         <ol className="mt-8 grid gap-8 md:grid-cols-3">
           {STEPS.map((s) => (
             <li key={s.n}>
-              <span aria-hidden className="block text-5xl font-semibold text-brand md:text-[60px]">{s.n}</span>
+              <span aria-hidden className="block text-5xl font-semibold text-brand md:text-[3.75rem]">{s.n}</span>
               <p className="mt-2 text-xl font-medium text-ink md:text-2xl">{s.title}</p>
               <p className="mt-1 text-base text-ink md:text-xl">{s.text}</p>
             </li>

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export const textRole = {
   tileLabel: "text-base font-medium text-ink",
-  metric: "text-[36px] leading-none font-semibold text-ink tabular-nums",
+  metric: "text-[2.25rem] leading-none font-semibold text-ink tabular-nums",
   meta: "text-sm text-soft",
   th: "text-sm font-medium text-soft",
   td: "text-base text-ink",
@@ -34,7 +34,7 @@ export function Meta({ children, className, reserve }: { children?: ReactNode; c
 export function Insight({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <p className={cn("flex items-start gap-2 text-base text-ink", className)}>
-      <Info aria-hidden className="mt-0.5 size-[18px] shrink-0 text-link" strokeWidth={1.75} />
+      <Info aria-hidden className="mt-0.5 size-[1.125rem] shrink-0 text-link" strokeWidth={1.75} />
       <span>{children}</span>
     </p>
   );

@@ -59,7 +59,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
 
       <Panel title="Staff accounts" count={`${staff.length} ${staff.length === 1 ? "account" : "accounts"} · ${invites?.length ?? 0} invited`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-base">
+          <table className="w-full min-w-[56.25rem] text-base">
             <thead className="text-left text-sm font-medium text-soft">
               <tr>
                 <th className="py-1 pr-2 font-medium">Name</th>

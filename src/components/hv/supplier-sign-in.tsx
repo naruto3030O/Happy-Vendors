@@ -32,7 +32,7 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
 
   const heading = (
     <div>
-      <h2 className="text-[40px] leading-tight font-semibold text-ink md:text-5xl">
+      <h2 className="text-[2.5rem] leading-tight font-semibold text-ink md:text-5xl">
         Sign <span className="text-brand">in</span>
       </h2>
       <p className="mt-1 text-lg font-medium text-ink md:text-2xl">Become a Happy Vendors supplier</p>
@@ -87,6 +87,7 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
         </form>
         <p className="mt-4 text-center text-base text-soft">Didn’t get the email? Check your spam folder</p>
         {footer}
+      <DemoVendorAccounts next={next} variant="inline" />
       </div>
     );
   }
@@ -121,20 +122,22 @@ export function SupplierSignIn({ next, banner }: { next?: string; banner?: { ton
         <div id="ml-status" role="status" aria-live="polite" className="min-h-6">
           {err && <Note tone={err.kind === "rate_limited" ? "warn" : "error"}>{err.message}</Note>}
         </div>
-        <button type="submit" disabled={pending} className={btn("dark", "lg", "mt-6 h-[70px] w-full text-lg md:text-xl")}>
+        <button type="submit" disabled={pending} className={btn("dark", "lg", "mt-6 h-[4.375rem] w-full text-lg md:text-xl")}>
           {pending ? "Sending…" : "Email me a sign-in link"}
         </button>
       </form>
       {footer}
+      <DemoVendorAccounts next={next} variant="inline" />
     </div>
   );
 }
 
 /** Dev mode: open a seeded supplier account with one click (no email). */
-export function DemoVendorAccounts({ next }: { next?: string }) {
+export function DemoVendorAccounts({ next, variant }: { next?: string; variant?: "float" | "inline" }) {
   return (
     <DemoAccounts
       title="Demo vendor accounts"
+      variant={variant}
       next={next}
       options={[
         { value: "vendor:vendor", label: "Vikram Vendor — new supplier, starts a fresh application" },

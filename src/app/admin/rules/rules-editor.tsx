@@ -104,7 +104,7 @@ export function RulesEditor({ current, nextVersion }: { current: Record<string, 
 
       <Panel id="required-documents" title="Required documents per business type">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-base">
+          <table className="w-full min-w-[45rem] text-base">
             <thead>
               <tr className="text-left text-sm text-soft">
                 <th className="py-2 pr-3 font-medium">Business type</th>

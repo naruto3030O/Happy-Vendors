@@ -28,7 +28,7 @@ export default async function VendorNotifications() {
       </div>
       {portal.length === 0 ? (
         <div className="grid justify-items-center gap-4 py-10 text-center">
-          <Image src="/brand/empty-box.webp" alt="" width={200} height={208} className="h-auto w-[180px]" />
+          <Image src="/brand/empty-box.webp" alt="" width={200} height={208} className="h-auto w-[11.25rem]" />
           <p className="text-lg text-ink md:text-2xl">No messages yet</p>
           <p className="text-base text-soft md:text-lg">We’ll write here when your checks finish or our team decides.</p>
         </div>

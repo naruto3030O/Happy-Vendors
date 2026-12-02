@@ -24,7 +24,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/st
         </Banner>
       )}
       {t?.status === "valid" && (
-        <section aria-label="New password" className="rounded-[28px] bg-lilac px-5 py-7 md:rounded-[36px] md:px-10 md:py-10">
+        <section aria-label="New password" className="rounded-[1.75rem] bg-lilac px-5 py-7 md:rounded-[2.25rem] md:px-10 md:py-10">
           <ResetForm token={token} email={t.email} />
         </section>
       )}

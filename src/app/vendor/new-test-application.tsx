@@ -32,7 +32,7 @@ export function DemoApplicationActions({ count, canStartNew }: { count: number; 
         </button>
       )}
       <Modal open={confirming} onClose={() => setConfirming(false)} label="Clear my test applications">
-        <h2 className="text-2xl font-semibold text-ink md:text-[30px]">Delete {n}?</h2>
+        <h2 className="text-2xl font-semibold text-ink md:text-[1.875rem]">Delete {n}?</h2>
         <p className="mt-4 text-base text-ink md:text-lg">
           This permanently deletes all {n} on this demo account, with their uploaded documents, checks and messages. It can’t be undone. Other suppliers’ applications are not touched.
         </p>
