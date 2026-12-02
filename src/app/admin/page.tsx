@@ -51,19 +51,44 @@ export default async function AdminDashboard() {
         </div>
       </div>
 
-      <OutcomeTiles counts={d.byOutcome} />
+      {/* Reading order: outcome totals → where work is waiting → recent runs → timing and diagnostics. */}
+      <Panel title="Runs by outcome" lead={`What each run ended in, over the last ${d.days} days (the same words as run history).`}>
+        <OutcomeTiles counts={d.byOutcome} />
+      </Panel>
+
+      <section aria-labelledby="waiting-h" className="grid gap-5 border-t border-dotted border-[#9A9A9A] pt-8">
+        <div className="grid gap-2">
+          <h2 id="waiting-h" className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">Where work is waiting</h2>
+          <p className="text-base text-ink/80 md:text-lg">Open applications right now: with a reviewer, or back with the vendor to fix.</p>
+        </div>
+        <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+          <div className="grid content-start gap-4">
+            <h3 className="text-xl font-semibold text-ink">Waiting for a reviewer <span className="text-base font-normal text-soft">{d.openCases.length}</span></h3>
+            {d.openCases.length ? <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} /> : <p className="text-base text-ink/80">Nothing is waiting for a reviewer.</p>}
+          </div>
+          <div className="grid content-start gap-4">
+            <h3 className="text-xl font-semibold text-ink">Waiting on vendors <span className="text-base font-normal text-soft">{d.pending.items.length}</span></h3>
+            {d.pending.items.length || Object.values(d.pending.buckets).some(Boolean) ? (
+              <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} />
+            ) : (
+              <p className="text-base text-ink/80">No vendor is waiting to fix anything.</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <Panel title="Recent runs" lead="The last 10 runs: what each ended in, and where the application is now." action={<Link href="/reviewer/runs" className="text-base font-medium text-link underline underline-offset-4">All runs →</Link>}>
+        <RunHistoryTable runs={d.runs.slice(0, 10)} decisions={decisions} empty="No runs yet." />
+      </Panel>
 
       {(() => {
-        // Cards with data share a two-column grid; an empty card becomes one compact line below,
-        // so no row is left half empty.
-        const pendingEmpty = !d.pending.items.length && Object.values(d.pending.buckets).every((n) => !n);
+        // Timing and diagnostics. Cards with data share a two-column grid; an empty card becomes one
+        // compact line below, so no row is left half empty.
         const cards = [
-          { key: "chart", title: "Applications checked · last 14 days", empty: d.overTime.every((x) => !x.total), emptyText: "No applications were checked in the last 14 days.", node: <RunsOverTimeChart days={d.overTime} /> },
-          { key: "lanes", title: "Runs sent back automatically or to a reviewer", empty: !d.lanes.total, emptyText: "No application has finished its checks yet.", node: <LaneSplit {...d.lanes} /> },
-          { key: "ttd", title: "Time to decision by priority", empty: !d.timeToDecision.overall.n && !d.timeToDecision.awaitingHuman, emptyText: "Nothing has been decided yet.", node: <TimeToDecisionPanel t={d.timeToDecision} /> },
-          { key: "checks", title: "Checks that fail most", empty: !d.topChecks.length, emptyText: "No check has failed in this period.", node: <TopChecks checks={d.topChecks} /> },
-          { key: "reviewer", title: "Waiting for a reviewer", empty: !d.openCases.length, emptyText: "Nothing is waiting for a reviewer.", node: <OpenCasesTable cases={d.openCases.slice(0, 6)} names={names} now={d.now} /> },
-          { key: "vendors", title: "Waiting on vendors", empty: pendingEmpty, emptyText: "No vendor is waiting to fix anything.", node: <PendingAgeingPanel items={d.pending.items} buckets={d.pending.buckets} /> },
+          { key: "chart", title: "Applications checked", lead: "Runs per day by outcome, last 14 days.", empty: d.overTime.every((x) => !x.total), emptyText: "No applications were checked in the last 14 days.", node: <RunsOverTimeChart days={d.overTime} /> },
+          { key: "lanes", title: "Sent back automatically or to a reviewer", lead: `Finished runs in the last ${d.days} days, by where the checks sent them.`, empty: !d.lanes.total, emptyText: "No application has finished its checks yet.", node: <LaneSplit {...d.lanes} /> },
+          { key: "ttd", title: "Time to decision by priority", lead: `From submission to decision, decided runs in the last ${d.days} days.`, empty: !d.timeToDecision.overall.n && !d.timeToDecision.awaitingHuman, emptyText: "Nothing has been decided yet.", node: <TimeToDecisionPanel t={d.timeToDecision} /> },
+          { key: "checks", title: "Checks that fail most", lead: `Share of finished runs each check stopped, last ${d.days} days.`, empty: !d.topChecks.length, emptyText: "No check has failed in this period.", node: <TopChecks checks={d.topChecks} /> },
         ];
         const full = cards.filter((c) => !c.empty);
         const empty = cards.filter((c) => c.empty);
@@ -72,7 +97,7 @@ export default async function AdminDashboard() {
             {full.length > 0 && (
               <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
                 {full.map((c, i) => (
-                  <Panel key={c.key} title={c.title} className={full.length % 2 === 1 && i === full.length - 1 ? "lg:col-span-2" : ""}>
+                  <Panel key={c.key} title={c.title} lead={c.lead} className={full.length % 2 === 1 && i === full.length - 1 ? "lg:col-span-2" : ""}>
                     {c.node}
                   </Panel>
                 ))}
@@ -92,7 +117,7 @@ export default async function AdminDashboard() {
         );
       })()}
 
-      <Panel title="Reviewers and deadlines" action={<SlaSweepButton />}>
+      <Panel title="Reviewers and deadlines" lead="Open cases per reviewer now, and decisions made on time in the last 30 days." action={<SlaSweepButton />}>
         <div className="grid gap-6">
           <StatRow
             items={[
@@ -118,7 +143,7 @@ export default async function AdminDashboard() {
         </div>
       </Panel>
 
-      <Panel title="Requests per requester · 90 days" action={<Link href="/admin/invites" className="text-base font-medium text-link underline underline-offset-4">All vendor invites →</Link>}>
+      <Panel title="Requests per requester" lead="Vendor invites each requester sent in the last 90 days." action={<Link href="/admin/invites" className="text-base font-medium text-link underline underline-offset-4">All vendor invites →</Link>}>
         <div className="grid gap-5">
           <DataTable
             rows={perRequester}
@@ -135,9 +160,6 @@ export default async function AdminDashboard() {
         </div>
       </Panel>
 
-      <Panel title="Recent runs" action={<Link href="/reviewer/runs" className="text-base font-medium text-link underline underline-offset-4">All runs →</Link>}>
-        <RunHistoryTable runs={d.runs.slice(0, 10)} decisions={decisions} empty="No runs yet." />
-      </Panel>
     </div>
   );
 }

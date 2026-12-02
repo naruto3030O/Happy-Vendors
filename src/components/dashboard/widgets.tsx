@@ -36,12 +36,16 @@ const STACK_ORDER: Outcome[] = ["approved", "pending", "needs_review", "rejected
  * A dashboard section on white (UI_FIX.md Section 1): a dotted divider, the 30px H2 that wraps
  * normally, any buttons BELOW the heading, then the content. No boxes.
  */
-export function Panel({ title, action, children, className = "", id }: { title: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+export function Panel({ title, lead, action, children, className = "", id }: { title: string; lead?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
     <section id={id} className={`grid min-w-0 scroll-mt-28 content-start gap-5 border-t border-dotted border-[#9A9A9A] pt-8 ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">{title}</h2>
-        {action && <div className="flex flex-wrap items-center gap-3">{action}</div>}
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h2 className="text-2xl leading-tight font-semibold text-ink md:text-[30px] md:leading-[40px]">{title}</h2>
+          {action && <div className="flex flex-wrap items-center gap-3">{action}</div>}
+        </div>
+        {/* What the panel counts and over which window. */}
+        {lead && <p className="text-base text-ink/80 md:text-lg">{lead}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
