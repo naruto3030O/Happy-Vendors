@@ -52,7 +52,7 @@ export function VendorHeader({ name, company, unread }: { name: string; company:
         <ProfileMenu name={name} company={company} />
       </div>
       {!focusMode && (
-        <nav aria-label="Main (mobile)" className="flex gap-6 overflow-x-auto px-4 pb-3 md:hidden">
+        <nav aria-label="Main (mobile)" className="no-scrollbar flex gap-6 overflow-x-auto overscroll-x-contain px-4 pb-3 md:hidden">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={n.match(path) ? "page" : undefined} className={cn("shrink-0 border-b-[3px] py-1 text-base", n.match(path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
               {n.label}

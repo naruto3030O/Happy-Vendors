@@ -91,7 +91,7 @@ export function StaffHeader({ role, name, email, unread }: { role: Role; name: s
         </nav>
         <Profile name={name} email={email} role={role} />
       </div>
-      <nav aria-label="Main (small screens)" className="flex gap-6 overflow-x-auto px-4 pb-3 lg:hidden">
+      <nav aria-label="Main (small screens)" className="no-scrollbar flex gap-6 overflow-x-auto overscroll-x-contain px-4 pb-3 lg:hidden">
         {flat.map((i) => (
           <Link key={i.href} href={i.href} aria-current={isActive(i, path) ? "page" : undefined} className={cn("shrink-0 border-b-[3px] py-1 text-base", isActive(i, path) ? "border-brand font-medium text-ink" : "border-transparent text-soft")}>
             {i.label}
