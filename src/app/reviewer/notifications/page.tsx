@@ -48,13 +48,21 @@ export default async function NotificationsPage() {
         </div>
       </div>
 
-      <section id="availability" aria-labelledby="avail-h" className="grid scroll-mt-28 gap-2 border-t border-dotted border-[#9A9A9A] pt-8">
-        <H2 id="avail-h">My availability</H2>
+      <section id="availability" aria-labelledby="avail-h" className="grid scroll-mt-28 gap-4 border-t border-dotted border-[#9A9A9A] pt-8">
+        <div className="grid gap-2">
+          <H2 id="avail-h">My availability</H2>
+          <p className="text-base text-ink/80 md:text-lg">Away cases go to other reviewers; urgent and escalation emails are never muted.</p>
+        </div>
         <AvailabilityToggles initial={{ outOfOffice: !!profile?.is_out_of_office, muteNonUrgent: !!profile?.mute_non_urgent }} />
       </section>
 
-      <section aria-labelledby="inbox-h" className="grid gap-2 border-t border-dotted border-[#9A9A9A] pt-8">
-        <H2 id="inbox-h">Inbox</H2>
+      <section aria-labelledby="inbox-h" className="grid gap-4 border-t border-dotted border-[#9A9A9A] pt-8">
+        <div className="grid gap-2">
+          <H2 id="inbox-h">
+            Inbox<span className="ml-3 align-middle text-base font-normal text-soft md:text-lg">{current.length} {current.length === 1 ? "notification" : "notifications"}</span>
+          </H2>
+          <p className="text-base text-ink/80 md:text-lg">Cases assigned to you, and reminders as their deadlines get close.</p>
+        </div>
         {!current.length ? (
           <p className="py-6 text-lg text-ink/90 md:text-xl">Nothing needs you right now. You’ll hear here when a case is assigned to you or a deadline gets close.</p>
         ) : (
@@ -85,10 +93,10 @@ function InboxRow({ n, closed }: { n: Row; closed?: boolean }) {
           {closed && <span className="ml-2 text-sm font-normal text-soft">· case closed</span>}
           {unread && <span className="sr-only"> (unread)</span>}
         </span>
-        <span className="block truncate text-sm text-soft">{n.body}</span>
+        <span className="mt-0.5 block text-base text-ink/80">{n.body}</span>
+        <span className="mt-1 block text-sm text-soft">{ist(n.sent_at)}</span>
         <DevOnly>{n.email_status && <span className="block text-sm text-soft">Dev · email: {n.email_status}</span>}</DevOnly>
       </span>
-      <span className="shrink-0 pt-0.5 text-sm text-soft">{ist(n.sent_at)}</span>
     </>
   );
   return (
