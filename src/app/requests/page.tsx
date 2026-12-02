@@ -88,11 +88,11 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         </div>
       )}
 
-      <Section title="Invite a vendor" id="invite">
+      <Section title="Invite a vendor" id="invite" lead="Tell us who you need, by when and why. The vendor gets a one-time link to apply.">
         <InviteForm urgentWithinDays={inv.urgent_within_days} spendThreshold={inv.spend_confirm_above_inr} today={today} />
       </Section>
 
-      <Section title={`My invites (${list.length})`} id="mine">
+      <Section title="My invites" count={`${list.length} ${list.length === 1 ? "invite" : "invites"}`} id="mine" lead="Where each vendor you invited is now.">
         {!list.length ? (
           <div className="grid justify-items-center gap-3 py-6 text-center">
             <Image src="/brand/empty-box.webp" alt="" width={180} height={187} className="h-auto w-[160px]" />
@@ -101,30 +101,30 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
           </div>
         ) : (
           <div className="grid gap-3">
-            <div aria-hidden className="hidden gap-x-8 px-6 text-sm font-medium text-soft md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
+            <div aria-hidden className="hidden gap-x-8 px-6 text-sm font-medium text-soft md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_9rem]">
               <span>Vendor</span>
-              <span>Needed by</span>
-              <span>Supplies</span>
+              <span>Request</span>
               <span>Status</span>
               <span className="text-right">Actions</span>
             </div>
           <ul className="grid gap-3">
             {list.map((r) => (
-              <li key={r.id} className="grid items-center gap-x-8 gap-y-2 rounded-3xl bg-lilac py-4 pr-6 pl-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_9rem]">
+              <li key={r.id} className="grid items-center gap-x-8 gap-y-3 rounded-3xl bg-lilac py-4 pr-6 pl-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_9rem]">
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-ink">{r.company_name}</p>
                   <p className="text-sm break-all text-soft">{r.contact_email}</p>
                 </div>
+                {/* The request, grouped apart from who the vendor is. */}
                 <div className="text-base text-ink">
-                  <span className="text-sm text-soft md:hidden">Needed by </span>
-                  {istDate(`${r.needed_by}T00:00:00+05:30`)}
-                  {r.urgent_justification && <span className="block text-sm text-[#9A5B00]">Urgent</span>}
-                </div>
-                <div className="text-base text-ink">
-                  <span className="text-sm text-soft md:hidden">Supplies </span>
-                  {r.category}
-                  {r.spend_status === "unverified" && <span className="block text-sm text-[#9A5B00]">Spend awaiting admin</span>}
-                  {r.spend_status === "confirmed" && <span className="block text-sm text-link">Spend confirmed</span>}
+                  <p>
+                    Needed by {istDate(`${r.needed_by}T00:00:00+05:30`)}
+                    {r.urgent_justification && <span className="ml-2 text-sm text-[#9A5B00]">Urgent</span>}
+                  </p>
+                  <p className="text-sm text-soft">
+                    Supplies {r.category}
+                    {r.spend_status === "unverified" && <span className="text-[#9A5B00]"> · spend awaiting admin</span>}
+                    {r.spend_status === "confirmed" && <span className="text-link"> · spend confirmed</span>}
+                  </p>
                 </div>
                 <div className="text-base">
                   <ProgressText {...progress(r, now)} />

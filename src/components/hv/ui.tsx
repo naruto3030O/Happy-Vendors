@@ -116,12 +116,38 @@ export function Lead({ children, className }: { children: ReactNode; className?:
  * A page section on white: a dotted divider, the H2, then any section buttons BELOW the heading
  * (never on top of it), then the content. Replaces boxed panels.
  */
-export function Section({ title, action, children, id, className, divider = true }: { title: ReactNode; action?: ReactNode; children: ReactNode; id?: string; className?: string; divider?: boolean }) {
+export function Section({
+  title,
+  lead,
+  count,
+  action,
+  children,
+  id,
+  className,
+  divider = true,
+}: {
+  title: ReactNode;
+  /** One line saying what the section is for: 8px under the title, 20px above the content. */
+  lead?: ReactNode;
+  /** Record count beside the title, e.g. "12 records". */
+  count?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  id?: string;
+  className?: string;
+  divider?: boolean;
+}) {
   return (
     <section id={id} aria-labelledby={id ? `${id}-h` : undefined} className={cn("grid min-w-0 scroll-mt-28 content-start gap-5", divider && "border-t border-dotted border-[#9A9A9A] pt-8", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <H2 id={id ? `${id}-h` : undefined}>{title}</H2>
-        {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <H2 id={id ? `${id}-h` : undefined}>
+            {title}
+            {count !== undefined && count !== null ? <span className="ml-3 align-middle text-base font-normal text-soft md:text-lg">{count}</span> : null}
+          </H2>
+          {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
+        </div>
+        {lead ? <p className="text-base text-ink/80 md:text-lg">{lead}</p> : null}
       </div>
       <div className="min-w-0">{children}</div>
     </section>

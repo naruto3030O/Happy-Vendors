@@ -20,14 +20,14 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/staff">)
 
   return (
     <AuthPage aside={<HeroArt src="/brand/staff-desk.webp" width={968} height={1000} />}>
-      <PageTitle green="sign in" sub="For Happy Vendors employees: requesters, reviewers and administrators. Accounts are created by invitation from an administrator.">
+      <PageTitle green="sign in" sub="Employees only: requesters, reviewers and administrators. Accounts are created by invitation from an administrator.">
         Staff
       </PageTitle>
       {banner && <Banner tone={banner.tone}>{banner.text}</Banner>}
       <section aria-label="Sign in" className="rounded-[28px] bg-lilac px-5 py-7 md:rounded-[36px] md:px-10 md:py-10">
         <StaffForm next={next} />
       </section>
-      <p className="text-base text-ink md:text-lg">
+      <p className="-mt-3 text-base text-soft">
         Applying to become a supplier? <TextLink href="/">Use the supplier sign-in</TextLink>
       </p>
       {settings.demo_mode && (
