@@ -287,6 +287,21 @@ export function CaseWorkspace({ data, meta }: { data: CaseData; meta?: ReactNode
         ? { text: "All changes saved", tone: "ok" as const }
         : { text: "Saved on every tick", tone: "muted" as const };
   useLeaveGuard(unsaved, "Your checklist is still saving. Leave anyway?");
+  // Page hidden or closing: send every unconfirmed tick with keepalive, so a fast reload keeps them.
+  useEffect(() => {
+    const flush = () => {
+      const items = queue.unsaved();
+      if (!items.length) return;
+      void fetch("/api/checklist", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ runId: data.runId, items }) }).catch(() => {});
+    };
+    const onHidden = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHidden);
+    };
+  }, [queue, data.runId]);
 
   function tick(key: string, checked: boolean) {
     setTicks((t) => ({ ...t, [key]: { checked, by: data.me.id, at: new Date().toISOString() } }));

@@ -20,6 +20,7 @@ export class TickQueue<T> {
   private confirmed = new Map<string, number>();
   private chain: Promise<void> = Promise.resolve();
   private lastSeq = 0;
+  private inFlight = false;
 
   constructor(
     /** Saves every item still pending in one request (one write on the server). */
@@ -28,13 +29,18 @@ export class TickQueue<T> {
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** Record the reviewer's latest wish for an item and queue its save. Resolves when the queue drains. */
+  /**
+   * Record the reviewer's latest wish for an item and queue its save. The first change goes out at
+   * once (the queue is idle); changes made while a save is in flight go together in the next one.
+   * Resolves when the queue drains.
+   */
   set(key: string, checked: boolean): Promise<void> {
     // Time-based so a later page load (new queue) still outranks earlier saves.
     const seq = (this.lastSeq = Math.max(this.now(), this.lastSeq + 1));
     this.desired.set(key, { checked, seq });
     this.onState(key, "saving");
-    this.chain = this.chain.then(() => this.flush());
+    // Idle: send now (synchronously starts the request). Busy: go with the next batch.
+    this.chain = this.inFlight ? this.chain.then(() => this.flush()) : Promise.all([this.chain, this.flush()]).then(() => undefined);
     return this.chain;
   }
 
@@ -50,6 +56,14 @@ export class TickQueue<T> {
     return !!d && this.confirmed.get(key) !== d.seq;
   }
 
+  /**
+   * Every wish the server hasn't confirmed, including ones in flight or queued behind a slow save.
+   * Sent with fetch keepalive when the page is hidden or closed, so a fast reload loses nothing.
+   */
+  unsaved(): { key: string; checked: boolean; seq: number }[] {
+    return [...this.desired.entries()].filter(([k, d]) => this.confirmed.get(k) !== d.seq).map(([key, d]) => ({ key, checked: d.checked, seq: d.seq }));
+  }
+
   /** True while any item has an unconfirmed wish. */
   anyPending(): boolean {
     return [...this.desired.keys()].some((k) => this.pending(k));
@@ -60,11 +74,14 @@ export class TickQueue<T> {
     const batch = [...this.desired.entries()].filter(([k, d]) => this.sent.get(k) !== d.seq).map(([key, d]) => ({ key, checked: d.checked, seq: d.seq }));
     if (!batch.length) return;
     for (const b of batch) this.sent.set(b.key, b.seq);
+    this.inFlight = true;
     let r: TickResult<T>;
     try {
       r = await this.send(batch);
     } catch {
       r = { ok: false, error: "Network problem" };
+    } finally {
+      this.inFlight = false;
     }
     for (const b of batch) {
       if (this.desired.get(b.key)?.seq !== b.seq) continue; // stale: a newer action is queued behind this one

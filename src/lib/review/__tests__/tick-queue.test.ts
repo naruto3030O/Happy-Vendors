@@ -72,4 +72,19 @@ describe("checklist save queue", () => {
     expect(states.at(-1)).toBe("saved");
     expect(s.stored.address_verified.checked).toBe(true);
   });
+
+  it("fast reload: ticks behind a slow save are sent on page hide and none are lost (QA final 1)", async () => {
+    const s = fakeServer({ delays: [2_000] }); // the first save hasn't answered when the page reloads
+    const q = new TickQueue<Server>(s.send, () => {});
+    void q.set("legal_name_verified", true); // goes out at once
+    void q.set("gstin_matches", true); // queued behind the slow save
+    void q.set("pan_verified", true);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(s.requests).toEqual([1]); // the first change was sent immediately, alone
+    // pagehide → the case view posts queue.unsaved() with keepalive
+    const exit = q.unsaved();
+    expect(exit.map((i) => i.key).sort()).toEqual(["gstin_matches", "legal_name_verified", "pan_verified"]);
+    await s.send(exit); // what /api/checklist saves (same latest-wins rule)
+    expect(Object.keys(s.stored).sort()).toEqual(["gstin_matches", "legal_name_verified", "pan_verified"]);
+  });
 });
