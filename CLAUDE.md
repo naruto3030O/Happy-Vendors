@@ -802,6 +802,13 @@ Know for each tech choice in Section 4: what it is, why you chose it, and one al
     - **Checklist saves** go through `TickQueue` (`src/lib/review/tick-queue.ts`): one save at a time per case, latest action wins, each item shows Saving… / Saved / Couldn't save — Retry. The server stores a per-item `seq` and ignores an older one.
     - Findings' internal text passes through `plainFinding()` with Dev Mode off (no field keys, rule codes or ids); Dev Mode also shows the stored text.
 74. **Pages never rely on Realtime alone.** `RealtimeRefresh` re-fetches once subscribed. While a page waits on a result (`poll`, e.g. the vendor status page while "Checking"), it also refreshes every 3 s, stopping when the status changes or after 3 minutes. If Realtime hasn't connected within 6 s, or drops, it refreshes every 10 s and the badge says "Updating every few seconds" instead of "Connecting…". The live run view snapshots every 3 s while the run is in progress. `npm run test:realtime` signs the demo supplier in by email-link token (suppliers have no password).
+75. **Email link origin (UI_FIX_2 A1).** `siteUrl()` (`src/lib/env.ts`) and `linkBase()` (`src/lib/site-url.ts`) build every emailed link: sign-in, staff invite, password reset, vendor invite, fix links, reviewer emails.
+    - Inside a request, the request's own origin is used, but only if it is one of ours: `NEXT_PUBLIC_SITE_URL`, or the `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL` / `VERCEL_BRANCH_URL` Vercel sets itself. A forged Host header can't redirect one-time tokens.
+    - Background jobs use `NEXT_PUBLIC_SITE_URL`. On Vercel a localhost value is ignored in favour of the production URL.
+    - Supabase still replaces any `emailRedirectTo` that isn't on its Redirect URLs list with its Site URL, so both Supabase settings must name the live URL.
+76. **Plain words on staff screens (A2).** `plainText()` translates rule codes (to their check names), status enums and `snake_case` keys in stored text; new runs write plain decision reasons and stage summaries. Duplicate-GSTIN evidence stores company names, not ids. `src/lib/__tests__/plain-words.test.ts` renders every fixture's run view with Dev Mode off and fails on any `UPPER_SNAKE`, `lower_snake` or UUID.
+77. **Checklist saves (A3).** All pending ticks go in one request (`tickChecklistItems`, one write; latest action wins per item). The section shows "Saving changes…" → "All changes saved", and the browser and in-app links ask before leaving while anything is unsaved.
+78. **Staff layout rhythm (UI_FIX_2 B).** `Section` and `Panel` take `lead` (one line, 8 px under the title, 20 px before the content) and `count` (beside the title). Settings pages keep version history in a collapsed secondary section. The admin dashboard reads: outcome totals → where work is waiting → recent runs → timing and diagnostics.
 
 ---
 
@@ -1111,3 +1118,12 @@ Design system screen by screen, the remaining Section 16 micro-interactions (cas
 - Live report: the vendor status page stayed on "Checking" after a 7 s run until reloaded, and staff pages showed "Connecting…" for a long time.
 - `npm run test:realtime` on the live project passes (7/7): the demo supplier subscribes in about 250 ms and hears only its own run. Delivery works server-side, so the browser connection is the weak point.
 - Fix: refresh once subscribed (kept), a 3 s poll while "Checking" (3-minute cap), and a 10 s fallback with an honest badge when Realtime isn't connected; the same for the live run view.
+
+**UI_FIX_2.md (2026-12-02)** (Assumptions 75–78):
+- A1: emailed links use the request's own origin when it is ours, never localhost on Vercel (test added). Needs the Vercel env var and Supabase URL settings named in the hand-over.
+- A2: no raw codes, enums, snake_case keys or ids on staff pages with Dev Mode off. A rendering test covers every fixture's run view, and a crawl of every staff page found none.
+- A3: "Saving changes…" / "All changes saved", a leave warning while unsaved, and one batched write for quick ticks.
+- A4: the correction heading is just the subject; the version is a muted line below.
+- Part B: vendor screens (only the listed items), staff sign-in, requester page, review queue, case header, decision panel, run detail, notifications, admin dashboard, settings pages, users, invites, audit.
+- 265 tests and 57 RLS checks pass; `next build` passes.
+- Not checked in a real browser (no browser here): phone width 390 px, the leave warning and the live magic-link email. A static check found no fixed width that forces sideways page scrolling.
