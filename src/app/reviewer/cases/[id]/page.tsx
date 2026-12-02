@@ -1,3 +1,4 @@
+import { applicationNo } from "@/lib/vendor/status";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -118,6 +119,7 @@ export default async function CasePage({ params }: PageProps<"/reviewer/cases/[i
           <div className="grid gap-2">
             <h1 className="text-3xl leading-tight font-semibold tracking-tight text-ink md:text-5xl">{vendor.legal_name}</h1>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-soft md:text-lg">
+              <span>Application <span className="font-medium text-ink">{applicationNo(vendor.id)}</span></span>
               <span className="tracking-wider text-ink">{vendor.gstin ? formatGstinForDisplay(vendor.gstin) : "—"}</span>
               <StatusText staff status={vendor.status} />
             </p>
