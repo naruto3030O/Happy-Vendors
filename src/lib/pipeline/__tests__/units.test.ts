@@ -33,7 +33,7 @@ describe("decide (Section 10)", () => {
   it("blocker → recommend reject, but run/vendor stay needs_review until a human confirms", () => {
     const d = decide([f("PAN_GSTIN_MISMATCH"), f("MISSING_DOCUMENT")], "auto_clean");
     expect(d).toMatchObject({ runDecision: "needs_review", vendorStatus: "needs_review", recommendation: "reject", needsHuman: true });
-    expect(d.reasons[0]).toContain("PAN_GSTIN_MISMATCH");
+    expect(d.reasons[0]).toContain("PAN doesn’t match the PAN inside the GSTIN"); // plain words, never the rule code (A2)
   });
 });
 

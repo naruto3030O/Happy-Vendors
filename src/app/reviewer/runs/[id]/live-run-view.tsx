@@ -330,7 +330,7 @@ export function LiveRunView(props: {
                   {s.summary && (
                     <span className="basis-full pl-11 text-base text-ink">
                       {plainText(plainSummary(s.summary))}
-                      {plainSummary(s.summary) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
+                      {plainText(plainSummary(s.summary)) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
                     </span>
                   )}
                 </summary>
@@ -350,10 +350,9 @@ export function LiveRunView(props: {
                           Expected {f.expected ?? "—"} · found {f.actual ?? "—"}
                         </p>
                       )}
-                      {f.evidence?.snippet && (
+                      {f.evidence?.snippet && plainFinding(f.evidence.snippet) && (
                         <p className="mt-1 text-sm text-soft">
-                          Source: {f.evidence.slot ? slotLabel(f.evidence.slot) : "document"}
-                          {f.evidence.page ? `, page ${f.evidence.page}` : ""} — “{f.evidence.snippet}”
+                          {f.evidence.slot ? `Source: ${slotLabel(f.evidence.slot)}${f.evidence.page ? `, page ${f.evidence.page}` : ""} — ` : "Details: "}“{plainFinding(f.evidence.snippet)}”
                         </p>
                       )}
                       <p className="mt-1 text-sm text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal only)"}</p>

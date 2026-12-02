@@ -93,14 +93,15 @@ export const registry: StageDef = {
           }
         }
       }
-    } else out.ifsc = "skipped (IFSC missing or invalid)";
+    } else out.ifsc = "IFSC not looked up (missing or invalid)";
 
     const gst = out.gst as { status?: string; record?: { status: string } } | string;
-    const gstText = typeof gst === "string" ? gst : gst.status === "found" ? `GSTIN ${gst.record!.status}` : `GSTIN ${gst.status}`;
+    const gstText =
+      typeof gst === "string" ? gst : gst.status === "found" ? `GSTIN ${gst.record!.status.toLowerCase()} in the GST registry (simulated)` : gst.status === "not_found" ? "GSTIN not found in the GST registry (simulated)" : "GST registry lookup unavailable";
     const ifscRes = out.ifsc as { status?: string; info?: { bank: string; branch: string; source: string } } | string;
     const ifscText =
-      typeof ifscRes === "string" ? ifscRes : ifscRes.status === "found" ? `IFSC → ${ifscRes.info!.bank}, ${ifscRes.info!.branch} (${ifscRes.info!.source})` : `IFSC ${ifscRes.status}`;
-    return { summary: `${gstText} in simulated registry; ${ifscText}.`, output: out, findings };
+      typeof ifscRes === "string" ? ifscRes : ifscRes.status === "found" ? `IFSC → ${ifscRes.info!.bank}, ${ifscRes.info!.branch}` : ifscRes.status === "not_found" ? "IFSC not found in the bank directory" : "IFSC lookup unavailable";
+    return { summary: `${gstText}; ${ifscText}.`, output: out, findings };
   },
 };
 
@@ -147,7 +148,7 @@ export const bankMatch: StageDef = {
       }
     }
     return {
-      summary: `Holder name score ${d.score} → ${d.band.toUpperCase()} (pass ≥ ${d.bands.pass_at_or_above}, review ≥ ${d.bands.review_at_or_above}).`,
+      summary: `${d.band === "pass" ? "Account holder name matches" : d.band === "review" ? "Account holder name only partly matches" : "Account holder name doesn’t match"} (score ${d.score}; match from ${d.bands.pass_at_or_above}, a person checks from ${d.bands.review_at_or_above}).`,
       output: {
         legalName: { raw: d.rawA, normalized: d.normalizedA },
         holderName: { raw: d.rawB, normalized: d.normalizedB },
@@ -242,7 +243,8 @@ export const risk: StageDef = {
           makeFinding(ctx.rules, "risk", "DUPLICATE_APPLICATION", {
             internal: `GSTIN ${gstin} already has application(s): ${same.map((v) => `${v.id} [${v.status}]`).join(", ")}.`,
             field: "gstin",
-            evidence: { snippet: same.map((v) => v.id).join(",") },
+            // Names for the reviewer; the ids stay in the internal message (shown in Dev Mode).
+            evidence: { snippet: same.map((v) => `${v.legal_name ?? "Unnamed application"} (${v.status})`).join(", ") },
           }),
         );
       }

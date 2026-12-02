@@ -565,7 +565,7 @@ export function CaseWorkspace({ data }: { data: CaseData }) {
                     <p className="mt-1">{plainFinding(f.internal_message ?? "")}</p>
                     {plainFinding(f.internal_message ?? "") !== (f.internal_message ?? "") && <DevOnly><p className="mt-1 text-sm text-soft">{f.internal_message}</p></DevOnly>}
                     {(f.expected || f.actual) && <p className="mt-1 text-sm">Expected <span className="text-ink">{f.expected ?? "—"}</span> · found <span className="text-ink">{f.actual ?? "—"}</span></p>}
-                    {f.evidence?.snippet && <p className="mt-1 text-sm text-soft">Source: {slotLabel(f.evidence.slot)}{f.evidence.page ? `, page ${f.evidence.page}` : ""} — “{f.evidence.snippet}”</p>}
+                    {f.evidence?.snippet && plainFinding(f.evidence.snippet) && <p className="mt-1 text-sm text-soft">{f.evidence.slot ? `Source: ${slotLabel(f.evidence.slot)}${f.evidence.page ? `, page ${f.evidence.page}` : ""} — ` : "Details: "}“{plainFinding(f.evidence.snippet)}”</p>}
                     <p className="mt-1 text-sm text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal only)"}</p>
                   </li>
                 ))}

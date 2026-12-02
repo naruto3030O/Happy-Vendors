@@ -3,7 +3,9 @@ import { DevOnly } from "@/components/hv/dev-mode";
 import { auditLabel } from "@/lib/labels";
 
 const ROLE_WORD: Record<string, string> = { admin: "Admin", reviewer: "Reviewer", requester: "Requester", vendor: "Supplier", staff: "Staff", system: "Automatic" };
-const ENTITY_WORD: Record<string, string> = { auth: "Sign-in", run: "Case", vendor: "Vendor", profile: "User", rules_config: "Rules", checklist_config: "Checklist", settings: "Settings", database: "Demo data", vendor_invite: "Vendor invite" };
+const ENTITY_WORD: Record<string, string> = { auth: "Sign-in", run: "Case", vendor: "Vendor", profile: "User", rules_config: "Rules", checklist_config: "Checklist", settings: "Settings", database: "Demo data", vendor_invite: "Vendor invite", audit_log: "Audit log", system: "System", config: "Configuration", strategic_partners: "Strategic partners", risk_flag: "Risk flag" };
+/** Never a raw key on screen (A2): unknown entities read as words. */
+const entityWord = (e: string) => ENTITY_WORD[e] ?? (e.charAt(0).toUpperCase() + e.slice(1)).replace(/_/g, " ");
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { queryAudit } from "@/lib/audit/query";
@@ -60,7 +62,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         <select name="entity" defaultValue={f.entity ?? ""}>
           <option value="">Anything</option>
           {ENTITIES.map((e) => (
-            <option key={e} value={e}>{ENTITY_WORD[e] ?? e}</option>
+            <option key={e} value={e}>{entityWord(e)}</option>
           ))}
         </select>
         </label>
@@ -109,13 +111,14 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
                     <DevOnly><span className="block text-sm text-soft">{r.action}</span></DevOnly>
                   </td>
                   <td className="py-3 pr-3 text-sm">
-                    {ENTITY_WORD[r.entity] ?? r.entity}
-                    {r.entity_id ? (
+                    {entityWord(r.entity)}
+                    {r.entity_id && r.entity === "run" ? (
                       <>
                         {" · "}
-                        {r.entity === "run" ? <Link className="font-medium text-link underline underline-offset-4" href={`/reviewer/cases/${r.entity_id}`}>{String(r.entity_id).slice(0, 8)}</Link> : String(r.entity_id).slice(0, 8)}
+                        <Link className="font-medium text-link underline underline-offset-4" href={`/reviewer/cases/${r.entity_id}`}>Open case</Link>
                       </>
                     ) : null}
+                    {r.entity_id ? <DevOnly> · {String(r.entity_id).slice(0, 8)}</DevOnly> : null}
                   </td>
                   <td className="py-3 text-sm">
                     <DevOnly>

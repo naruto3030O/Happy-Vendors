@@ -166,8 +166,40 @@ export const auditLabel = (action: string) => AUDIT_LABEL[action] ?? humanize(ac
  * Stored sentences from earlier runs, in plain words: autonomy keys and ISO dates
  * ("autonomy is assist", "2026-12-02") become "a person confirms every decision", "Wed 2 Dec".
  */
+const STORED_PHRASES: [RegExp, string][] = [
+  [/AI recommends APPROVE/g, "AI recommends approval"],
+  [/AI recommends REJECT \(human must confirm\)/g, "AI recommends rejection (a person must confirm)"],
+  [/Sent back to vendor \(PENDING\)/g, "Sent back to the vendor for fixes"],
+  [/\bGSTIN not_found in simulated registry/g, "GSTIN not found in the GST registry (simulated)"],
+  [/\bGSTIN unavailable in simulated registry/g, "GST registry lookup unavailable"],
+  [/\bGSTIN not_found\b/g, "GSTIN not found in the registry"],
+  [/\bGSTIN unavailable\b/g, "GST registry lookup unavailable"],
+  [/\bIFSC not_found\b/g, "IFSC not found in the bank directory"],
+  [/\bIFSC unavailable\b/g, "IFSC lookup unavailable"],
+  [/ in simulated registry/g, " in the GST registry (simulated)"],
+  [/\s*\((razorpay|fallback)\)/g, ""],
+  [/Holder name score ([\d.]+) → (PASS|REVIEW|FAIL) \(pass ≥ ([\d.]+), review ≥ ([\d.]+)\)/g, "Account holder name $2 (score $1; match from $3, a person checks from $4)"],
+  [/Account holder name PASS /g, "Account holder name matches "],
+  [/Account holder name REVIEW /g, "Account holder name only partly matches "],
+  [/Account holder name FAIL /g, "Account holder name doesn’t match "],
+  [/\(pass ≥ ([\d.]+), review ≥ ([\d.]+)\)/g, "(match from $1, a person checks from $2)"],
+  [/\b(\d+) (blocker|review) finding\(s\)/g, "$1 finding(s)"],
+];
+
+/** A rule code in stored text → its plain check name, e.g. GSTIN_FORM_VS_CERT → "typed GSTIN differs from the GST certificate". */
+const codeWords = (code: string) => {
+  const label = CHECK_LABEL[code];
+  if (label) return /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+  return code.toLowerCase().replace(/_/g, " ");
+};
+
 export function plainText(t: string): string {
-  return t
+  let s = t;
+  for (const [re, to] of STORED_PHRASES) s = s.replace(re, to);
+  return s
+    // rule codes and enum values (UPPER_SNAKE / lower_snake) never reach the screen as-is
+    .replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, codeWords)
+    .replace(/\b(needs_review|auto_clean|request_info|not_found|in_progress)\b/g, (k) => (k === "needs_review" ? "needs review" : k === "auto_clean" ? "clean applications are approved automatically" : k.replace(/_/g, " ")))
     .replace(/autonomy is assist, so a reviewer confirms/g, "a person confirms every decision, so a reviewer will confirm")
     .replace(/autonomy is auto_clean, so the vendor is approved automatically/g, "clean applications are approved automatically")
     .replace(/\bautonomy is assist\b/g, "a person confirms every decision")

@@ -10,6 +10,7 @@
  * is stored as needs_review (recommendation "reject" lives in staff-only stage output) until a
  * human confirms — the vendor is never told "rejected" by the machine alone.
  */
+import { checkLabel } from "@/lib/labels";
 import { SEVERITY_RANK, type Finding, type Severity, type StageStatus } from "./types";
 
 export type Recommendation = "approve" | "reject" | "request_info" | "review";
@@ -34,7 +35,8 @@ export function decide(findings: Finding[], autonomy: "assist" | "auto_clean"): 
     (h, f) => (h === null || SEVERITY_RANK[f.severity] > SEVERITY_RANK[h] ? f.severity : h),
     null,
   );
-  const codes = (s: Severity) => [...new Set(findings.filter((f) => f.severity === s).map((f) => f.check_code))].join(", ");
+  // Plain check names (labels.ts), never rule codes: the reasons are shown to reviewers as they are.
+  const codes = (s: Severity) => [...new Set(findings.filter((f) => f.severity === s).map((f) => checkLabel(f.check_code)))].join("; ");
 
   if (counts.blocker > 0) {
     return {

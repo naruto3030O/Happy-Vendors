@@ -119,10 +119,10 @@ export const decision: StageDef = {
     }
 
     const label: Record<string, string> = {
-      approve: "AI recommends APPROVE",
-      reject: "AI recommends REJECT (human must confirm)",
-      request_info: "Sent back to vendor (PENDING)",
-      review: "Needs human review",
+      approve: "AI recommends approval",
+      reject: "AI recommends rejection (a person must confirm)",
+      request_info: "Sent back to the vendor for fixes",
+      review: "Needs a reviewer",
     };
     return {
       status: d.recommendation === "approve" ? "passed" : d.recommendation === "reject" ? "failed" : "warning",
