@@ -46,6 +46,8 @@ export function DevModeProvider({ available, children }: { available: boolean; c
   return (
     <Ctx.Provider value={value}>
       {children}
+      {/* Phones: room under the page so the small switch never sits on top of content at the end. */}
+      {available && <div aria-hidden className="h-14 sm:hidden" />}
       {available && <DevModeSwitch />}
     </Ctx.Provider>
   );
@@ -65,12 +67,12 @@ function DevModeSwitch() {
       role="switch"
       aria-checked={on}
       onClick={() => set(!on)}
-      style={{ bottom: "calc(var(--hv-bottom-bar, 0px) + 20px)" }}
-      className="hv-gradient fixed right-4 z-[60] inline-flex h-12 items-center gap-4 rounded-full pr-3 pl-6 text-lg text-[#3F3F3F] shadow-[0_2px_10px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:right-8"
+      style={{ bottom: "calc(var(--hv-bottom-bar, 0px) + var(--hv-pill-gap, 12px))" }}
+      className="hv-gradient fixed right-3 z-[60] inline-flex h-9 items-center gap-2 rounded-full pr-2 pl-3.5 text-sm text-[#3F3F3F] shadow-[0_2px_10px_rgba(0,0,0,0.08)] [--hv-pill-gap:12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:right-4 sm:h-12 sm:gap-4 sm:pr-3 sm:pl-6 sm:text-lg sm:[--hv-pill-gap:20px] md:right-8"
     >
       Dev Mode
-      <span aria-hidden className={cn("grid size-6 place-items-center rounded-full bg-white")}>
-        <span className={cn("size-4 rounded-full transition-colors", on ? "bg-[#5BE407] ring-2 ring-white" : "bg-white")} />
+      <span aria-hidden className={cn("grid size-5 place-items-center rounded-full bg-white sm:size-6")}>
+        <span className={cn("size-3 rounded-full transition-colors sm:size-4", on ? "bg-[#5BE407] ring-2 ring-white" : "bg-white")} />
       </span>
       <span className="sr-only">{on ? "on" : "off"}</span>
     </button>
