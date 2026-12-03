@@ -10,7 +10,7 @@ import { HeaderRule, Logo } from "./brand";
 
 const NAV = [
   { href: "/vendor", label: "My application", match: (p: string) => p === "/vendor" || p.startsWith("/vendor/application") },
-  { href: "/vendor/runs", label: "Run history", match: (p: string) => p === "/vendor/runs" },
+  { href: "/vendor/runs", label: "Run history", match: (p: string) => p === "/vendor/runs" || p.startsWith("/vendor/runs/") },
   { href: "/vendor/notifications", label: "Notifications", match: (p: string) => p.startsWith("/vendor/notifications") },
   { href: "/vendor/help", label: "Help", match: (p: string) => p.startsWith("/vendor/help") },
 ];

@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it } from "vitest";
-import { LiveRunView, type FindingRow, type RunRow, type StageRow } from "@/app/reviewer/runs/[id]/live-run-view";
+import { LiveRunView, type FindingRow, type RunRow, type StageRow } from "@/components/review/live-run-view";
 import { checkLabel, plainFinding, plainText } from "@/lib/labels";
 import type { Db } from "@/lib/pipeline/types";
 import { MemoryDb } from "@/lib/testing/memory-db";

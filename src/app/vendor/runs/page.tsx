@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { applicationNo, istDateTime } from "@/lib/vendor/status";
+import { applicationNo, istDateTime, vendorRunOutcome } from "@/lib/vendor/status";
 import { SiteFooter } from "@/components/hv/brand";
 import { StatusText } from "@/components/hv/status-badge";
 import { DataTable } from "@/components/hv/text";
@@ -36,7 +36,7 @@ export default async function VendorRunHistory() {
   return (
     <div className="grid gap-8 md:gap-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageTitle green="history" sub="See the checks for each submission and where its application stands today.">Run</PageTitle>
+        <PageTitle green="history" sub="Watch checks as they run or replay a completed run stage by stage.">Run</PageTitle>
         {runs.length > 0 && (
           <RealtimeRefresh channel="vendor-run-history" subs={[{ table: "runs" }, { table: "messages" }]}
             poll={runs.some((run) => run.status === "queued" || run.status === "running")} />
@@ -58,14 +58,21 @@ export default async function VendorRunHistory() {
             ) },
             { key: "version", label: "Version", width: "minmax(0,0.55fr)", render: (run) => run.submissions.version },
             { key: "started", label: "Run started (IST)", width: "minmax(0,1fr)", render: (run) => istDateTime(run.created_at) },
-            { key: "outcome", label: "Checks outcome", width: "minmax(0,1.1fr)", render: (run) => {
-              if (run.status === "failed") return <span className="text-soft">Checks could not finish</span>;
-              if (run.status !== "completed") return <StatusText status="processing" />;
-              if (run.decision === "pending") return <span className="text-[#9A5B00]">Sent back for fixes</span>;
-              if (run.decision === "approved") return <StatusText status="approved" />;
-              return <span>Sent to our team for review</span>;
-            } },
-            { key: "current", label: "Application now", width: "minmax(0,1.05fr)", render: (run) => <StatusText status={run.submissions.vendors.status} /> },
+            { key: "outcome", label: "Checks outcome", width: "minmax(0,1.1fr)", render: vendorRunOutcome },
+            { key: "current", label: "Application now", width: "minmax(0,1fr)", render: (run) => <StatusText status={run.submissions.vendors.status} /> },
+            { key: "actions", label: "Actions", width: "minmax(0,0.95fr)", render: (run) => (
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <Link href={`/vendor/runs/${run.id}`} className={linkText}>
+                  {run.status === "queued" || run.status === "running" ? "Watch live" : "Open"}
+                  <span className="sr-only"> {applicationNo(run.submissions.vendors.id)}, version {run.submissions.version}</span>
+                </Link>
+                {run.status === "completed" && (
+                  <Link href={`/vendor/runs/${run.id}?replay=1`} className={linkText}>
+                    Replay<span className="sr-only"> {applicationNo(run.submissions.vendors.id)}, version {run.submissions.version}</span>
+                  </Link>
+                )}
+              </div>
+            ) },
           ]}
         />
       )}

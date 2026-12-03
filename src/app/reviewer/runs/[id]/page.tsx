@@ -4,7 +4,7 @@ import { formatGstinForDisplay, sanitizeId } from "@/lib/validators";
 import { OUTCOME_LABEL, outcomeOf, reviewDecisions, type ReviewRec, type RunRec } from "@/lib/dashboard/metrics";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { LiveRunView, type FindingRow, type RunRow, type StageRow } from "./live-run-view";
+import { LiveRunView, type FindingRow, type RunRow, type StageRow } from "@/components/review/live-run-view";
 
 /**
  * Live run view (CLAUDE.md Section 14): server renders the current state through RLS, then the

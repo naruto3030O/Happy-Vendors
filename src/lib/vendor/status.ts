@@ -27,3 +27,11 @@ const IST: Intl.DateTimeFormatOptions = { timeZone: "Asia/Kolkata", day: "numeri
 const IST_TIME: Intl.DateTimeFormatOptions = { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
 export const istDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-IN", IST) : "");
 export const istDateTime = (iso: string | null | undefined) => (iso ? `${new Date(iso).toLocaleString("en-IN", IST_TIME)} IST` : "");
+
+export function vendorRunOutcome(run: { status: string; decision: string | null }) {
+  if (run.status === "failed") return "Checks could not finish";
+  if (run.status !== "completed") return "Checking";
+  if (run.decision === "approved") return "Approved";
+  if (run.decision === "pending") return "Sent back for fixes";
+  return "Sent to our team for review";
+}

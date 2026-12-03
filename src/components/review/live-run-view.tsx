@@ -5,13 +5,14 @@ import { DevOnly } from "@/components/hv/dev-mode";
 import { checkLabel, decisionLabel, fieldLabel, plainFinding, plainText, recommendationLabel, RUN_STATUS_LABEL, slotLabel, TRIGGER_LABEL } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/client";
 import { LiveBadge } from "@/components/realtime-refresh";
+import { vendorRunOutcome } from "@/lib/vendor/status";
 import { formatDuration, OUTCOME_LABEL } from "@/lib/dashboard/metrics";
 
 export type StageRow = {
   order: number;
   key: string;
   label: string;
-  status: "waiting" | "running" | "passed" | "warning" | "failed" | "skipped";
+  status: "waiting" | "running" | "passed" | "completed" | "warning" | "failed" | "skipped";
   summary: string | null;
   output: unknown;
   started_at: string | null;
@@ -51,6 +52,7 @@ const STATUS_META: Record<StageRow["status"], { icon: string; text: string; ring
   waiting: { icon: "", text: "Waiting", ring: "border-l-[#D5D5D5]", dot: "border-2 border-[#D5D5D5] bg-white text-soft" },
   running: { icon: "", text: "Running now", ring: "border-l-brand", dot: "border-2 border-brand bg-white text-brand" },
   passed: { icon: "✓", text: "Passed", ring: "border-l-brand", dot: "bg-brand text-white" },
+  completed: { icon: "\u2713", text: "Complete", ring: "border-l-brand", dot: "bg-brand text-white" },
   warning: { icon: "!", text: "Needs a person", ring: "border-l-[#E08A00]", dot: "bg-[#E08A00] text-white" },
   failed: { icon: "✕", text: "Failed", ring: "border-l-[#C62828]", dot: "bg-[#C62828] text-white" },
   skipped: { icon: "–", text: "Skipped", ring: "border-l-[#D5D5D5]", dot: "bg-fill text-soft" },
@@ -84,7 +86,7 @@ const STAGE_HELP: Record<string, string> = {
   notify: "Tell the vendor exactly what to fix — or that we are reviewing.",
 };
 const REC_PHRASE: Record<string, string> = { approve: "approval", reject: "rejection (a person must confirm)", review: "a reviewer’s decision", request_info: "asking the vendor to fix" };
-const TERMINAL = new Set(["passed", "warning", "failed", "skipped"]);
+const TERMINAL = new Set(["passed", "completed", "warning", "failed", "skipped"]);
 
 function stageMs(s: StageRow, now: number): number | null {
   if (!s.started_at) return null;
@@ -100,8 +102,9 @@ export function LiveRunView(props: {
   initialStages: StageRow[];
   initialFindings: FindingRow[];
   autoReplay?: boolean;
+  vendorView?: boolean;
 }) {
-  const { runId } = props;
+  const { runId, vendorView = false } = props;
   const [run, setRun] = useState(props.initialRun);
   const [stages, setStages] = useState(props.initialStages);
   const [findings, setFindings] = useState(props.initialFindings);
@@ -109,6 +112,7 @@ export function LiveRunView(props: {
   const [now, setNow] = useState(() => Date.now());
   const [flash, setFlash] = useState<Record<string, number>>({});
   const [announce, setAnnounce] = useState("");
+  const fetchingVendorSnapshot = useRef(false);
   // ?replay=1 on a finished run starts replaying immediately.
   const [replay, setReplay] = useState<Replay | null>(() =>
     props.autoReplay && (props.initialRun.status === "completed" || props.initialRun.status === "failed") && props.initialStages.length
@@ -120,6 +124,23 @@ export function LiveRunView(props: {
   const replayPlaying = !!replay?.playing && replay.index < ordered.length;
 
   const snapshot = useCallback(async () => {
+    if (vendorView) {
+      if (fetchingVendorSnapshot.current) return;
+      fetchingVendorSnapshot.current = true;
+      try {
+        const response = await fetch(`/api/vendor/runs/${encodeURIComponent(runId)}`, { cache: "no-store" });
+        if (!response.ok) return setConn("offline");
+        const current: { run: RunRow; stages: StageRow[] } = await response.json();
+        setRun(current.run);
+        setStages(current.stages);
+        setConn("polling");
+      } catch {
+        setConn("offline");
+      } finally {
+        fetchingVendorSnapshot.current = false;
+      }
+      return;
+    }
     const supabase = createClient();
     const [r, s, f] = await Promise.all([
       supabase.from("runs").select(RUN_COLS).eq("id", runId).single(),
@@ -129,10 +150,11 @@ export function LiveRunView(props: {
     if (r.data) setRun(r.data as RunRow);
     if (s.data) setStages(s.data as StageRow[]);
     if (f.data) setFindings(f.data as FindingRow[]);
-  }, [runId]);
+  }, [runId, vendorView]);
 
   // ── Realtime subscription (RLS applies: only staff receive run_stages / findings events).
   useEffect(() => {
+    if (vendorView) return;
     const supabase = createClient();
     // Not connected within a few seconds: say so; the poll below keeps the view current.
     const grace = setTimeout(() => setConn((c) => (c === "connecting" ? "polling" : c)), 6_000);
@@ -168,20 +190,23 @@ export function LiveRunView(props: {
       clearTimeout(grace);
       supabase.removeChannel(ch);
     };
-  }, [runId, snapshot]);
+  }, [runId, snapshot, vendorView]);
 
   // ── Never rely on Realtime alone: while the run is in progress (or Realtime is down), re-read it
   //    every few seconds. Stops when the run finishes, or after 3 minutes of a stuck run.
   const inProgress = run.status === "queued" || run.status === "running";
   useEffect(() => {
-    if (!inProgress && conn !== "polling") return;
+    if (!inProgress && (vendorView || conn !== "polling")) return;
     const started = Date.now();
     const t = setInterval(() => {
-      if (inProgress && conn === "live" && Date.now() - started > 180_000) return clearInterval(t);
+      if (inProgress && (vendorView || conn === "live") && Date.now() - started > 180_000) {
+        if (vendorView) setConn("offline");
+        return clearInterval(t);
+      }
       if (document.visibilityState === "visible") void snapshot();
-    }, inProgress ? 3_000 : 10_000);
+    }, inProgress ? (vendorView ? 2_000 : 3_000) : 10_000);
     return () => clearInterval(t);
-  }, [inProgress, conn, snapshot]);
+  }, [inProgress, conn, snapshot, vendorView]);
 
   // ── Flash a stage when it finishes (live), and announce it for screen readers.
   const prevStatus = useRef<Record<string, string>>(Object.fromEntries(props.initialStages.map((s) => [s.key, s.status])));
@@ -206,7 +231,7 @@ export function LiveRunView(props: {
   }, [anyRunning, replayPlaying]);
 
   // ── Replay: step through recorded stages, paced by their real durations (compressed).
-  const canReplay = run.status === "completed" || run.status === "failed";
+  const canReplay = ordered.length > 0 && (run.status === "completed" || run.status === "failed");
   useEffect(() => {
     if (!replay || !replayPlaying) return;
     const s = ordered[replay.index];
@@ -240,14 +265,14 @@ export function LiveRunView(props: {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-base md:text-lg">
-        <LiveBadge state={conn} />
+        {(!vendorView || inProgress) && <LiveBadge state={vendorView && conn === "connecting" ? "polling" : conn} />}
         <span>
           <strong>{replay ? "Replay" : RUN_STATUS_LABEL[run.status] ?? run.status}</strong> · {done} of {ordered.length || 14} stages
           {!replay && totalMs !== null ? ` · ${formatDuration(totalMs)}` : ""}
         </span>
         <span className="text-soft">
           {TRIGGER_LABEL[run.trigger] ?? run.trigger}
-          <DevOnly> · rules v{run.config_version ?? "?"}</DevOnly>
+          {!vendorView && <DevOnly> · rules v{run.config_version ?? "?"}</DevOnly>}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canReplay && !replay && (
@@ -277,6 +302,12 @@ export function LiveRunView(props: {
       <div className="h-3 w-full overflow-hidden rounded-full bg-track" role="progressbar" aria-valuemin={0} aria-valuemax={ordered.length || 14} aria-valuenow={done} aria-label="Stages complete">
         <div className="hv-progress h-full rounded-full transition-[width] duration-500" style={{ width: `${(done / (ordered.length || 14)) * 100}%` }} />
       </div>
+
+      {vendorView && !inProgress && (!replay || !!decisionStage || replay.index >= ordered.length) && (
+        <p aria-live="polite" className="border-l-4 border-brand py-2 pl-4 text-base md:text-lg">
+          This run: <strong>{vendorRunOutcome(run)}</strong>
+        </p>
+      )}
 
       {injection && (
         // E11: a document tried to instruct the system. Decisions are made in code, so it had no effect —
@@ -319,71 +350,80 @@ export function LiveRunView(props: {
       </p>
 
       <ol className="relative grid gap-3">
-        {view.map((s) => {
+        {view.map((s, index) => {
           const meta = STATUS_META[s.status];
-          const ms = stageMs(s, now);
+          const ms = replay && index >= replay.index ? null : stageMs(s, now);
           const stageFindings = revealed.has(s.key) ? findings.filter((f) => f.stage_key === s.key) : [];
           const flashing = flash[s.key] && now - flash[s.key] < 1500;
+          const help = vendorView && s.key === "risk" ? "Verify application details." : STAGE_HELP[s.key];
+          const heading = (
+            <>
+              <span aria-hidden className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${meta.dot} ${s.status === "running" ? "motion-safe:animate-pulse" : ""}`}>
+                {meta.icon || s.order}
+              </span>
+              <span className="text-lg font-medium text-ink">
+                {s.order}. {s.label}
+              </span>
+              <span className="text-sm text-soft">{meta.text}</span>
+              {ms !== null && <span className="text-sm text-soft tabular-nums">{formatDuration(ms)}</span>}
+              {stageFindings.length > 0 && <span className="text-sm">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
+              {help && <span className="basis-full pt-1.5 pl-11 text-base text-soft">{help}</span>}
+              {s.summary && (
+                <span className="basis-full pt-1 pl-11 text-base text-ink">
+                  {plainText(plainSummary(s.summary))}
+                  {plainText(plainSummary(s.summary)) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
+                </span>
+              )}
+            </>
+          );
+          const headingClass = "flex flex-wrap items-baseline gap-x-3 gap-y-1";
           return (
             <li
               key={s.key}
               className={`rounded-r-3xl border-l-[0.375rem] px-5 py-4 transition-colors duration-700 md:px-7 ${meta.ring} ${flashing ? "bg-mint" : "bg-lilac"} ${s.status === "waiting" ? "opacity-60" : ""}`}
             >
-              <details>
-                <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span aria-hidden className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${meta.dot} ${s.status === "running" ? "motion-safe:animate-pulse" : ""}`}>
-                    {meta.icon || s.order}
-                  </span>
-                  <span className="text-lg font-medium text-ink">
-                    {s.order}. {s.label}
-                  </span>
-                  <span className="text-sm text-soft">{meta.text}</span>
-                  {ms !== null && <span className="text-sm text-soft tabular-nums">{formatDuration(ms)}</span>}
-                  {stageFindings.length > 0 && <span className="text-sm">· {stageFindings.length} finding{stageFindings.length === 1 ? "" : "s"}</span>}
-                  {STAGE_HELP[s.key] && <span className="basis-full pt-1.5 pl-11 text-base text-soft">{STAGE_HELP[s.key]}</span>}
-                  {s.summary && (
-                    <span className="basis-full pt-1 pl-11 text-base text-ink">
-                      {plainText(plainSummary(s.summary))}
-                      {plainText(plainSummary(s.summary)) !== s.summary && <DevOnly><span className="block text-sm text-soft">{s.summary}</span></DevOnly>}
-                    </span>
-                  )}
-                </summary>
-                <div className="mt-4 grid gap-3 pl-11">
-                  {stageFindings.map((f) => (
-                    <div key={f.id} className="rounded-2xl bg-white p-4 text-sm md:text-base">
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${SEV[f.severity]}`}>{SEV_WORD[f.severity]}</span>
-                        <strong className="text-ink">{checkLabel(f.check_code)}</strong>
-                        {f.field && <span className="text-sm text-soft">· {fieldLabel(f.field)}</span>}
-                        <DevOnly><span className="text-sm text-soft">· {f.check_code}</span></DevOnly>
-                      </p>
-                      <p className="mt-1">{plainFinding(f.internal_message ?? "")}</p>
-                    {plainFinding(f.internal_message ?? "") !== (f.internal_message ?? "") && <DevOnly><p className="mt-1 text-sm text-soft">{f.internal_message}</p></DevOnly>}
-                      {(f.expected || f.actual) && (
-                        <p className="mt-1 text-sm">
-                          Expected {f.expected ?? "—"} · found {f.actual ?? "—"}
+              {vendorView ? (
+                <div className={headingClass}>{heading}</div>
+              ) : (
+                <details>
+                  <summary className={`${headingClass} cursor-pointer list-none`}>{heading}</summary>
+                  <div className="mt-4 grid gap-3 pl-11">
+                    {stageFindings.map((f) => (
+                      <div key={f.id} className="rounded-2xl bg-white p-4 text-sm md:text-base">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${SEV[f.severity]}`}>{SEV_WORD[f.severity]}</span>
+                          <strong className="text-ink">{checkLabel(f.check_code)}</strong>
+                          {f.field && <span className="text-sm text-soft">· {fieldLabel(f.field)}</span>}
+                          <DevOnly><span className="text-sm text-soft">· {f.check_code}</span></DevOnly>
                         </p>
-                      )}
-                      {f.evidence?.snippet && plainFinding(f.evidence.snippet) && (
-                        <p className="mt-1 text-sm text-soft">
-                          {f.evidence.slot ? `Source: ${slotLabel(f.evidence.slot)}${f.evidence.page ? `, page ${f.evidence.page}` : ""} — ` : "Details: "}“{plainFinding(f.evidence.snippet)}”
-                        </p>
-                      )}
-                      <p className="mt-1 text-sm text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal only)"}</p>
-                    </div>
-                  ))}
-                  {TERMINAL.has(s.status) && s.output != null && (
-                    <DevOnly>
-                      <details className="hv-gradient rounded-2xl p-3 text-sm">
-                        <summary className="cursor-pointer text-[#3F3F3F]">Dev · stage output</summary>
-                        <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-white p-3 font-mono">{JSON.stringify(s.output, null, 2)}</pre>
-                      </details>
-                    </DevOnly>
-                  )}
-                  {!TERMINAL.has(s.status) && <p className="text-sm text-soft">No result yet.</p>}
-                  {TERMINAL.has(s.status) && !stageFindings.length && <p className="text-sm text-soft">Nothing found at this stage.</p>}
-                </div>
-              </details>
+                        <p className="mt-1">{plainFinding(f.internal_message ?? "")}</p>
+                      {plainFinding(f.internal_message ?? "") !== (f.internal_message ?? "") && <DevOnly><p className="mt-1 text-sm text-soft">{f.internal_message}</p></DevOnly>}
+                        {(f.expected || f.actual) && (
+                          <p className="mt-1 text-sm">
+                            Expected {f.expected ?? "—"} · found {f.actual ?? "—"}
+                          </p>
+                        )}
+                        {f.evidence?.snippet && plainFinding(f.evidence.snippet) && (
+                          <p className="mt-1 text-sm text-soft">
+                            {f.evidence.slot ? `Source: ${slotLabel(f.evidence.slot)}${f.evidence.page ? `, page ${f.evidence.page}` : ""} — ` : "Details: "}“{plainFinding(f.evidence.snippet)}”
+                          </p>
+                        )}
+                        <p className="mt-1 text-sm text-soft">Vendor sees: {f.vendor_message ? `“${f.vendor_message}”` : "nothing (internal only)"}</p>
+                      </div>
+                    ))}
+                    {TERMINAL.has(s.status) && s.output != null && (
+                      <DevOnly>
+                        <details className="hv-gradient rounded-2xl p-3 text-sm">
+                          <summary className="cursor-pointer text-[#3F3F3F]">Dev · stage output</summary>
+                          <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-white p-3 font-mono">{JSON.stringify(s.output, null, 2)}</pre>
+                        </details>
+                      </DevOnly>
+                    )}
+                    {!TERMINAL.has(s.status) && <p className="text-sm text-soft">No result yet.</p>}
+                    {TERMINAL.has(s.status) && !stageFindings.length && <p className="text-sm text-soft">Nothing found at this stage.</p>}
+                  </div>
+                </details>
+              )}
             </li>
           );
         })}
