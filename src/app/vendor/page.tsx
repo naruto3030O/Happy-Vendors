@@ -92,15 +92,15 @@ export default async function VendorHome() {
           <p className="text-base text-ink md:text-lg">Each row shows the application’s current status and what to do next.</p>
         </div>
         {/* Wide screens: a table. Phones: one block per application. */}
-        <table className="hidden w-full border-separate border-spacing-y-0 text-left md:table">
+        <table className="hidden w-full border-separate border-spacing-x-0 border-spacing-y-2.5 text-left md:table">
           <thead>
             <tr className="text-xl font-medium text-ink lg:text-2xl">
-              <th scope="col" className="px-6 pb-6 font-medium lg:px-12">S.No</th>
-              <th scope="col" className="px-4 pb-6 font-medium">Application No</th>
-              <th scope="col" className="px-4 pb-6 font-medium">Company</th>
-              <th scope="col" className="px-4 pb-6 font-medium">Submitted on</th>
-              <th scope="col" className="px-4 pb-6 font-medium">Status</th>
-              <th scope="col" className="px-4 pb-6 font-medium"><span className="sr-only">Action</span></th>
+              <th scope="col" className="px-6 pb-2 font-medium lg:px-12">S.No</th>
+              <th scope="col" className="px-4 pb-2 font-medium">Application No</th>
+              <th scope="col" className="px-4 pb-2 font-medium">Company</th>
+              <th scope="col" className="px-4 pb-2 font-medium">Submitted on</th>
+              <th scope="col" className="px-4 pb-2 font-medium">Status</th>
+              <th scope="col" className="px-4 pb-2 font-medium"><span className="sr-only">Action</span></th>
             </tr>
           </thead>
           <tbody className="text-lg text-ink/90 lg:text-xl">
@@ -108,7 +108,7 @@ export default async function VendorHome() {
               const s = latest.get(v.id);
               const a = action(v);
               return (
-                <tr key={v.id} className="bg-lilac [&>td]:py-10 [&>td:first-child]:rounded-l-3xl [&>td:last-child]:rounded-r-3xl">
+                <tr key={v.id} className="bg-lilac [&>td]:py-6 [&>td:first-child]:rounded-l-3xl [&>td:last-child]:rounded-r-3xl">
                   <td className="px-6 lg:px-12">{n + 1}</td>
                   <td className="px-4 font-mono tracking-wide">{applicationNo(v.id)}</td>
                   <td className="max-w-[21.25rem] px-4">{v.legal_name || <span className="text-soft">Not filled in yet</span>}</td>
